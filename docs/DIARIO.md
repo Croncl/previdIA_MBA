@@ -1,0 +1,9 @@
+# DIARIO (erros e correcoes)
+
+Modelo de bloco:
+```
+## AAAA-MM-DD - Mxx - titulo do erro
+- Sintoma: ...
+- Causa: ...
+- Correcao: ...
+```

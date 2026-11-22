@@ -1,0 +1,15 @@
+.env
+.venv/
+index/
+*.db
+*.sqlite
+models/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+# Corpus: remova a linha abaixo se a IN 128 usada for publica e puder ser versionada
+data/in128/*
+!data/in128/.gitkeep
+prompts criados guia/
