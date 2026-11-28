@@ -58,6 +58,7 @@ def aplicar_metadados(docs: list[dict], fontes: list) -> list[dict]:
         d["vigente"] = bool(getattr(f, "vigente", True))
         d["revogada_por"] = getattr(f, "revogada_por", "") or ""
         d["vigencia_fim"] = getattr(f, "vigencia_fim", "") or ""
+        d["papel"] = getattr(f, "papel", "principal") or "principal"
     return docs
 
 

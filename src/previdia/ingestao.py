@@ -118,6 +118,7 @@ def _trocar(buscador, grafo, chunks: list, vetores: np.ndarray) -> None:
     novo = Buscador(chunks, buscador.cod, vetores, buscador.expansor)
     novo.pesos_tipo, novo.max_por_norma, novo.max_por_artigo = \
         buscador.pesos_tipo, buscador.max_por_norma, buscador.max_por_artigo
+    novo.peso_alteradora = buscador.peso_alteradora
     novo.t_embed = getattr(buscador, "t_embed", 0.0)
     buscador.__dict__.update(novo.__dict__)
     if grafo is not None:
@@ -197,6 +198,7 @@ def recarregar(buscador, grafo=None, pasta_indice: Path | None = None) -> int:
     novo = Buscador.carregar(pasta_indice or CFG.dir_indice, buscador.cod, buscador.expansor)
     novo.pesos_tipo, novo.max_por_norma, novo.max_por_artigo = \
         buscador.pesos_tipo, buscador.max_por_norma, buscador.max_por_artigo
+    novo.peso_alteradora = buscador.peso_alteradora
     buscador.__dict__.update(novo.__dict__)
     if grafo is not None and CFG.arq_ontologia.exists():
         g2 = ontologia.carregar(CFG.arq_ontologia)
@@ -226,11 +228,12 @@ def registrar_no_toml(fonte: corpus.Fonte, caminho: Path | None = None) -> bool:
     if fonte.norma_id in existentes:
         return False
     campos = ["norma_id", "tipo", "numero", "ano", "data", "titulo", "urn", "url", "navegador", "dou", "tema",
-              "regulamenta", "disciplina", "obs"]
+              "regulamenta", "disciplina", "obs", "vigente", "revogada_por", "vigencia_inicio", "vigencia_fim", "papel"]
     linhas = [f"\n[[norma]]  # incluída pela ingestão incremental em {time.strftime('%Y-%m-%d %H:%M')}"]
     for k in campos:
         v = getattr(fonte, k)
-        if v in (None, "", [], {}) or (k == "navegador" and not v):
+        if v in (None, "", [], {}) or (k == "navegador" and not v) or (k == "vigente" and v) or \
+                (k == "papel" and v == "principal"):  # só grava o que difere do padrão
             continue
         linhas.append(f"{k} = {_toml(v)}")
     with open(caminho, "a", encoding="utf-8") as f:

@@ -71,6 +71,7 @@ class Config:
     # diversidade no top-k (0 = sem limite): partes do mesmo artigo (D-32) e trechos da mesma norma (D-27)
     max_por_artigo: int = field(default_factory=lambda: int(_env("RAG_MAX_POR_ARTIGO", "1")))
     max_por_norma: int = field(default_factory=lambda: int(_env("RAG_MAX_POR_NORMA", "0")))
+    peso_alteradora: float = field(default_factory=lambda: float(_env("RAG_PESO_ALTERADORA", "0.35")))
     # Caminhos
     dir_dados: Path = field(default_factory=lambda: RAIZ / _env("DIR_DADOS", "data"))
     dir_indice: Path = field(default_factory=lambda: RAIZ / _env("DIR_INDICE", "index"))

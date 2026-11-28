@@ -111,3 +111,15 @@ def test_mcp_usa_dados_atuais(ambiente):
     r = asyncio.run(srv.call_tool("consultar_normas", {"consulta": "dedução de gastos com fraldas", "k": 1}))
     conteudo = r.content if hasattr(r, "content") else (r[0] if isinstance(r, tuple) else r)
     assert "1.380" in "".join(getattr(c, "text", str(c)) for c in conteudo)
+
+
+def test_registrar_no_toml_grava_papel_e_vigencia(tmp_path):
+    toml = tmp_path / "fontes.toml"
+    toml.write_text("", encoding="utf-8")
+    f = corpus.Fonte("LEI-14176-2021", "Lei", "14.176", 2021, "altera a LOAS", url="https://x", papel="alteradora")
+    g = corpus.Fonte("IN-45-2010", "Instrução Normativa", "45", 2010, "t", url="https://y", vigente=False,
+                     revogada_por="IN-77-2015", vigencia_fim="2015-01-22")
+    ingestao.registrar_no_toml(f, toml) and ingestao.registrar_no_toml(g, toml)
+    lidas = {x.norma_id: x for x in corpus.carregar_fontes(toml)}
+    assert lidas["LEI-14176-2021"].papel == "alteradora" and lidas["LEI-14176-2021"].vigente is True
+    assert lidas["IN-45-2010"].vigente is False and lidas["IN-45-2010"].revogada_por == "IN-77-2015"

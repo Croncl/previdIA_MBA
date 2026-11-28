@@ -358,3 +358,23 @@ def test_varias_redacoes_riscadas_viram_um_so_revogado(tmp_path):
     assert len(a38) == 1 and a38[0].dispositivo_id.endswith("#art38") and "revogado" in a38[0].texto
     assert any("12.435" in n for n in a38[0].notas)
     assert not any("Revogado" in n for c in cs if c.artigo == "37" for n in c.notas)
+
+
+def test_alteradora_nao_cria_artigo_falso_com_texto_citado():
+    texto = ("LEI Nº 14.176, DE 22 DE JUNHO DE 2021\n"
+             "Art. 1º A Lei nº 8.742, de 7 de dezembro de 1993, passa a vigorar com as seguintes alterações:\n"
+             "Art. 20. ....................\n§ 3º Observados os demais critérios de elegibilidade, a renda de 1/4.\n"
+             "Art. 26-A. Terá direito à concessão do auxílio-inclusão a pessoa com deficiência. (NR)\n"
+             "Art. 2º O Poder Executivo regulamentará esta Lei.\nArt. 3º Esta Lei entra em vigor na data da publicação.\n")
+    doc = {**_doc(texto), "norma_id": "LEI-14176-2021", "documento_id": "LEI-14176-2021__t", "papel": "alteradora"}
+    cs = chunking.gerar_chunks([doc])
+    assert sorted({c.artigo for c in cs if c.artigo}) == ["1", "2", "3"]
+    art1 = " ".join(c.texto for c in cs if c.artigo == "1")
+    assert "auxílio-inclusão" in art1 and "26-A" in art1
+
+
+def test_alteradora_sem_artigos_cai_em_paragrafos():
+    doc = {**_doc("Texto corrido sem artigo nenhum, apenas um parágrafo longo de teste sobre benefícios. " * 5),
+           "papel": "alteradora"}
+    cs = chunking.gerar_chunks([doc])
+    assert cs and all(c.estrategia == "paragrafos" for c in cs)

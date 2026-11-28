@@ -208,12 +208,32 @@ def test_aplicar_revisao_gabarito():
 - [x] revisada
 ## q22 — pedágio
 - [ ] revisada
+## q32 — segurado especial
+- [x] restringir artigos esperados a: `IN-128-2022` art. 115, 116, 117 — motivo
 """
     por_q, gerais = rev.ler_revisao(md)
     itens = [{"id": "q01", "origem": "rascunho_revisar", "aceitos": [{"norma": "X", "artigos": ["1"]}]},
-             {"id": "q22", "origem": "rascunho_revisar", "palavras_chave": ["100%|cem por cento"]}]
+             {"id": "q22", "origem": "rascunho_revisar", "palavras_chave": ["100%|cem por cento"]},
+             {"id": "q32", "origem": "rascunho_revisar", "normas": ["IN-128-2022"], "artigos": []}]
     rev.aplicar(itens, por_q, gerais)
     assert itens[0]["aceitos"] == [{"norma": "DEC-3048-1999", "artigos": ["29"]},
                                    {"norma": "PORT-991-2022", "artigos": ["115"]}]
     assert itens[0]["origem"] == "revisado" and itens[1]["origem"] == "rascunho_revisar"
     assert itens[1]["palavras_chave"] == ["período adicional|periodo adicional"]
+    assert itens[2]["artigos"] == ["115", "116", "117"] and itens[2]["normas"] == ["IN-128-2022"]
+
+
+def test_interpretar_saida_coerencia_e_pensamento():
+    from previdia.rag import ESQUEMA_SAIDA, interpretar_saida
+    assert list(ESQUEMA_SAIDA["properties"]) == ["resposta", "trechos_usados", "encontrou"]
+    enc, resp, usados, ok = interpretar_saida(
+        '{"encontrou": false, "resposta": "A carência é o número mínimo de contribuições.", "trechos_usados": [1]}',
+        "json")
+    assert enc and usados == [1] and ok
+    enc, resp, _, _ = interpretar_saida('{"resposta": "Não encontrei nos trechos.", "trechos_usados": [2], '
+                                        '"encontrou": true}', "json")
+    assert not enc and resp == ""
+    enc, *_ = interpretar_saida('{"resposta": "algo", "trechos_usados": [], "encontrou": false}', "json")
+    assert not enc
+    enc, resp, usados, _ = interpretar_saida("<think>raciocínio longo</think>A carência é X [1].", "texto")
+    assert enc and "raciocínio" not in resp and usados == [1]

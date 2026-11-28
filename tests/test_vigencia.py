@@ -114,3 +114,22 @@ def test_dispositivo_revogado_fica_na_camada_historica():
     assert "4" not in {r.chunk.artigo for r in b.buscar("artigo quarto", 6)}
     assert "4" in {r.chunk.artigo for r in b.buscar("o art. 4 foi revogado?", 6)}
     assert "dispositivo revogado" in vigencia.aviso_revogada({"rotulo": "Lei 9/2000, art. 4"})
+
+
+def test_ontologia_registra_nivel_hierarquico():
+    from rdflib import Literal
+    cs = chunking.gerar_chunks([_doc("IN-128-2022", "Instrução Normativa", "128", 2022, TEXTO),
+                                _doc("LEI-8213-1991", "Lei", "8.213", 1991, TEXTO)])
+    g = ontologia.construir(cs)
+    assert (ontologia.RES["norma/IN-128-2022"], ontologia.PREV.nivelHierarquico, Literal(4)) in g
+    assert (ontologia.RES["norma/LEI-8213-1991"], ontologia.PREV.nivelHierarquico, Literal(2)) in g
+
+
+def test_alteradora_rebaixada_exceto_quando_citada():
+    base = _doc("LEI-8742-1993", "Lei", "8.742", 1993, TEXTO)
+    alt = _doc("LEI-14176-2021", "Lei", "14.176", 2021, TEXTO, papel="alteradora")
+    b = Buscador(chunking.gerar_chunks([base, alt]), CodificadorLSA())
+    b.peso_alteradora = 0.2
+    assert b.buscar("prazo para requerer a revisão administrativa", 1)[0].chunk.norma_id == "LEI-8742-1993"
+    assert b.buscar("o que diz a Lei 14.176 sobre o prazo de revisão administrativa", 1)[0].chunk.norma_id == \
+        "LEI-14176-2021"

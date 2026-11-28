@@ -92,6 +92,13 @@ DOU; ver `docs/SEI_VIABILIDADE.md`).
 dispositivo, o texto do acervo (Planalto) com a compilação da Câmara e lista as normas que alteraram a lei e ainda
 não estão no acervo. É conferência: divergência = conferir no Planalto/DOU; o acervo continua vindo do Planalto.
 
+## Legislação correlata (normas alteradoras)
+`python scripts/correlatas.py LEI-8742-1993` lê as notas "(Redação dada pela Lei nº …)" do Planalto e lista as
+normas que alteraram a lei, com o link oficial; `--registrar` as acrescenta ao `fontes.toml` com
+`papel = "alteradora"` (MPs só com `--incluir-mp`; mínimo de 2 dispositivos alterados, `--min`). Normas alteradoras
+entram na busca com peso 0,35 (`RAG_PESO_ALTERADORA`; sem desconto quando a pergunta cita a própria norma): o texto novo já está na lei consolidada, e elas servem para
+"qual lei alterou…", para a ontologia e para conferir a origem de cada redação.
+
 ## Normas revogadas (camada histórica)
 Na previdência vale a norma da data do fato (revisões, processos antigos, direito adquirido), então o acervo pode
 ter normas **revogadas como referência** — hoje a IN 77/2015 (revogada pela IN 128/2022); a IN 45/2010 está

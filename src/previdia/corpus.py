@@ -56,6 +56,9 @@ class Fonte:
     revogada_por: str = ""
     vigencia_inicio: str = ""  # ISO, ex.: "2015-01-22"
     vigencia_fim: str = ""
+    # "principal" (texto consolidado) | "alteradora" (lei/decreto que só altera outra norma: o texto novo já está
+    # na consolidada; entra com peso menor na busca para não duplicar resposta — ver D-36)
+    papel: str = "principal"
 
 
 def carregar_fontes(caminho: Path | None = None) -> list[Fonte]:

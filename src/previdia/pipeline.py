@@ -27,6 +27,7 @@ def construir(estrategia: str = "artigo", emb: str | None = None, docs: list[dic
     buscador = Buscador(chunks, cod, expansor=ontologia.Expansor())
     buscador.pesos_tipo, buscador.max_por_norma, buscador.max_por_artigo = \
         CFG.pesos_tipo, CFG.max_por_norma, CFG.max_por_artigo
+    buscador.peso_alteradora = CFG.peso_alteradora
     grafo = ontologia.construir(chunks, fontes)
     if salvar:
         chunking.salvar_chunks(chunks, CFG.arq_chunks)
@@ -43,6 +44,7 @@ def carregar(pasta_indice: Path | None = None, llm=None, limiar: float | None = 
     buscador = Buscador.carregar(pasta, cod, expansor=ontologia.Expansor())
     buscador.pesos_tipo, buscador.max_por_norma, buscador.max_por_artigo = \
         CFG.pesos_tipo, CFG.max_por_norma, CFG.max_por_artigo
+    buscador.peso_alteradora = CFG.peso_alteradora
     grafo = ontologia.carregar(CFG.arq_ontologia) if CFG.arq_ontologia.exists() else None
     calib = CFG.dir_resultados / "limiar.json"
     if limiar is None:

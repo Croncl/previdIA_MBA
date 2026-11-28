@@ -62,6 +62,8 @@ titulo = "Altera o Regulamento da Previdência Social (adequação à EC 103/201
 urn = "urn:lex:br:federal:decreto:2020-06-30;10410"
 url = "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2020/decreto/d10410.htm"
 tema = ["beneficios", "regras_transicao"]
+# Só reescreve artigos do Decreto 3.048 (consolidado no Planalto): fica no acervo, com peso menor na busca (D-36).
+papel = "alteradora"
 
 [[norma]]
 norma_id = "LEI-8742-1993"
@@ -432,3 +434,201 @@ vigencia_inicio = "2010-08-11"
 vigencia_fim = "2015-01-22"
 obs = "revogada; páginas do DOU de 11/08/2010 a localizar"
 tema = ["beneficios", "processo_administrativo"]
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-12435-2011"
+tipo = "Lei"
+numero = "12.435"
+ano = 2011
+titulo = "Lei nº 12.435/2011 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2011-2014/2011/Lei/L12435.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (103 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-14176-2021"
+tipo = "Lei"
+numero = "14.176"
+ano = 2021
+titulo = "Lei nº 14.176/2021 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2019-2022/2021/Lei/L14176.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (37 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-13982-2020"
+tipo = "Lei"
+numero = "13.982"
+ano = 2020
+titulo = "Lei nº 13.982/2020 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2019-2022/2020/Lei/L13982.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (19 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-15077-2024"
+tipo = "Lei"
+numero = "15.077"
+ano = 2024
+titulo = "Lei nº 15.077/2024 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2023-2026/2024/Lei/L15077.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (10 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-9720-1998"
+tipo = "Lei"
+numero = "9.720"
+ano = 1998
+titulo = "Lei nº 9.720/1998 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/leis/L9720.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (10 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-12470-2011"
+tipo = "Lei"
+numero = "12.470"
+ano = 2011
+titulo = "Lei nº 12.470/2011 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2011-2014/2011/Lei/L12470.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (8 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-14973-2024"
+tipo = "Lei"
+numero = "14.973"
+ano = 2024
+titulo = "Lei nº 14.973/2024 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2023-2026/2024/Lei/L14973.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (8 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-14601-2023"
+tipo = "Lei"
+numero = "14.601"
+ano = 2023
+titulo = "Lei nº 14.601/2023 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2023-2026/2023/Lei/L14601.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (7 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-12101-2009"
+tipo = "Lei"
+numero = "12.101"
+ano = 2009
+titulo = "Lei nº 12.101/2009 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2007-2010/2009/Lei/L12101.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (4 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-14441-2022"
+tipo = "Lei"
+numero = "14.441"
+ano = 2022
+titulo = "Lei nº 14.441/2022 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2019-2022/2022/Lei/L14441.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (4 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-13714-2018"
+tipo = "Lei"
+numero = "13.714"
+ano = 2018
+titulo = "Lei nº 13.714/2018 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2015-2018/2018/Lei/L13714.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (3 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-14284-2021"
+tipo = "Lei"
+numero = "14.284"
+ano = 2021
+titulo = "Lei nº 14.284/2021 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2019-2022/2021/Lei/L14284.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (3 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-13146-2015"
+tipo = "Lei"
+numero = "13.146"
+ano = 2015
+titulo = "Lei nº 13.146/2015 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2015-2018/2015/Lei/L13146.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (3 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-11258-2005"
+tipo = "Lei"
+numero = "11.258"
+ano = 2005
+titulo = "Lei nº 11.258/2005 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2004-2006/2005/Lei/L11258.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (3 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-10684-2003"
+tipo = "Lei"
+numero = "10.684"
+ano = 2003
+titulo = "Lei nº 10.684/2003 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/leis/2003/L10.684.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (2 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-15157-2025"
+tipo = "Lei"
+numero = "15.157"
+ano = 2025
+titulo = "Lei nº 15.157/2025 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2023-2026/2025/Lei/L15157.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (2 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-9711-1998"
+tipo = "Lei"
+numero = "9.711"
+ano = 1998
+titulo = "Lei nº 9.711/1998 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/leis/L9711.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (2 dispositivos)"
+papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 11:20
+norma_id = "LEI-14724-2023"
+tipo = "Lei"
+numero = "14.724"
+ano = 2023
+titulo = "Lei nº 14.724/2023 - altera LEI-8742-1993"
+url = "https://www.planalto.gov.br/ccivil_03/_Ato2023-2026/2023/Lei/L14724.htm"
+tema = ["assistencial_bpc"]
+obs = "alteradora de LEI-8742-1993 (2 dispositivos)"
+papel = "alteradora"

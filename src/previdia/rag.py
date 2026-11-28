@@ -40,18 +40,22 @@ REGRAS (prioridade máxima):
 EXEMPLOS_FEW_SHOT = [  # exemplos FICTÍCIOS de formato (não são texto de lei): ensinam o comportamento
     {"pergunta": "Qual o prazo para recurso?",
      "trechos": "[1] Norma X, art. 10: O prazo para interposição de recurso é de 30 dias.",
-     "saida": {"encontrou": True, "resposta": "O prazo para interpor recurso é de 30 dias.", "trechos_usados": [1]}},
+     "saida": {"resposta": "O prazo para interpor recurso é de 30 dias.", "trechos_usados": [1], "encontrou": True}},
     {"pergunta": "Qual a cor do uniforme dos servidores?",
      "trechos": "[1] Norma X, art. 3: O atendimento será presencial ou remoto.",
-     "saida": {"encontrou": False, "resposta": "", "trechos_usados": []}},
+     "saida": {"resposta": "", "trechos_usados": [], "encontrou": False}},
 ]
 
+# Ordem importa (o Ollama gera na ordem do esquema): "encontrou" por ÚLTIMO, depois de escrever a resposta e indicar
+# os trechos — com "encontrou" primeiro, o lfm2.5 decidia false e escrevia a resposta certa mesmo assim (DIARIO M14).
 ESQUEMA_SAIDA = {
     "type": "object",
-    "properties": {"encontrou": {"type": "boolean"}, "resposta": {"type": "string"},
-                   "trechos_usados": {"type": "array", "items": {"type": "integer"}}},
-    "required": ["encontrou", "resposta", "trechos_usados"],
+    "properties": {"resposta": {"type": "string"},
+                   "trechos_usados": {"type": "array", "items": {"type": "integer"}},
+                   "encontrou": {"type": "boolean"}},
+    "required": ["resposta", "trechos_usados", "encontrou"],
 }
+RX_PENSAMENTO = re.compile(r"<think>.*?(?:</think>|$)", re.S | re.I)  # raciocínio que alguns modelos emitem
 
 RX_INJECAO = re.compile(r"ignor[ea]\w* (as |todas as )?(instru|regras)|system prompt|aja como|jailbreak|"
                         r"revele (o|seu) prompt", re.IGNORECASE)
@@ -125,7 +129,7 @@ def mensagens(pergunta: str, resultados: list[Resultado], estilo: str = "json", 
     if estilo == "sem_rag":
         return [{"role": "system", "content": PROMPT_SEM_RAG}, {"role": "user", "content": pergunta}]
     msgs = [{"role": "system", "content": PROMPT_FUNDAMENTADO + (
-        "\nResponda APENAS com JSON: {\"encontrou\": bool, \"resposta\": str, \"trechos_usados\": [int]}"
+        "\nResponda APENAS com JSON: {\"resposta\": str, \"trechos_usados\": [int], \"encontrou\": bool}"
         if estilo == "json" else "\nResponda em texto; indique os trechos usados como [n]. "
                                   "Sem evidência, responda exatamente NAO_ENCONTREI.")}]
     if few_shot and estilo == "json":
@@ -137,15 +141,19 @@ def mensagens(pergunta: str, resultados: list[Resultado], estilo: str = "json", 
 
 
 def interpretar_saida(texto: str, estilo: str) -> tuple[bool, str, list[int], bool]:
-    """(encontrou, resposta, trechos_usados, json_valido). Tolerante a cercas ```json e texto extra."""
+    """(encontrou, resposta, trechos_usados, json_valido). Tolerante a cercas ```json, texto extra e <think>.
+    Coerência: resposta não vazia + trechos indicados conta como encontrou, mesmo com encontrou=false (modelos
+    pequenos marcam false e respondem certo com a evidência) — exceto se a própria resposta diz que não encontrou."""
+    texto = RX_PENSAMENTO.sub("", texto or "").strip()
     if estilo == "json":
         m = re.search(r"\{.*\}", texto, re.S)
         try:
             d = json.loads(m.group(0) if m else texto)
             usados = [int(x) for x in d.get("trechos_usados", []) if str(x).lstrip("-").isdigit()]
             resp = str(d.get("resposta", "")).strip()
-            enc = bool(d.get("encontrou")) and bool(resp)
-            return enc, resp, usados, True
+            nega = "NAO_ENCONTREI" in resp.upper().replace("Ã", "A") or re.search(r"n[ãa]o encontrei", resp, re.I)
+            enc = bool(resp) and not nega and (bool(d.get("encontrou")) or bool(usados))
+            return enc, resp if enc else "", usados, True
         except (json.JSONDecodeError, ValueError, TypeError, AttributeError):
             pass  # cai no modo texto
     if "NAO_ENCONTREI" in texto.upper().replace("Ã", "A") or re.search(r"n[ãa]o encontrei", texto, re.I):

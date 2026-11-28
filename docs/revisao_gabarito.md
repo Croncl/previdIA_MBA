@@ -27,7 +27,11 @@ lugar; o art. 71 cabe num trecho só).
 
 ## q01 — Quantas contribuições mensais de carência são exigidas para a aposentadoria por idade?
 
-Hoje aceita: `LEI-8213-1991` art. 25 · posição na busca: 1
+Hoje aceita: `LEI-8213-1991` art. 25 · posição na busca (índice atual): 2
+
+**Resposta esperada** (LEI-8213-1991 art. 25):
+> Art. 25. A concessão das prestações pecuniárias do Regime Geral de Previdência Social depende dos seguintes períodos de carência, ressalvado o disposto no art. 26: I - auxílio-doença e aposentadoria por invalidez: 12 (doze) contribuições mensais; II - aposentadoria por idade, aposentadoria por tempo de serviço e aposentadoria especial: 180 contribuições mensais. III - salário-maternidade para as seguradas de que trat…
+Conferência: palavras-chave ['180|cento e oitenta'] no artigo esperado: ✓
 
 - [x] `DEC-3048-1999` art. 29 — lista as carências: 180 contribuições para as aposentadorias  
   > Art. 29. A concessão das prestações pecuniárias do Regime Geral de Previdência Social, ressalvado o disposto no art. 30, depende dos seguintes períodos de carência: I - doze contribuições mensais, nos casos de auxílio por incapacidade tempo…
@@ -40,22 +44,36 @@ Hoje aceita: `LEI-8213-1991` art. 25 · posição na busca: 1
 - [x] `PORT-991-2022` art. 115 — 180 contribuições para aposentadorias programáveis  
   > Art. 115. Para o segurado inscrito a partir de 25 de julho de 1991, data de vigência da Lei nº 8.213, de 1991, serão exigidas 180 (cento e oitenta) contribuições mensais para a concessão das aposentadorias programáveis.…
 
+- [ ] `DEC-3048-1999` art. 188-N — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 188-N. Ressalvado o direito de opção pelas aposentadorias de que tratam os art. 51, art. 54, art. 188-H ao 188-M e art. 188-O, observado o disposto no art. 199-A, a aposentadoria por tempo de contribuição será devida, a qualquer tempo,…
 - [x] revisada
 
 ## q02 — Qual a carência do auxílio-doença?
 
-Hoje aceita: `LEI-8213-1991` art. 25 · posição na busca: fora do top-10
+Hoje aceita: `LEI-8213-1991` art. 25 · posição na busca (índice atual): fora do top-10
+
+**Resposta esperada** (LEI-8213-1991 art. 25):
+> Art. 25. A concessão das prestações pecuniárias do Regime Geral de Previdência Social depende dos seguintes períodos de carência, ressalvado o disposto no art. 26: I - auxílio-doença e aposentadoria por invalidez: 12 (doze) contribuições mensais; II - aposentadoria por idade, aposentadoria por tempo de serviço e aposentadoria especial: 180 contribuições mensais. III - salário-maternidade para as seguradas de que trat…
+Conferência: palavras-chave ['12|doze'] no artigo esperado: ✓
 
 - [x] `IN-128-2022` art. 196 — carência mínima de 12 contribuições  
   > Art. 196. Para fins do direito aos benefícios de auxílio por incapacidade temporária e aposentadoria por incapacidade permanente, deverá ser observado o que segue: I - como regra, exige-se carência mínima de 12 (doze) contribuições mensais;…
 - [x] `PORT-991-2022` art. 104 — carência de 12 contribuições para benefício por incapacidade  
   > Art. 104. Para fins de recebimento de benefício por incapacidade, em regra geral, a carência necessária é de 12 (doze) contribuições mensais. § 1º Se houver perda da qualidade de segurado, serão exigidas 6 (seis) contribuições mensais após …
 
+- [ ] `DEC-10410-2020` art. 71 — duplicata: o Decreto 10.410 só reescreve artigos do Decreto 3.048 (já consolidado) _(novo após a reindexação)_  
+  > Art. 71. O auxílio por incapacidade temporária será devido ao segurado que, uma vez cumprido, quando for o caso, o período de carência exigido, ficar incapacitado para o seu trabalho ou para a sua atividade habitual por mais de quinze dias …
+- [x] `DEC-3048-1999` art. 29 — rol de carências: doze contribuições para o auxílio por incapacidade temporária _(novo após a reindexação)_  
+  > Art. 29. A concessão das prestações pecuniárias do Regime Geral de Previdência Social, ressalvado o disposto no art. 30, depende dos seguintes períodos de carência: I - doze contribuições mensais, nos casos de auxílio por incapacidade tempo…
 - [x] revisada
 
 ## q03 — Quais benefícios independem de carência?
 
-Hoje aceita: `LEI-8213-1991` art. 26 · posição na busca: 9
+Hoje aceita: `LEI-8213-1991` art. 26 · posição na busca (índice atual): 9
+
+**Resposta esperada** (LEI-8213-1991 art. 26):
+> Art. 26. Independe de carência a concessão das seguintes prestações: I - pensão por morte, salário-família e auxílio-acidente; II - auxílio-doença e aposentadoria por invalidez nos casos de acidente de qualquer natureza ou causa e de doença profissional ou do trabalho, bem como nos casos de segurado que, após filiar-se ao RGPS, for acometido de alguma das doenças e afecções especificadas em lista elaborada pelos Mini…
+Conferência: palavras-chave ['pensão por morte|pensao por morte', 'salário-família|salario-familia'] no artigo esperado: ✓
 
 _Nenhum trecho alternativo com as palavras-chave no top-10._
 
@@ -63,7 +81,11 @@ _Nenhum trecho alternativo com as palavras-chave no top-10._
 
 ## q04 — O que é o período de carência?
 
-Hoje aceita: `LEI-8213-1991` art. 24 · posição na busca: 1
+Hoje aceita: `LEI-8213-1991` art. 24 · posição na busca (índice atual): 1
+
+**Resposta esperada** (LEI-8213-1991 art. 24):
+> Art. 24. Período de carência é o número mínimo de contribuições mensais indispensáveis para que o beneficiário faça jus ao benefício, consideradas a partir do transcurso do primeiro dia dos meses de suas competências.…
+Conferência: palavras-chave ['número mínimo de contribuições|numero minimo de contribuicoes'] no artigo esperado: ✓
 
 - [x] `PORT-991-2022` art. 74 — mesma definição de carência  
   > Art. 74. Período de carência é o tempo correspondente ao número mínimo de contribuições mensais indispensáveis à concessão dos benefícios previdenciários. Parágrafo único. Para o segurado especial, considera-se como carência o tempo mínimo …
@@ -74,7 +96,11 @@ Hoje aceita: `LEI-8213-1991` art. 24 · posição na busca: 1
 
 ## q05 — Por quanto tempo o segurado mantém a qualidade de segurado depois que para de contribuir?
 
-Hoje aceita: `LEI-8213-1991` art. 15 · posição na busca: 9
+Hoje aceita: `LEI-8213-1991` art. 15 · posição na busca (índice atual): fora do top-10
+
+**Resposta esperada** (LEI-8213-1991 art. 15):
+> Art. 15. Mantém a qualidade de segurado, independentemente de contribuições: I - sem limite de prazo, quem está em gozo de benefício, exceto do auxílio-acidente; Vigência encerrada II - até 12 (doze) meses após a cessação das contribuições, o segurado que deixar de exercer atividade remunerada abrangida pela Previdência Social ou estiver suspenso ou licenciado sem remuneração; III - até 12 (doze) meses após cessar a …
+Conferência: palavras-chave ['12|doze'] no artigo esperado: ✓
 
 - [x] `IN-128-2022` art. 184 — lista os prazos do período de graça  
   > Art. 184. Período de manutenção da qualidade de segurado, ou período de graça, é aquele em que o segurado mantém sua condição, independentemente de contribuição, correspondendo ao seguinte lapso temporal: (...) § 7º O segurado obrigatório q…
@@ -85,11 +111,19 @@ Hoje aceita: `LEI-8213-1991` art. 15 · posição na busca: 9
 - [ ] `PORT-991-2022` art. 47 — não responde a esta pergunta (assunto vizinho)  
   > Art. 47. O segurado recluso mantém a qualidade de segurado por até 12 (doze) meses após o livramento. Parágrafo único: O segurado recluso mantém essa qualidade durante todo o período de sua reclusão, ainda que não seja instituidor do benefí…
 
+- [x] `PORT-991-2022` art. 45 — qualidade mantida por até 12 meses após a cessação das contribuições _(novo após a reindexação)_  
+  > Art. 45. O segurado mantém essa qualidade por até 12 (doze) meses após: I - cessação do benefício por incapacidade; II - cessação do salário-maternidade; ou III - cessação das contribuições. § 1º O disposto no inciso II não se aplica aos be…
+- [ ] `PORT-991-2022` art. 48 — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 48. No caso de fuga do segurado recluso, será descontado do prazo de manutenção da qualidade de segurado a que tinha direito antes da reclusão, o período já usufruído anteriormente à prisão, e todo o período que durar a fuga. § 1º Have…
 - [x] revisada
 
 ## q06 — Quem são os dependentes do segurado no RGPS?
 
-Hoje aceita: `LEI-8213-1991` art. 16 · posição na busca: fora do top-10
+Hoje aceita: `LEI-8213-1991` art. 16 · posição na busca (índice atual): 8
+
+**Resposta esperada** (LEI-8213-1991 art. 16):
+> Art. 16. São beneficiários do Regime Geral de Previdência Social, na condição de dependentes do segurado: I - o cônjuge, a companheira, o companheiro e o filho não emancipado, de qualquer condição, menor de 21 (vinte e um) anos ou inválido ou que tenha deficiência intelectual ou mental ou deficiência grave; II - os pais; III - o irmão não emancipado, de qualquer condição, menor de 21 (vinte e um) anos ou inválido ou …
+Conferência: palavras-chave ['cônjuge|conjuge', 'filho', 'pais'] no artigo esperado: ✓
 
 - [x] `PORT-991-2022` art. 1 — mesmo rol de dependentes  
   > Art. 1º São beneficiários do RGPS na condição de dependentes do segurado: I - o cônjuge, a companheira, o companheiro, independente do sexo, e o filho não emancipado, de qualquer condição, menor de 21 (vinte e um) anos ou inválido ou que te…
@@ -98,11 +132,17 @@ Hoje aceita: `LEI-8213-1991` art. 16 · posição na busca: fora do top-10
 - [x] `IN-128-2022` art. 178 — mesmo rol de dependentes  
   > Art. 178. São beneficiários do RGPS na condição de dependentes do segurado: I - o cônjuge, a companheira, o companheiro e o filho não emancipado, de qualquer condição, menor de 21 (vinte e um) anos ou inválido ou que tenha deficiência intel…
 
+- [x] `DEC-3048-1999` art. 16 — mesmo rol de dependentes (regulamento) _(novo após a reindexação)_  
+  > Art. 16. São beneficiários do Regime Geral de Previdência Social, na condição de dependentes do segurado: I - o cônjuge, a companheira, o companheiro e o filho não emancipado, de qualquer condição, menor de vinte e um anos de (...) II - os …
 - [x] revisada
 
 ## q07 — Quais são as prestações do Regime Geral de Previdência Social?
 
-Hoje aceita: `LEI-8213-1991` art. 18 · posição na busca: 4
+Hoje aceita: `LEI-8213-1991` art. 18 · posição na busca (índice atual): 1
+
+**Resposta esperada** (LEI-8213-1991 art. 18):
+> Art. 18. O Regime Geral de Previdência Social compreende as seguintes prestações, devidas inclusive em razão de eventos decorrentes de acidente do trabalho, expressas em benefícios e serviços: I - quanto ao segurado: a) aposentadoria por invalidez; b) aposentadoria por idade; c) aposentadoria por tempo de contribuição; d) aposentadoria especial; e) auxílio-doença; f) salário-família; g) salário-maternidade; h) auxíli…
+Conferência: palavras-chave ['aposentadoria', 'pensão|pensao', 'auxílio|auxilio'] no artigo esperado: ✓
 
 - [x] `DEC-3048-1999` art. 25 — mesmo rol de prestações (regulamento)  
   > Art. 25. O Regime Geral de Previdência Social compreende as seguintes prestações, expressas em benefícios e serviços: I - quanto ao segurado: a) aposentadoria por incapacidade permanente; . b) aposentadoria programada; . c) aposentadoria po…
@@ -111,7 +151,11 @@ Hoje aceita: `LEI-8213-1991` art. 18 · posição na busca: 4
 
 ## q08 — Quem é segurado obrigatório da Previdência Social?
 
-Hoje aceita: `LEI-8213-1991` art. 11 · posição na busca: 7, 8
+Hoje aceita: `LEI-8213-1991` art. 11 · posição na busca (índice atual): 6
+
+**Resposta esperada** (LEI-8213-1991 art. 11):
+> Art. 11. São segurados obrigatórios da Previdência Social as seguintes pessoas físicas: I - como empregado: a) aquele que presta serviço de natureza urbana ou rural à empresa, em caráter não eventual, sob sua subordinação e mediante remuneração, inclusive como diretor empregado; b) aquele que, contratado por empresa de trabalho temporário, definida em legislação específica, presta serviço para atender a necessidade t…
+Conferência: palavras-chave ['empregado', 'contribuinte individual', 'segurado especial'] no artigo esperado: ✓
 
 Resposta confirmada (as cinco espécies: empregado, empregado doméstico, contribuinte individual, trabalhador avulso,
 segurado especial; filiação automática pelo exercício da atividade). O art. 11 tem 14,6 mil caracteres e cada parte
@@ -126,7 +170,11 @@ lista (acrescentadas à mão; não estavam no top-10):
 
 ## q09 — Quem pode se filiar como segurado facultativo?
 
-Hoje aceita: `LEI-8213-1991` art. 13 · posição na busca: 3
+Hoje aceita: `LEI-8213-1991` art. 13 · posição na busca (índice atual): 3
+
+**Resposta esperada** (LEI-8213-1991 art. 13):
+> Art. 13. É segurado facultativo o maior de 14 (quatorze) anos que se filiar ao Regime Geral de Previdência Social, mediante contribuição, desde que não incluído nas disposições do art. 11.…
+Conferência: palavras-chave ['14|quatorze|catorze'] no artigo esperado: ✓
 
 - [x] `LEI-8212-1991` art. 14 — facultativo: maior de 14 anos  
   > Art. 14. É segurado facultativo o maior de 14 (quatorze) anos de idade que se filiar ao Regime Geral de Previdência Social, mediante contribuição, na forma do art. 21, desde que não incluído nas disposições do art. 12. Da Empresa e do Empre…
@@ -137,7 +185,11 @@ Hoje aceita: `LEI-8213-1991` art. 13 · posição na busca: 3
 
 ## q10 — Quando é devida a aposentadoria por invalidez (incapacidade permanente)?
 
-Hoje aceita: `LEI-8213-1991` art. 42 · posição na busca: 7
+Hoje aceita: `LEI-8213-1991` art. 42 · posição na busca (índice atual): 5
+
+**Resposta esperada** (LEI-8213-1991 art. 42):
+> Art. 42. A aposentadoria por invalidez, uma vez cumprida, quando for o caso, a carência exigida, será devida ao segurado que, estando ou não em gozo de auxílio-doença, for considerado incapaz e insusceptível de reabilitação para o exercício de atividade que lhe garanta a subsistência, e ser-lhe-á paga enquanto permanecer nesta condição. § 1º A concessão de aposentadoria por invalidez dependerá da verificação da condi…
+Conferência: palavras-chave ['incapaz|insuscetível|insuscetivel'] no artigo esperado: ✓
 
 - [ ] `DEC-10410-2020` art. 43 — duplicata: o Decreto 10.410 só reescreve artigos do Decreto 3.048 (já consolidado)  
   > Art. 43. A aposentadoria por incapacidade permanente, uma vez cumprido o período de carência exigido, quando for o caso, será devida ao segurado que, em gozo ou não de auxílio por incapacidade temporária, for considerado incapaz para o trab…
@@ -148,7 +200,11 @@ Hoje aceita: `LEI-8213-1991` art. 42 · posição na busca: 7
 
 ## q11 — A partir de quando o empregado recebe o auxílio por incapacidade temporária?
 
-Hoje aceita: `LEI-8213-1991` art. 60 · posição na busca: 10
+Hoje aceita: `LEI-8213-1991` art. 60 · posição na busca (índice atual): 5
+
+**Resposta esperada** (LEI-8213-1991 art. 60):
+> Art. 60. O auxílio-doença será devido ao segurado empregado a contar do décimo sexto dia do afastamento da atividade, e, no caso dos demais segurados, a contar da data do início da incapacidade e enquanto ele permanecer incapaz. § 1º Quando requerido por segurado afastado da atividade por mais de 30 (trinta) dias, o auxílio-doença será devido a contar da data da entrada do requerimento. § 3 o Durante os primeiros qui…
+Conferência: palavras-chave ['16|décimo sexto|decimo sexto'] no artigo esperado: ✓
 
 - [ ] `PORT-991-2022` art. 362 — não responde a esta pergunta (assunto vizinho)  
   > Art. 362. Se o segurado empregado, por motivo de doença, afastar-se do trabalho durante 15 (quinze) dias, retornando à atividade no 16º (décimo sexto) dia, e se dela voltar a se afastar dentro de 60 (sessenta) dias desse retorno, em decorrê…
@@ -159,7 +215,11 @@ Hoje aceita: `LEI-8213-1991` art. 60 · posição na busca: 10
 
 ## q12 — Qual a duração do salário-maternidade?
 
-Hoje aceita: `LEI-8213-1991` art. 71 · posição na busca: 1
+Hoje aceita: `LEI-8213-1991` art. 71 · posição na busca (índice atual): 1
+
+**Resposta esperada** (LEI-8213-1991 art. 71):
+> Art. 71. O salário-maternidade é devido à segurada da Previdência Social, durante 120 (cento e vinte) dias, com início no período entre 28 (vinte e oito) dias antes do parto e a data de ocorrência deste, observadas as situações e condições previstas na legislação no que concerne à proteção à maternidade. § 2º O salário-maternidade de que trata o caput deste artigo será prorrogado por 60 (sessenta) dias em razão de na…
+Conferência: palavras-chave ['120|cento e vinte'] no artigo esperado: ✓
 
 - [ ] `LEI-9876-1999` art. 2 — não responde a esta pergunta (assunto vizinho)  
   > ........................................" "§ 3 o Durante os primeiros quinze dias consecutivos ao do afastamento da atividade por motivo de doença, incumbirá à empresa pagar ao segurado empregado o seu salário integral." (NR) ".............…
@@ -168,7 +228,11 @@ Hoje aceita: `LEI-8213-1991` art. 71 · posição na busca: 1
 
 ## q13 — A partir de quando é devida a pensão por morte?
 
-Hoje aceita: `LEI-8213-1991` art. 74 · posição na busca: 2, 6
+Hoje aceita: `LEI-8213-1991` art. 74 · posição na busca (índice atual): 1
+
+**Resposta esperada** (LEI-8213-1991 art. 74):
+> Art. 74. A pensão por morte será devida ao conjunto dos dependentes do segurado que falecer, aposentado ou não, a contar da data: I - do óbito, quando requerida em até 180 (cento e oitenta) dias após o óbito, para os filhos menores de 16 (dezesseis) anos, ou em até 90 (noventa) dias após o óbito, para os demais dependentes; II - do requerimento, quando requerida após o prazo previsto no inciso anterior; III - da deci…
+Conferência: palavras-chave ['óbito|obito'] no artigo esperado: ✓
 
 - [ ] `LEI-8213-1991` art. 76 — não responde a esta pergunta (assunto vizinho)  
   > Art. 76. A concessão da pensão por morte não será protelada pela falta de habilitação de outro possível dependente, e qualquer inscrição ou habilitação posterior que importe em exclusão ou inclusão de dependente só produzirá efeito a contar…
@@ -183,20 +247,34 @@ Hoje aceita: `LEI-8213-1991` art. 74 · posição na busca: 2, 6
 - [ ] `IN-128-2022` art. 365 — não responde a esta pergunta (assunto vizinho)  
   > Art. 365. A pensão por morte será devida ao conjunto dos dependentes do segurado do RGPS que falecer, aposentado ou não, atendidos os critérios discriminados nesta Seção. § 1º A legislação aplicada à concessão do benefício de pensão por mor…
 
+- [ ] `IN-128-2022` art. 378 — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 378. São causas de extinção da cota e/ou da pensão por morte: (...) § 2º A pensão por morte concedida para filho adotado em razão da morte dos pais biológicos, e mantida mesmo após a alteração do RPS, deverá ser cessada a partir de 23 …
 - [ ] revisada
 
 ## q14 — Qual o valor do auxílio-acidente?
 
-Hoje aceita: `LEI-8213-1991` art. 86 · posição na busca: 2
+Hoje aceita: `LEI-8213-1991` art. 86 · posição na busca (índice atual): 2
+
+**Resposta esperada** (LEI-8213-1991 art. 86):
+> Art. 86. O auxílio-acidente será concedido, como indenização, ao segurado quando, após consolidação das lesões decorrentes de acidente de qualquer natureza, resultarem seqüelas que impliquem redução da capacidade para o trabalho que habitualmente exercia. § Vigência encerrada § 1º O auxílio-acidente mensal corresponderá a cinqüenta por cento do salário-de-benefício e será devido, observado o disposto no § 5º, até a v…
+Conferência: palavras-chave ['50%|cinquenta por cento'] no artigo esperado: ✓
 
 - [ ] `PORT-991-2022` art. 213 — não responde a esta pergunta (assunto vizinho)  
   > Art. 213. O valor da RMI do auxílio-acidente com início a partir de 29 de abril de 1995, data da publicação da Lei nº 9.032, será calculado, observando-se a DIB do auxílio-doença que o precedeu, conforme a seguir: I - se a DIB do auxílio-do…
 
+- [ ] `IN-128-2022` art. 233 — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 233. A RMI do benefício será calculada aplicando-se sobre o salário de benefício os seguintes percentuais: (...) III - a partir de 14 de novembro de 2019: 100% (cem por cento) do salário de benefício quando decorrer de acidente do trab…
+- [ ] `PORT-991-2022` art. 235-A — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 235-A. No período de 12 de novembro de 2019 a 19 de abril de 2020 e no dia 18 de agosto de 2020, vigência da Medida Provisória nº 905, de 2019, a RMI do auxílio-acidente decorrente de qualquer natureza e do auxílio-acidente decorrente …
 - [ ] revisada
 
 ## q15 — Qual o prazo de decadência para revisar o ato de concessão de benefício?
 
-Hoje aceita: `LEI-8213-1991` art. 103 · posição na busca: 2
+Hoje aceita: `LEI-8213-1991` art. 103 · posição na busca (índice atual): 2
+
+**Resposta esperada** (LEI-8213-1991 art. 103):
+> Art. 103. O prazo de decadência do direito ou da ação do segurado ou beneficiário para a revisão do ato de concessão, indeferimento, cancelamento ou cessação de benefício e do ato de deferimento, indeferimento ou não concessão de revisão de benefício é de 10 (dez) anos, contado: I - do dia primeiro do mês subsequente ao do recebimento da primeira prestação ou da data em que a prestação deveria ter sido paga com o val…
+Conferência: palavras-chave ['10|dez anos'] no artigo esperado: ✓
 
 - [x] `DEC-3048-1999` art. 347 — decadência de dez anos  
   > Art. 347. É de dez anos o prazo de decadência de todo e qualquer direito ou ação do segurado ou beneficiário para a revisão dos atos de concessão, indeferimento, cancelamento ou cessação de benefício e dos atos de deferimento, indeferimento…
@@ -207,11 +285,17 @@ Hoje aceita: `LEI-8213-1991` art. 103 · posição na busca: 2
 - [ ] `PORT-997-2022` art. 32 — não responde a esta pergunta (assunto vizinho)  
   > Art. 32. Nos procedimentos relativos à revisão de benefícios de auxílio-acidente e aposentadoria com indicativo de acumulação indevida, não haverá a incidência do prazo decadencial do art. 103 da Lei 8.213 de 1991. (...) §5º O prazo decaden…
 
+- [ ] `PORT-998-2022` art. 37 — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 37. Deverá ser solicitada revisão de ofício no benefício nas seguintes situações: I - quando forem verificadas concessões de benefícios com uso de certidões emitidas pelo RPPS em desacordo com a Lei nº 6.226, de 14 de julho de 1975, ou…
 - [ ] revisada
 
 ## q16 — Quais benefícios não podem ser recebidos de forma acumulada?
 
-Hoje aceita: `LEI-8213-1991` art. 124 · posição na busca: 8
+Hoje aceita: `LEI-8213-1991` art. 124 · posição na busca (índice atual): 7
+
+**Resposta esperada** (LEI-8213-1991 art. 124):
+> Art. 124. Salvo no caso de direito adquirido, não é permitido o recebimento conjunto dos seguintes benefícios da Previdência Social: I - aposentadoria e auxílio-doença; II - mais de uma aposentadoria; III - aposentadoria e abono de permanência em serviço; IV - salário-maternidade e auxílio-doença; V - mais de um auxílio-acidente; VI - mais de uma pensão deixada por cônjuge ou companheiro, ressalvado o direito de opçã…
+Conferência: palavras-chave ['aposentadoria'] no artigo esperado: ✓
 
 - [ ] `PORT-994-2022` art. 11 — não responde a esta pergunta (assunto vizinho)  
   > Art. 11. O recebimento da pensão especial hanseníase não impede o recebimento de qualquer benefício previdenciário, podendo ser acumulada inclusive com a complementação paga nas aposentadorias concedidas e mantidas aos ferroviários admitido…
@@ -220,11 +304,17 @@ Hoje aceita: `LEI-8213-1991` art. 124 · posição na busca: 8
 - [ ] `LEI-8742-1993` art. 26-C — não responde a esta pergunta (assunto vizinho)  
   > Art. 26-C. O pagamento do auxílio-inclusão não será acumulado com o pagamento de: I – benefício de prestação continuada de que trata o art. 20 desta Lei; II – prestações a título de aposentadoria, de pensões ou de benefícios por incapacidad…
 
+- [x] `DEC-3048-1999` art. 167 — rol de benefícios que não podem ser recebidos em conjunto _(novo após a reindexação)_  
+  > Art. 167. Exceto na hipótese de direito adquirido, não é permitido o recebimento conjunto dos seguintes benefícios do RGPS, inclusive quando decorrentes de acidente do trabalho: I - aposentadoria com auxílio por incapacidade temporária; II …
 - [ ] revisada
 
 ## q17 — Como é feito o reajuste anual dos benefícios?
 
-Hoje aceita: `LEI-8213-1991` art. 41-A · posição na busca: 9
+Hoje aceita: `LEI-8213-1991` art. 41-A · posição na busca (índice atual): fora do top-10
+
+**Resposta esperada** (LEI-8213-1991 art. 41-A):
+> Art. 41-A. O valor dos benefícios em manutenção será reajustado, anualmente, na mesma data do reajuste do salário mínimo, pro rata, de acordo com suas respectivas datas de início ou do último reajustamento, com base no Índice Nacional de Preços ao Consumidor - INPC, apurado pela Fundação Instituto Brasileiro de Geografia e Estatística - IBGE. § 1 o Nenhum benefício reajustado poderá exceder o limite máximo do salário…
+Conferência: palavras-chave ['anualmente|anual'] no artigo esperado: ✓
 
 - [x] `PORT-992-2022` art. 189 — reajuste anual  
   > Art. 189. O reajustamento do benefício ocorre anualmente com a finalidade de preservar, em caráter permanente, o valor real do benefício na data de sua concessão.…
@@ -241,11 +331,19 @@ Hoje aceita: `LEI-8213-1991` art. 41-A · posição na busca: 9
 - [ ] `LEI-8213-1991` art. 40 — não responde a esta pergunta (assunto vizinho)  
   > Art. 40. É devido abono anual ao segurado e ao dependente da Previdência Social que, durante o ano, recebeu auxílio-doença, auxílio-acidente ou aposentadoria, pensão por morte ou auxílio-reclusão. Parágrafo único. O abono anual será calcula…
 
+- [x] `PORT-992-2022` art. 182 — reajuste anual na data do salário mínimo _(novo após a reindexação)_  
+  > Art. 182. É assegurado o reajustamento dos benefícios para preservar-lhes, em caráter permanente, o valor real da data de sua concessão. § 1º Os valores dos benefícios em manutenção serão reajustados, anualmente, na mesma data do reajuste d…
+- [ ] `PORT-992-2022` art. 171 — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 171. O acréscimo de 25% (vinte e cinco por cento) compõe o cálculo do abono anual (décimo terceiro) e será recalculado quando o benefício que lhe deu origem for reajustado. Parágrafo único. No ano da implantação do acréscimo de 25%, es…
 - [ ] revisada
 
 ## q18 — Quem tem direito ao auxílio-reclusão?
 
-Hoje aceita: `LEI-8213-1991` art. 80 · posição na busca: fora do top-10
+Hoje aceita: `LEI-8213-1991` art. 80 · posição na busca (índice atual): fora do top-10
+
+**Resposta esperada** (LEI-8213-1991 art. 80):
+> Art. 80. O auxílio-reclusão, cumprida a carência prevista no inciso IV do caput do art. 25 desta Lei, será devido, nas condições da pensão por morte, aos dependentes do segurado de baixa renda recolhido à prisão em regime fechado que não receber remuneração da empresa nem estiver em gozo de auxílio-doença, de pensão por morte, de salário-maternidade, de aposentadoria ou de abono de permanência em serviço. § 1º O requ…
+Conferência: palavras-chave ['dependentes', 'baixa renda|regime fechado'] no artigo esperado: ✓
 
 - [x] `DEC-3048-1999` art. 116 — dependentes do segurado de baixa renda em regime fechado  
   > Art. 116. O auxílio-reclusão, cumprida a carência prevista no inciso IV do caput do art. 29, será devido, nas condições da pensão por morte, aos dependentes do segurado de baixa renda recolhido à prisão em regime fechado que não receber rem…
@@ -262,7 +360,11 @@ Hoje aceita: `LEI-8213-1991` art. 80 · posição na busca: fora do top-10
 
 ## q19 — Quando ocorre a perda da qualidade de segurado e quais as consequências?
 
-Hoje aceita: `LEI-8213-1991` art. 102 · posição na busca: fora do top-10
+Hoje aceita: `LEI-8213-1991` art. 102 · posição na busca (índice atual): fora do top-10
+
+**Resposta esperada** (LEI-8213-1991 art. 102):
+> Art. 102. A perda da qualidade de segurado importa em caducidade dos direitos inerentes a essa qualidade. § 1º A perda da qualidade de segurado não prejudica o direito à aposentadoria para cuja concessão tenham sido preenchidos todos os requisitos, segundo a legislação em vigor à época em que estes requisitos foram atendidos. § 2º Não será concedida pensão por morte aos dependentes do segurado que falecer após a perd…
+Conferência: palavras-chave ['perda'] no artigo esperado: ✓
 
 - [ ] `IN-128-2022` art. 184 — não responde a esta pergunta (assunto vizinho)  
   > Art. 184. Período de manutenção da qualidade de segurado, ou período de graça, é aquele em que o segurado mantém sua condição, independentemente de contribuição, correspondendo ao seguinte lapso temporal: (...) § 7º O segurado obrigatório q…
@@ -277,11 +379,21 @@ Hoje aceita: `LEI-8213-1991` art. 102 · posição na busca: fora do top-10
 - [x] `DEC-3048-1999` art. 14 — quando ocorre a perda  
   > Art. 14. O reconhecimento da perda da qualidade de segurado no termo final dos prazos fixados no art. 13 ocorrerá no dia seguinte ao do vencimento da contribuição do contribuinte individual relativa ao mês imediatamente posterior ao término…
 
+- [ ] `PORT-991-2022` art. 68 — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 68. No período de 11 de outubro de 2001 até 11 de dezembro de 2008, período entre a publicação da Instrução Normativa INSS/DC nº 57 e a véspera da Nota Técnica PFE-INSS/ CGMBEN/DIVCONT/PFE nº 45, a perda da qualidade de segurado ocorri…
+- [ ] `PORT-991-2022` art. 63 — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 63. Caberá a concessão de pensão aos dependentes, ainda que o óbito tenha ocorrido após a perda da qualidade de segurado, desde que: I - o instituidor do benefício tenha implementado todos os requisitos para obtenção de uma aposentador…
+- [ ] `PORT-991-2022` art. 59 — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 59. Em caso de requerimento de salário-maternidade, o benefício será devido, atendidos os demais requisitos, se a perda da qualidade de segurado vier a ocorrer no período de 28 (vinte e oito) dias anteriores ao fato gerador parto.…
 - [ ] revisada
 
 ## q20 — Como funciona a regra de transição por pontos da reforma da Previdência?
 
-Hoje aceita: `EC-103-2019` art. 15 · posição na busca: 3
+Hoje aceita: `EC-103-2019` art. 15 · posição na busca (índice atual): 3
+
+**Resposta esperada** (EC-103-2019 art. 15):
+> Art. 15. Ao segurado filiado ao Regime Geral de Previdência Social até a data de entrada em vigor desta Emenda Constitucional, fica assegurado o direito à aposentadoria quando forem preenchidos, cumulativamente, os seguintes requisitos: I - 30 (trinta) anos de contribuição, se mulher, e 35 (trinta e cinco) anos de contribuição, se homem; e II - somatório da idade e do tempo de contribuição, incluídas as frações, equi…
+Conferência: palavras-chave ['86|oitenta e seis', '96|noventa e seis'] no artigo esperado: ✓
 
 - [ ] `DEC-3048-1999` art. 188-E — não responde a esta pergunta (assunto vizinho)  
   > Art. 188-E. O salário de benefício a ser utilizado para apuração do valor da renda mensal dos benefícios concedidos com base em direito adquirido até 13 de novembro de 2019 consistirá: (Redação dada pelo Decreto nº 10.410, de 2020) (...) § …
@@ -292,7 +404,11 @@ Hoje aceita: `EC-103-2019` art. 15 · posição na busca: 3
 
 ## q21 — Como funciona o pedágio de 50% na transição da EC 103?
 
-Hoje aceita: `EC-103-2019` art. 17 · posição na busca: fora do top-10
+Hoje aceita: `EC-103-2019` art. 17 · posição na busca (índice atual): fora do top-10
+
+**Resposta esperada** (EC-103-2019 art. 17):
+> Art. 17. Ao segurado filiado ao Regime Geral de Previdência Social até a data de entrada em vigor desta Emenda Constitucional e que na referida data contar com mais de 28 (vinte e oito) anos de contribuição, se mulher, e 33 (trinta e três) anos de contribuição, se homem, fica assegurado o direito à aposentadoria quando preencher, cumulativamente, os seguintes requisitos: I - 30 (trinta) anos de contribuição, se mulhe…
+Conferência: palavras-chave ['50%|cinquenta por cento'] no artigo esperado: ✓
 
 - [ ] `EC-103-2019` art. 23 — não responde a esta pergunta (assunto vizinho)  
   > Art. 23. A pensão por morte concedida a dependente de segurado do Regime Geral de Previdência Social ou de servidor público federal será equivalente a uma cota familiar de 50% (cinquenta por cento) do valor da aposentadoria recebida pelo se…
@@ -305,7 +421,11 @@ Hoje aceita: `EC-103-2019` art. 17 · posição na busca: fora do top-10
 
 ## q22 — Qual o pedágio de 100% previsto na reforma da Previdência?
 
-Hoje aceita: `EC-103-2019` art. 20 · posição na busca: fora do top-10
+Hoje aceita: `EC-103-2019` art. 20 · posição na busca (índice atual): fora do top-10
+
+**Resposta esperada** (EC-103-2019 art. 20):
+> Art. 20. O segurado ou o servidor público federal que se tenha filiado ao Regime Geral de Previdência Social ou ingressado no serviço público em cargo efetivo até a data de entrada em vigor desta Emenda Constitucional poderá aposentar-se voluntariamente quando preencher, cumulativamente, os seguintes requisitos: I - 57 (cinquenta e sete) anos de idade, se mulher, e 60 (sessenta) anos de idade, se homem; II - 30 (trin…
+Conferência: palavras-chave ['100%|cem por cento'] no artigo esperado: ⚠️ o artigo esperado não contém todas as palavras-chave (0/1)
 
 - [ ] `DEC-10410-2020` art. 1 — duplicata: o Decreto 10.410 só reescreve artigos do Decreto 3.048 (já consolidado)  
   > Art. 1º O Regulamento da Previdência Social, aprovado pelo Decreto nº 3.048, de 6 de maio de 1999, passa a vigorar com as seguintes alterações: “Art. 5º........................................................................................…
@@ -318,7 +438,11 @@ Hoje aceita: `EC-103-2019` art. 20 · posição na busca: fora do top-10
 
 ## q23 — Como é calculada a cota da pensão por morte após a EC 103/2019?
 
-Hoje aceita: `EC-103-2019` art. 23 · posição na busca: 1, 2, 3
+Hoje aceita: `EC-103-2019` art. 23 · posição na busca (índice atual): 1
+
+**Resposta esperada** (EC-103-2019 art. 23):
+> Art. 23. A pensão por morte concedida a dependente de segurado do Regime Geral de Previdência Social ou de servidor público federal será equivalente a uma cota familiar de 50% (cinquenta por cento) do valor da aposentadoria recebida pelo segurado ou servidor ou daquela a que teria direito se fosse aposentado por incapacidade permanente na data do óbito, acrescida de cotas de 10 (dez) pontos percentuais por dependente…
+Conferência: palavras-chave ['50%|cinquenta por cento', '10|dez pontos percentuais'] no artigo esperado: ✓
 
 - [ ] `IN-128-2022` art. 233 — não responde a esta pergunta (assunto vizinho)  
   > Art. 233. A RMI do benefício será calculada aplicando-se sobre o salário de benefício os seguintes percentuais: (...) IV - aposentadoria por tempo de contribuição: a) para direito adquirido até 13 de novembro de 2019, data da publicação da …
@@ -329,7 +453,11 @@ Hoje aceita: `EC-103-2019` art. 23 · posição na busca: 1, 2, 3
 
 ## q24 — Como fica o valor quando a pessoa acumula pensão por morte e aposentadoria após a reforma?
 
-Hoje aceita: `EC-103-2019` art. 24 · posição na busca: 1
+Hoje aceita: `EC-103-2019` art. 24 · posição na busca (índice atual): 1
+
+**Resposta esperada** (EC-103-2019 art. 24):
+> Art. 24. É vedada a acumulação de mais de uma pensão por morte deixada por cônjuge ou companheiro, no âmbito do mesmo regime de previdência social, ressalvadas as pensões do mesmo instituidor decorrentes do exercício de cargos acumuláveis na forma do art. 37 da Constituição Federal. § 1º Será admitida, nos termos do § 2º, a acumulação de: I - pensão por morte deixada por cônjuge ou companheiro de um regime de previdê…
+Conferência: palavras-chave ['acumulação|acumulacao'] no artigo esperado: ✓
 
 - [x] `DEC-3048-1999` art. 167-A — acumulações admitidas (parcial: não traz as faixas de redução)  
   > Art. 167-A. Será admitida a acumulação dos seguintes benefícios: I - de pensão por morte deixada por cônjuge ou companheiro do RGPS com pensão por morte concedida por outro regime de previdência social ou com pensões decorrentes das ativida…
@@ -338,24 +466,36 @@ Hoje aceita: `EC-103-2019` art. 24 · posição na busca: 1
 
 ## q25 — Qual a regra de cálculo do valor da aposentadoria após a EC 103/2019 (60% mais 2%)?
 
-Hoje aceita: `EC-103-2019` art. 26 · posição na busca: 1
+Hoje aceita: `EC-103-2019` art. 26 · posição na busca (índice atual): 1
+
+**Resposta esperada** (EC-103-2019 art. 26):
+> Art. 26. Até que lei discipline o cálculo dos benefícios do regime próprio de previdência social da União e do Regime Geral de Previdência Social, será utilizada a média aritmética simples dos salários de contribuição e das remunerações adotados como base para contribuições a regime próprio de previdência social e ao Regime Geral de Previdência Social, ou como base para contribuições decorrentes das atividades milita…
+Conferência: palavras-chave ['60%|sessenta por cento', '2|dois pontos percentuais'] no artigo esperado: ✓
 
 - [x] `IN-128-2022` art. 233 — percentuais da RMI, incluindo 60% + 2% por ano  
   > Art. 233. A RMI do benefício será calculada aplicando-se sobre o salário de benefício os seguintes percentuais: (...) IV - aposentadoria por tempo de contribuição: a) para direito adquirido até 13 de novembro de 2019, data da publicação da …
 
-- [ ] revisada
+- [x] revisada
 
 ## q26 — Quem tem direito ao Benefício de Prestação Continuada (BPC/LOAS)?
 
-Hoje aceita: `LEI-8742-1993` art. 20 · posição na busca: 1
+Hoje aceita: `LEI-8742-1993` art. 20 · posição na busca (índice atual): 1
+
+**Resposta esperada** (LEI-8742-1993 art. 20):
+> Art. 20. O benefício de prestação continuada é a garantia de um salário-mínimo mensal à pessoa com deficiência e ao idoso com 65 (sessenta e cinco) anos ou mais que comprovem não possuir meios de prover a própria manutenção nem de tê-la provida por sua família. § 1 o Para os efeitos do disposto no caput, a família é composta pelo requerente, o cônjuge ou companheiro, os pais e, na ausência de um deles, a madrasta ou …
+Conferência: palavras-chave ['salário-mínimo|salario minimo|salário mínimo', '65|sessenta e cinco', 'deficiência|deficiencia'] no artigo esperado: ✓
 
 _Nenhum trecho alternativo com as palavras-chave no top-10._
 
-- [ ] revisada
+- [x] revisada
 
 ## q27 — Com que periodicidade o BPC deve ser revisto?
 
-Hoje aceita: `LEI-8742-1993` art. 21 · posição na busca: 1, 3
+Hoje aceita: `LEI-8742-1993` art. 21 · posição na busca (índice atual): 2
+
+**Resposta esperada** (LEI-8742-1993 art. 21):
+> Art. 21. O benefício de prestação continuada deve ser revisto a cada 2 (dois) anos para avaliação da continuidade das condições que lhe deram origem. § 1º O pagamento do benefício cessa no momento em que forem superadas as condições referidas no caput, ou em caso de morte do beneficiário. § 2º O benefício será cancelado quando se constatar irregularidade na sua concessão ou utilização. § 3 o O desenvolvimento das cap…
+Conferência: palavras-chave ['2|dois anos'] no artigo esperado: ✓
 
 - [ ] `LEI-8742-1993` art. 20 — não responde a esta pergunta (assunto vizinho)  
   > Art. 20. O benefício de prestação continuada é a garantia de um salário-mínimo mensal à pessoa com deficiência e ao idoso com 65 (sessenta e cinco) anos ou mais que comprovem não possuir meios de prover a própria manutenção nem de tê-la pro…
@@ -372,11 +512,21 @@ Hoje aceita: `LEI-8742-1993` art. 21 · posição na busca: 1, 3
 - [ ] `DEC-6214-2007` art. 20 — não responde a esta pergunta (assunto vizinho)  
   > Art. 20. O Benefício de Prestação Continuada será devido com o cumprimento de todos os requisitos legais e regulamentares exigidos para a sua concessão, devendo o seu pagamento ser efetuado em até quarenta e cinco dias após cumpridas as exi…
 
-- [ ] revisada
+- [ ] `LEI-8742-1993` art. 21-A — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 21-A. O benefício de prestação continuada será suspenso pelo órgão concedente quando a pessoa com deficiência exercer atividade remunerada, inclusive na condição de microempreendedor individual. § 1 o Extinta a relação trabalhista ou a…
+- [ ] `LEI-8742-1993` art. 20-B — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 20-B. Na avaliação de outros elementos probatórios da condição de miserabilidade e da situação de vulnerabilidade de que trata o § 11 do art. 20 desta Lei, serão considerados os seguintes aspectos para ampliação do critério de aferição…
+- [ ] `LEI-8742-1993` art. 35 — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 35. Cabe ao órgão da Administração Pública Federal responsável pela coordenação da Política Nacional de Assistência Social operar os benefícios de prestação continuada de que trata esta lei, podendo, para tanto, contar com o concurso d…
+- [x] revisada
 
 ## q28 — Qual o tempo de contribuição exigido na aposentadoria da pessoa com deficiência grave?
 
-Hoje aceita: `LC-142-2013` art. 3 · posição na busca: 1
+Hoje aceita: `LC-142-2013` art. 3 · posição na busca (índice atual): 1
+
+**Resposta esperada** (LC-142-2013 art. 3):
+> Art. 3 o É assegurada a concessão de aposentadoria pelo RGPS ao segurado com deficiência, observadas as seguintes condições: I - aos 25 (vinte e cinco) anos de tempo de contribuição, se homem, e 20 (vinte) anos, se mulher, no caso de segurado com deficiência grave; II - aos 29 (vinte e nove) anos de tempo de contribuição, se homem, e 24 (vinte e quatro) anos, se mulher, no caso de segurado com deficiência moderada; I…
+Conferência: palavras-chave ['25|vinte e cinco', '20|vinte'] no artigo esperado: ✓
 
 - [x] `IN-128-2022` art. 314 — 20 anos (mulher) e 25 anos (homem) na deficiência grave  
   > Art. 314. A aposentadoria por tempo de contribuição do segurado com deficiência, cumprida a carência exigida, será devida ao segurado do RGPS que preencher os seguintes requisitos: I - aos 20 (vinte) anos, se mulher, e 25 (vinte e cinco) an…
@@ -385,11 +535,15 @@ Hoje aceita: `LC-142-2013` art. 3 · posição na busca: 1
 - [ ] `PORT-991-2022` art. 324 — não responde a esta pergunta (assunto vizinho)  
   > Art. 324. O segurado com deficiência poderá solicitar avaliação médica e funcional, a ser realizada pela Perícia Médica Federal, para o reconhecimento do direito às aposentadorias por tempo de contribuição ou por idade nos termos da Lei Com…
 
-- [ ] revisada
+- [x] revisada
 
 ## q29 — Qual a alíquota de contribuição do contribuinte individual e do facultativo?
 
-Hoje aceita: `LEI-8212-1991` art. 21 · posição na busca: 2, 3
+Hoje aceita: `LEI-8212-1991` art. 21 · posição na busca (índice atual): 2
+
+**Resposta esperada** (LEI-8212-1991 art. 21):
+> Art. 21. A alíquota de contribuição dos segurados contribuinte individual e facultativo será de vinte por cento sobre o respectivo salário-de-contribuição. . I - revogado; . II - revogado. . § 1º Os valores do salário-de-contribuição serão reajustados, a partir da data de entrada em vigor desta Lei, na mesma época e com os mesmos índices que os do reajustamento dos benefícios de prestação continuada da Previdência So…
+Conferência: palavras-chave ['20%|vinte por cento'] no artigo esperado: ✓
 
 - [x] `DEC-3048-1999` art. 199 — alíquota de vinte por cento  
   > Art. 199. A alíquota de contribuição dos segurados contribuinte individual e facultativo é de vinte por cento aplicada sobre o respectivo salário-de-contribuição, observado os limites a que se referem os §§ 3 e 5 do art. 214.…
@@ -400,11 +554,17 @@ Hoje aceita: `LEI-8212-1991` art. 21 · posição na busca: 2, 3
 - [x] `PORT-990-2022` art. 104 — alíquota de 20%  
   > Art. 104. Em regra, a alíquota de contribuição do segurado contribuinte individual que trabalhe por conta própria e do segurado facultativo é de 20% (vinte por cento) aplicada sobre o respectivo salário de contribuição, observado o limite m…
 
-- [ ] revisada
+- [ ] `DEC-3048-1999` art. 216 — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 216. A arrecadação e o recolhimento das contribuições e de outras importâncias devidas à seguridade social, observado o que a respeito dispuserem o Instituto Nacional do Seguro Social e a Secretaria da Receita Federal, obedecem às segu…
+- [x] revisada
 
 ## q30 — Os dados do CNIS valem como prova de filiação e de contribuições?
 
-Hoje aceita: `DEC-3048-1999` art. 19 · posição na busca: 1, 2, 4
+Hoje aceita: `DEC-3048-1999` art. 19 · posição na busca (índice atual): 1
+
+**Resposta esperada** (DEC-3048-1999 art. 19):
+> Art. 19. Os dados constantes do Cadastro Nacional de Informações Sociais - CNIS relativos a vínculos, remunerações e contribuições valem como prova de filiação à previdência social, tempo de contribuição e salários-de-contribuição. . § 1º O segurado poderá solicitar, a qualquer tempo, a inclusão, a exclusão, a ratificação ou a retificação de suas informações constantes do CNIS, com a apresentação de documentos compro…
+Conferência: palavras-chave ['CNIS'] no artigo esperado: ✓
 
 - [x] `IN-128-2022` art. 10 — CNIS vale como prova de filiação e contribuições  
   > Art. 10. A partir de 31 de dezembro de 2008, data da publicação do Decreto nº 6.722, os dados constantes do CNIS relativos a atividade, vínculos, remunerações e contribuições valem, a qualquer tempo, como prova de filiação à Previdência Soc…
@@ -421,11 +581,19 @@ Hoje aceita: `DEC-3048-1999` art. 19 · posição na busca: 1, 2, 4
 - [ ] `LEI-8742-1993` art. 6-F — não responde a esta pergunta (assunto vizinho)  
   > Art. 6º-F Fica instituído o Cadastro Único para Programas Sociais do Governo Federal (CadÚnico), registro público eletrônico com a finalidade de coletar, processar, sistematizar e disseminar informações para a identificação e a caracterizaç…
 
-- [ ] revisada
+- [ ] `PORT-990-2022` art. 9 — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 9º O Portal CNIS permite a consulta e o tratamento das informações relativas aos dados cadastrais, atividades, vínculos, remunerações, contribuições, entre outros, com a presença de indicadores que atendam às necessidades de controle q…
+- [ ] `PORT-990-2022` art. 32 — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 32. Aplicam-se as orientações dispostas no art. 560 Instrução Normativa PRES/INSS nº 128, de 2022 aos documentos produzidos em meio eletrônico e apresentados ao INSS para fins de atualização do CNIS. (...) § 4º Nas situações em que for…
+- [x] revisada
 
 ## q31 — Quando é devida a aposentadoria especial?
 
-Hoje aceita: `LEI-8213-1991` art. 57 · posição na busca: 2, 3
+Hoje aceita: `LEI-8213-1991` art. 57 · posição na busca (índice atual): 1
+
+**Resposta esperada** (LEI-8213-1991 art. 57):
+> Art. 57. A aposentadoria especial será devida, uma vez cumprida a carência exigida nesta Lei, ao segurado que tiver trabalhado sujeito a condições especiais que prejudiquem a saúde ou a integridade física, durante 15 (quinze), 20 (vinte) ou 25 (vinte e cinco) anos, conforme dispuser a lei. § 1º A aposentadoria especial, observado o disposto no art. 33 desta Lei, consistirá numa renda mensal equivalente a 100% (cem po…
+Conferência: palavras-chave ['15|quinze', '20|vinte', '25|vinte e cinco'] no artigo esperado: ✓
 
 - [x] `DEC-3048-1999` art. 64 — mesma regra no regulamento  
   > Art. 64. A aposentadoria especial, uma vez cumprido o período de carência exigido, será devida ao segurado empregado, trabalhador avulso e contribuinte individual, este último somente quando cooperado filiado a cooperativa de trabalho ou de…
@@ -434,19 +602,23 @@ Hoje aceita: `LEI-8213-1991` art. 57 · posição na busca: 2, 3
 - [x] `IN-128-2022` art. 268 — exposição permanente (requisito)  
   > Art. 268. Para fins de concessão de aposentadoria especial, será exigida a comprovação do exercício da atividade de forma permanente, entendendo-se como permanente o trabalho não ocasional nem intermitente, no qual a efetiva exposição do tr…
 
-- [ ] revisada
+- [ ] `DEC-3048-1999` art. 66 — não responde a esta pergunta (assunto vizinho) _(novo após a reindexação)_  
+  > Art. 66. Para o segurado que houver exercido duas ou mais atividades sujeitas a agentes químicos, físicos e biológicos prejudiciais à saúde, ou a associação desses agentes, sem completar em quaisquer delas o prazo mínimo exigido para a apos…
+- [x] revisada
 
 ## q32 — Segundo a IN 128, como se comprova a atividade do segurado especial?
 
-Hoje aceita: `IN-128-2022` art. (qualquer) · posição na busca: 1, 2, 3
+Hoje aceita: `IN-128-2022` art. (qualquer) · posição na busca (índice atual): 1, 2, 3
 
-_Nenhum trecho alternativo com as palavras-chave no top-10._
 
+
+- [x] restringir artigos esperados a: `IN-128-2022` art. 115, 116, 117, 118 — Subseção Única 'Da comprovação da atividade do segurado especial': autodeclaração e prova até 2022 (art. 115), complementos (art. 116), cadastro/CNIS a partir de 2023 (art. 117), contribuinte facultativo (art. 118). Hoje a pergunta aceita QUALQUER artigo da IN 128 e por isso sempre 'acerta'.
 - [ ] revisada
 
 ## q33 — O que a IN 128 estabelece sobre a data de entrada do requerimento (DER)?
 
-Hoje aceita: `IN-128-2022` art. (qualquer) · posição na busca: 1, 3, 7
+Hoje aceita: `IN-128-2022` art. (qualquer) · posição na busca (índice atual): 1, 2, 3
+
 
 - [ ] `PORT-993-2022` art. 32 — a pergunta é sobre a IN 128  
   > Art. 32. Em se tratando de requerimento de benefício, a DER será mantida sempre que o benefício requerido e o benefício devido ou o mais vantajoso fizerem parte do mesmo grupo, estabelecido em cada inciso a seguir na forma da Carta de Servi…
@@ -461,4 +633,5 @@ Hoje aceita: `IN-128-2022` art. (qualquer) · posição na busca: 1, 3, 7
 - [ ] `DEC-3048-1999` art. 176-D — a pergunta é sobre a IN 128  
   > Art. 176-D. Se, na data de entrada do requerimento do benefício, o segurado não satisfizer os requisitos para o reconhecimento do direito, mas implementá-los em momento posterior, antes da decisão do INSS, o requerimento poderá ser reafirma…
 
-- [ ] revisada
+- [x] restringir artigos esperados a: `IN-128-2022` art. 550, 552 — art. 550: 'será considerada como DER a data de solicitação do correspondente benefício ou serviço'; art. 552: documentação incompleta não impede o requerimento. Hoje aceita QUALQUER artigo da IN 128.
+- [x] revisada

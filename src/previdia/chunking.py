@@ -63,6 +63,7 @@ class Chunk:
     vigente: bool = True       # False = norma revogada (referência histórica; fora da busca normal)
     revogada_por: str = ""
     vigencia_fim: str = ""
+    papel: str = "principal"   # "alteradora" = norma que só altera outra (peso menor na busca)
 
     def rotulo(self) -> str:
         base = f"{self.tipo} {self.numero}/{self.ano}"
@@ -167,6 +168,19 @@ def _janelas_paragrafos(texto: str, max_car: int) -> list[str]:
     return [p[i:i + max_car] for p in pedacos for i in range(0, len(p), max_car)]
 
 
+def _so_artigos_proprios(marcas: list) -> list:
+    """Norma alteradora ("Art. 1º A Lei nº 8.742 passa a vigorar com as seguintes alterações: 'Art. 26-A ...'"): os
+    artigos próprios seguem 1, 2, 3...; "Art. 26-A"/"Art. 71" fora da sequência é texto citado da norma alterada e fica
+    dentro do artigo que o introduz — senão a citação sairia "Lei 14.176/2021, art. 26-A", que não existe (D-36)."""
+    proprios, esperado = [], 1
+    for m in marcas:
+        num = m.group(1).replace(".", "")
+        if not m.group(2) and num.isdigit() and int(num) == esperado:
+            proprios.append(m)
+            esperado += 1
+    return proprios or marcas[:1]
+
+
 def _so_rotulo(resto: str) -> bool:
     """Depois do "Art. N" só sobram notas, pontuação ou rótulos de parágrafo/inciso vazios?"""
     t = separar_notas(resto)[0]
@@ -178,7 +192,9 @@ def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
     texto, mapa = _texto_com_paginas(doc)
     marcas = [m for m in RX_ARTIGO.finditer(texto)
               if m.start() == 0 or texto[m.start() - 1] == "\n"]
-    if len(marcas) < 3:  # não é articulado: fallback
+    if doc.get("papel") == "alteradora":
+        marcas = _so_artigos_proprios(marcas)
+    if not marcas or (len(marcas) < 3 and doc.get("papel") != "alteradora"):  # não é articulado: fallback
         return chunks_por_janela(doc, estrategia="paragrafos")
     saida: list[Chunk] = []
     preambulo = texto[: marcas[0].start()]
@@ -318,7 +334,7 @@ def _novo_chunk(doc, art, art_id, hier, pag, texto, notas, estrategia, parte) ->
                  pagina=pag, texto=texto, texto_indexado=f"[{cab}]\n{texto}", notas=notas,
                  estrategia=estrategia, parte=parte, url=doc.get("url", ""), tema=doc.get("tema", []),
                  vigente=doc.get("vigente", True), revogada_por=doc.get("revogada_por", ""),
-                 vigencia_fim=doc.get("vigencia_fim", ""))
+                 vigencia_fim=doc.get("vigencia_fim", ""), papel=doc.get("papel", "principal"))
 
 
 def gerar_chunks(docs: list[dict], estrategia: str = "artigo", **kw) -> list[Chunk]:

@@ -4,6 +4,28 @@
 Relacionar normas e dispositivos de forma **rastreável**: toda relação jurídica (altera, revoga, inclui) nasce de uma
 evidência literal no texto oficial, nunca de inferência do LLM.
 
+## O que "ontologia" quer dizer aqui
+O termo tem dois sentidos no Direito: o **filosófico** (ontologia jurídica, ramo da Filosofia do Direito que pergunta
+o que o Direito é — Reale, por exemplo) e o **computacional** (engenharia de ontologias: "uma especificação
+explícita de uma conceituação", Gruber, 1993). O PrevidIA usa o **segundo**: classes, propriedades e instâncias em
+RDF/SKOS para organizar normas, dispositivos e conceitos previdenciários e as relações entre eles. Exemplos do mesmo
+tipo na literatura: LRI-Core (ontologia nuclear jurídica) e as ontologias de proteção de dados (LGPD/GDPR).
+
+## Fundamentos e onde aparecem no sistema
+| Fundamento | Fonte | No PrevidIA |
+|---|---|---|
+| Ordem jurídica escalonada: a norma inferior retira validade da superior | Kelsen, *Teoria Pura do Direito*, cap. V (dinâmica jurídica) | `prev:nivelHierarquico` (1 Constituição/EC … 5 portaria); relação vertical `regulamenta`/`disciplina` (decreto → lei; IN → decreto) |
+| Critério **hierárquico** para conflito entre normas (*lex superior*) | Bobbio, *Teoria do Ordenamento Jurídico* (antinomias) | peso por tipo na busca (D-25: IN 0,9; portaria 0,8): a norma superior responde primeiro |
+| Critério **cronológico** (*lex posterior*): a lei posterior revoga a anterior quando expressamente o declare, quando seja com ela incompatível ou quando regule inteiramente a matéria | LINDB (Decreto-Lei 4.657/1942), art. 2º, § 1º | camada histórica (D-33): `vigente=false`, `revogada_por`, aresta `revoga`; "(dispositivo revogado)" |
+| Critério de **especialidade** (*lex specialis*) | Bobbio, idem | IN 128 e Livros (normas procedimentais) aceitos como resposta quando detalham a lei (gabarito `aceitos`, D-29) |
+| *Tempus regit actum*: vale a norma da data do fato | Súmula 340 do STJ (pensão por morte: lei vigente na data do óbito); LINDB, art. 6º (direito adquirido) | normas revogadas mantidas como referência e ativadas por pergunta sobre época passada (`vigencia.pede_historico`) |
+| O **artigo** é a unidade básica de articulação; desdobra-se em parágrafos, incisos, alíneas e itens | LC 95/1998, art. 10 | chunk = artigo (D-02); trecho-sumário com os incisos do caput (D-31) |
+| Alteração de lei por nova redação marcada "(NR)" | LC 95/1998, art. 12 | normas alteradoras (`papel = "alteradora"`, D-36) e notas "(Redação dada pela …)" como evidência |
+
+Cuidados ao citar: em Kelsen a norma contrária à superior é **anulável** (vale até ser anulada), não "deixa de
+existir" por si; e a relação entre lei complementar e lei ordinária é de **reserva de matéria**, não de hierarquia,
+segundo o STF (tema com debate doutrinário). As citações literais devem ser conferidas na edição usada no relatório.
+
 ## Vocabulários reutilizados
 - **LexML (URN)**: identificação oficial de normas brasileiras (`urn:lex:br:federal:lei:1991-07-24;8213`) em `dct:identifier`.
 - **SKOS**: taxonomia de benefícios e conceitos (`prefLabel` = nome vigente, `altLabel` = sinônimos e nomes antigos).
@@ -15,9 +37,11 @@ evidência literal no texto oficial, nunca de inferência do LLM.
 prev:Norma ⊃ Lei, LeiComplementar, Decreto, EmendaConstitucional, InstrucaoNormativa, Portaria
 prev:Artigo ⊂ prev:Dispositivo           prev:Beneficio, prev:Conceito  (skos:Concept)
 
+Norma  --nivelHierarquico-->  1..5               (Constituição/EC=1; LC, lei, MP=2; decreto=3; IN=4; portaria=5)
 Norma  --temDispositivo-->  Artigo
 Norma  --altera|revoga|inclui-->  Artigo        (evidência: "(Redação dada pela Lei nº 13.846, de 2019)")
 Norma  --regulamenta|disciplina-->  Norma       (curadoria em data/fontes.toml, confiança 1.0)
+Norma  --revoga-->  Norma                       (curadoria: revogada_por no fontes.toml, ex.: IN 128 -> IN 77)
 Norma  --cita-->  Norma                         (menção "Lei nº 8.213, de 24 de julho de 1991", confiança 0.9)
 Artigo --dispoeSobre-->  Beneficio/Conceito     (rótulo SKOS no texto: indício temático, não aresta jurídica)
 
@@ -31,8 +55,12 @@ prev:Relacao (n-ária): origem, destino, tipoRelacao, evidencia, ondeEvidencia (
 3. **Análise**: grafo de relações entre normas (`results/img/ontologia.png`), SPARQL livre (somente SELECT).
 4. **Avaliação de tópicos**: rótulo de referência para comparar com o NMF (seção 10 do notebook).
 
+## Vigência e papel (metadados dos trechos)
+`vigente` (false = norma revogada ou "(dispositivo revogado)", fora da busca normal), `revogada_por`,
+`vigencia_fim` e `papel` ("alteradora" = norma que só altera outra, peso menor na busca). Ver README e D-33/D-36.
+
 ## Limites
-Não captura revogação tácita, alterações por normas fora do corpus sem nota, nem relações em anexos sem numeração.
+Não captura revogação tácita (incompatibilidade, regulação integral da matéria — LINDB art. 2º, § 1º), alterações por normas fora do corpus sem nota, nem relações em anexos sem numeração.
 Evolução natural: granularidade por parágrafo/inciso, eventos de vigência com datas (modelo LexML/Akoma Ntoso) e
 validação SHACL.
 
@@ -45,4 +73,13 @@ SELECT ?quem ?alvo (COUNT(*) AS ?n) WHERE {
   ?r a prev:Relacao ; prev:tipoRelacao "altera" ; prev:origem ?o ; prev:destino ?d .
   ?o rdfs:label ?quem . ?n0 prev:temDispositivo ?d . ?n0 rdfs:label ?alvo .
 } GROUP BY ?quem ?alvo ORDER BY DESC(?n)
+```
+
+```sparql
+PREFIX prev: <http://previdia.local/ontologia#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+# normas do acervo por nível hierárquico (critério hierárquico)
+SELECT ?nivel ?norma WHERE {
+  ?n prev:nivelHierarquico ?nivel ; prev:noCorpus true ; rdfs:label ?norma .
+} ORDER BY ?nivel ?norma
 ```

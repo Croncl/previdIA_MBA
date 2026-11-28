@@ -5,6 +5,8 @@ Uso:  python scripts/aplicar_revisao_gabarito.py docs/revisao_gabarito.md [--sim
 Em cada seção "## qNN — pergunta":
   - [x] `NORMA-ID` art. N   -> entra em "aceitos" da pergunta (desmarcado = sai; o campo reflete só o marcado)
   - [x] revisada            -> origem "revisado"
+  - [x] restringir artigos esperados a: `NORMA` art. 1, 2  -> troca normas/artigos esperados (pergunta que aceitava
+                              qualquer artigo da norma)
 Decisões gerais reconhecidas: a troca de palavra-chave da q22 (se marcada). A remoção do Decreto 10.410 só é
 avisada (rode a ingestão incremental e tire a entrada do fontes.toml).
 Depois: python scripts/avaliar.py --so-recuperacao
@@ -19,6 +21,7 @@ GABARITO = RAIZ / "data" / "gabarito" / "perguntas.jsonl"
 RX_SECAO = re.compile(r"^## (q\d+)\b")
 RX_ITEM = re.compile(r"^- \[([ xX])\] `([A-Z0-9-]+)`(?: art\. ([\w-]+))?")
 RX_REVISADA = re.compile(r"^- \[([ xX])\] revisada\s*$")
+RX_RESTRINGIR = re.compile(r"^- \[([ xX])\] restringir artigos esperados a: `([A-Z0-9-]+)` art\. ([\w\-, ]+?)\s*(?:—|$)")
 
 
 def ler_revisao(texto: str) -> tuple[dict, dict]:
@@ -27,13 +30,17 @@ def ler_revisao(texto: str) -> tuple[dict, dict]:
     atual = None
     for ln in texto.splitlines():
         if m := RX_SECAO.match(ln):
-            atual = por_q.setdefault(m.group(1), {"aceitos": {}, "revisada": False})
+            atual = por_q.setdefault(m.group(1), {"aceitos": {}, "revisada": False, "restringir": None})
             continue
         if atual is None:
             if ln.startswith("- [") and "Decreto 10.410" in ln:
                 gerais["remover_10410"] = ln[3].lower() == "x"
             elif ln.startswith("- [") and "**q22**" in ln:
                 gerais["q22_palavra"] = ln[3].lower() == "x"
+            continue
+        if m := RX_RESTRINGIR.match(ln):
+            if m.group(1).lower() == "x":
+                atual["restringir"] = (m.group(2), [a.strip() for a in m.group(3).split(",") if a.strip()])
             continue
         if m := RX_ITEM.match(ln):
             if m.group(1).lower() == "x":
@@ -58,6 +65,11 @@ def aplicar(itens: list[dict], por_q: dict, gerais: dict) -> list[str]:
             it["aceitos"] = novos
         else:
             it.pop("aceitos", None)
+        if r.get("restringir"):
+            norma, arts = r["restringir"]
+            if it.get("normas") != [norma] or it.get("artigos") != arts:
+                it["normas"], it["artigos"] = [norma], arts
+                log.append(f"{it['id']}: artigos esperados = {norma} art. {', '.join(arts)}")
         if r["revisada"] and it.get("origem", "").startswith("rascunho"):
             it["origem"] = "revisado"
             log.append(f"{it['id']}: revisado")

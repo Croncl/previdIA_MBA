@@ -142,6 +142,11 @@ def esquema(g: Graph) -> None:
         g.add((PREV[p], RDFS.range, PREV[r]))
     g.add((PREV.Relacao, RDFS.comment, Literal("Relação n-ária com proveniência: origem, destino, tipo, "
                                                "evidência literal, método e confiança.", lang="pt")))
+    g.add((PREV.nivelHierarquico, RDF.type, OWL.DatatypeProperty))
+    g.add((PREV.nivelHierarquico, RDFS.domain, PREV.Norma))
+    g.add((PREV.nivelHierarquico, RDFS.comment, Literal(
+        "Posição na hierarquia normativa (1 = Constituição/EC; 2 = lei complementar, lei, MP; 3 = decreto; "
+        "4 = instrução normativa; 5 = portaria). Critério hierárquico para conflito entre normas.", lang="pt")))
 
 
 def taxonomia(g: Graph) -> None:
@@ -176,6 +181,15 @@ def _relacao(g: Graph, origem: URIRef, destino: URIRef, tipo: str, evidencia: st
     g.add((r, PROV.generatedAtTime, Literal(time.strftime("%Y-%m-%dT%H:%M:%S"), datatype=XSD.dateTime)))
 
 
+# Hierarquia normativa (Kelsen: "construção escalonada"; critério hierárquico de Bobbio para antinomias). 1 = topo.
+# Lei complementar e lei ordinária no mesmo nível: para o STF não há hierarquia entre elas, há reserva de matéria.
+# Portaria abaixo de IN no INSS porque os próprios Livros se declaram "complementares à IN 128" (subordinação
+# declarada no ato, não regra geral do direito administrativo). Ver docs/ONTOLOGIA.md, "Fundamentos".
+NIVEL_HIERARQUICO = {"Constituição": 1, "Emenda Constitucional": 1, "Lei Complementar": 2, "Lei": 2,
+                     "Medida Provisória": 2, "Decreto": 3, "Instrução Normativa": 4, "Portaria": 5,
+                     "Portaria Conjunta": 5}
+
+
 def _garantir_norma(g: Graph, nid: str, tipo: str, numero: str, ano, no_corpus: bool, titulo: str = "",
                     urn: str = "") -> URIRef:
     n = _iri_norma(nid)
@@ -186,6 +200,8 @@ def _garantir_norma(g: Graph, nid: str, tipo: str, numero: str, ano, no_corpus: 
         g.add((n, PREV.noCorpus, Literal(no_corpus)))
         if ano:
             g.add((n, PREV.ano, Literal(int(ano))))
+        if tipo in NIVEL_HIERARQUICO:
+            g.add((n, PREV.nivelHierarquico, Literal(NIVEL_HIERARQUICO[tipo])))
     if titulo:
         g.set((n, DCTERMS.title, Literal(titulo, lang="pt")))
     if urn:

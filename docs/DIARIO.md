@@ -96,3 +96,23 @@ Modelo de bloco:
 - Correcao: D-35. Três armadilhas no caminho, cada uma com teste: redação antiga seguida da nova (mesmo rótulo, não
   manter); artigo revogado e recriado (art. 31 da Lei 8.213); várias redações riscadas em sequência (art. 38 da LOAS,
   art. 41 da Lei 8.213) — o contador de duplicatas só pode contar o trecho que de fato entra.
+
+## 2026-11-28 - M14 - lfm2.5:8b recusava 70% das perguntas respondíveis
+- Sintoma: acerto 27%, recusa indevida 70%, alucinação 0%; recusa mesmo com o artigo certo em 1º lugar (q04).
+- Causa: saída JSON {"encontrou": false, "resposta": "<resposta correta>", "trechos_usados": [1]}. O Ollama gera os
+  campos na ordem do esquema; com "encontrou" primeiro, o modelo pequeno decide antes de ler/escrever. O parser
+  confiava só nesse campo. No modo texto, o modelo emite <think>...</think> mesmo com LLM_PENSAR=false.
+- Correcao: D-37 (ordem do esquema/exemplos, regra de coerência, remoção do <think>); test_interpretar_saida_coerencia_e_pensamento.
+
+## 2026-11-28 - M15 - fontes registradas sem papel/vigência
+- Sintoma: 18 leis registradas por scripts/correlatas.py --registrar sem `papel = "alteradora"`.
+- Causa: ingestao.registrar_no_toml tinha a lista de campos fixa, anterior a papel/vigência.
+- Correcao: campos novos gravados quando diferem do padrão; teste test_registrar_no_toml_grava_papel_e_vigencia.
+
+## 2026-11-28 - M16 - citação "Decreto 10.410/2020, art. 71" (artigo que não existe)
+- Sintoma: o top-5 da q11 citava "Decreto 10.410/2020, art. 71"; o 10.410 tem 7 artigos. Idem "Lei 14.176/2021,
+  art. 26-A".
+- Causa: normas alteradoras trazem o texto novo entre aspas ("passa a vigorar com as seguintes alterações: 'Art.
+  71 ...'"); só a 1ª linha da citação tem aspas, e as demais viravam artigos da própria alteradora.
+- Correcao: em normas `papel = "alteradora"` só valem artigos em sequência (1, 2, 3...); o texto citado fica no
+  artigo que o introduz. Teste test_alteradora_nao_cria_artigo_falso_com_texto_citado.

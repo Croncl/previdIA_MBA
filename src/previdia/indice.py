@@ -72,6 +72,7 @@ class Buscador:
         self.pesos_tipo: dict[str, float] = {}  # vazio = sem peso por tipo de norma
         self.max_por_norma = 0  # 0 = sem limite de trechos da mesma norma no top-k
         self.max_por_artigo = 0  # 0 = sem limite de partes do mesmo artigo no top-k
+        self.peso_alteradora = 1.0  # < 1 rebaixa normas com papel "alteradora"
         t0 = time.time()
         self.vetores = vetores if vetores is not None else codificador.passagens([c.texto_indexado for c in chunks])
         self.t_embed = time.time() - t0
@@ -156,12 +157,17 @@ class Buscador:
         fusao: dict[int, float] = {}
         origem: dict[int, dict] = {}
         for nome, lst in listas.items():
-            peso = {"ref": 2.0, "norma": 1.5}.get(nome, 1.0)  # citação explícita do usuário pesa mais
+            peso = {"ref": 2.0, "norma": 2.0}.get(nome, 1.0)  # citação explícita do usuário pesa mais
             for r, (i, s) in enumerate(lst, 1):
                 fusao[i] = fusao.get(i, 0.0) + peso / (RRF_K + r)
                 origem.setdefault(i, {})[nome] = (r, round(s, 4))
         if self.pesos_tipo:  # hierarquia normativa: lei/decreto antes de IN, IN antes de portaria (D-25)
             fusao = {i: v * self.pesos_tipo.get(self.chunks[i].tipo, 1.0) for i, v in fusao.items()}
+        if self.peso_alteradora != 1.0:  # norma que só altera outra: a consolidada responde primeiro (D-36)
+            citadas = self.normas_citadas(pergunta)  # ...exceto se a pergunta cita a própria alteradora
+            fusao = {i: v * (self.peso_alteradora if getattr(self.chunks[i], "papel", "") == "alteradora"
+                             and self.chunks[i].norma_id not in citadas else 1.0)
+                     for i, v in fusao.items()}
         ordem = sorted(fusao.items(), key=lambda x: -x[1])
         if self.max_por_norma or self.max_por_artigo:
             # diversidade: no máximo N trechos por norma e M partes do mesmo artigo (as partes de um artigo longo
