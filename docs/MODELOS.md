@@ -43,3 +43,19 @@ Notas:
 - Biblioteca do Ollama: `lfm2.5` (8B-A1B e 24B-A2B), `gpt-oss:20b`.
 - Guia oficial da OpenAI para gpt-oss no Ollama (20b recomendado com ≥ 16 GB de VRAM/memória unificada).
 - LegIA0ff `docs/MODELOS.md` (triagem de tools e benchmark de 30 perguntas).
+
+## GPU AMD integrada (Radeon 780M) — medido em 2026-11-28
+O Ollama traz os backends ROCm (`rocm_v7_2`) e Vulkan, mas **descarta GPU integrada** por padrão ("dropping integrated
+GPU; to enable, set OLLAMA_IGPU_ENABLE=1") e o ROCm não suporta gfx1103 oficialmente. Medido numa instância de teste:
+
+| Modelo / tarefa | CPU | Vulkan (`OLLAMA_VULKAN=1 OLLAMA_IGPU_ENABLE=1`) | ROCm (`HSA_OVERRIDE_GFX_VERSION=11.0.0` + iGPU) |
+|---|---|---|---|
+| phi3:mini, geração | 20,8 tok/s | **34,0 tok/s** | 25,6 tok/s |
+| gpt-oss:20b, prompt do RAG (1.858 tok) | 91 tok/s | 399 tok/s | **550 tok/s** |
+| gpt-oss:20b, geração | 8,1 tok/s | **19,3 tok/s** | 15,2 tok/s |
+| gpt-oss:20b, **total por pergunta** | 35,2 s | **10,9 s** | 9,9 s |
+
+Recomendado: **Vulkan** (empata no total, gera mais rápido, não depende de fingir outra GPU). Ativar no serviço:
+`sudo systemctl edit ollama` → `[Service]` + `Environment="OLLAMA_VULKAN=1"` + `Environment="OLLAMA_IGPU_ENABLE=1"`,
+`sudo systemctl restart ollama`; conferir com `ollama ps` ("100% GPU"). No container: `docker-compose.amd.yml`.
+Cuidado ao medir: repetir o mesmo prompt reaproveita o cache do Ollama e infla a velocidade de leitura do prompt.

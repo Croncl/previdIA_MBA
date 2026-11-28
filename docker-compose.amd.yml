@@ -1,0 +1,17 @@
+# Sobreposição para GPU AMD integrada (ex.: Radeon 780M, RDNA3/gfx1103) pelo backend Vulkan do Ollama.
+#   docker compose -f docker-compose.yml -f docker-compose.amd.yml up -d ollama
+# A iGPU usa memória compartilhada (UMA + GTT): o modelo inteiro cabe "na GPU" se couber na RAM.
+# Medido (gpt-oss:20b, prompt do RAG de 1.858 tokens): CPU 35,2 s; Vulkan 10,9 s; ROCm com override 9,9 s.
+# Vulkan é o caminho recomendado (ROCm exige HSA_OVERRIDE_GFX_VERSION=11.0.0: gfx1103 não está na lista oficial).
+services:
+  ollama:
+    mem_limit: 24g
+    devices:
+      - /dev/dri:/dev/dri       # Vulkan
+      - /dev/kfd:/dev/kfd       # ROCm (só se trocar para o override abaixo)
+    group_add: ["video", "render"]
+    environment:
+      OLLAMA_VULKAN: "1"
+      OLLAMA_IGPU_ENABLE: "1"   # sem isso o Ollama descarta a GPU integrada
+      # Alternativa ROCm (sem OLLAMA_VULKAN):
+      # HSA_OVERRIDE_GFX_VERSION: "11.0.0"

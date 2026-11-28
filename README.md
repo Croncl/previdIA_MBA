@@ -40,6 +40,8 @@ docker compose --profile notebook up -d notebook         # http://localhost:8888
 ```
 Só alguns modelos: `MODELOS="lfm2.5:8b phi3:mini" docker compose --profile setup run --rm modelos`.
 **GPU NVIDIA** (requer NVIDIA Container Toolkit): acrescente `-f docker-compose.yml -f docker-compose.gpu.yml`.
+**GPU AMD integrada** (ex.: Radeon 780M, via Vulkan): `-f docker-compose.yml -f docker-compose.amd.yml`; sem container, ver
+`docs/MODELOS.md` (gpt-oss:20b: 35 s → 11 s por pergunta).
 
 ## Sem container (Debian/WSL, Python 3.11–3.13)
 ```bash
