@@ -133,3 +133,37 @@ def test_alteradora_rebaixada_exceto_quando_citada():
     assert b.buscar("prazo para requerer a revisão administrativa", 1)[0].chunk.norma_id == "LEI-8742-1993"
     assert b.buscar("o que diz a Lei 14.176 sobre o prazo de revisão administrativa", 1)[0].chunk.norma_id == \
         "LEI-14176-2021"
+
+
+def test_fontes_interpretativas_e_atos_internos_na_ontologia():
+    from rdflib import Literal
+    assert ontologia.NIVEL_HIERARQUICO["Nota Técnica"] == 6 > ontologia.NIVEL_HIERARQUICO["Portaria"]
+    assert "Súmula Vinculante" not in ontologia.NIVEL_HIERARQUICO  # fonte interpretativa: fora da pirâmide
+    m = ontologia.RX_NOTA.search("(Vide ADPF 662)")
+    assert m and ontologia.norma_id_de(m.group("tipo"), m.group("num"), m.group("ano")) == "ADPF-662"
+    texto = "Art. 1º Primeiro.\nArt. 2º Segundo.\nArt. 3º O critério é 1/4 do salário-mínimo. (Vide ADPF 662)\n"
+    g = ontologia.construir(chunking.gerar_chunks([_doc("LEI-8742-1993", "Lei", "8.742", 1993, texto)]))
+    adpf = ontologia.RES["norma/ADPF-662"]
+    assert (adpf, ontologia.RDF.type, ontologia.PREV.DecisaoControleConcentrado) in g
+    assert "vinculante" in str(g.value(adpf, ontologia.PREV.forcaVinculante))
+    assert str(g.value(adpf, ontologia.PREV.fundamentoForca)).startswith("Lei 9.882/1999")
+    assert any(r["tipo"] == "examina" and "ADPF" in r["origem"] for r in ontologia.relacoes_entre_normas(g))
+    assert ontologia.RX_NOTA.search("( Vide ADPF 662)")
+
+
+def test_infralegal_abaixo_da_lei_e_sem_desconto_quando_citado():
+    from previdia.config import CFG
+    lei = _doc("LEI-8213-1991", "Lei", "8.213", 1991, TEXTO)
+    nt = _doc("NT-45-2023", "Nota Técnica", "45", 2023, TEXTO)
+    b = Buscador(chunking.gerar_chunks([lei, nt]), CodificadorLSA())
+    b.pesos_tipo = CFG.pesos_tipo
+    assert CFG.pesos_tipo["Nota Técnica"] < CFG.pesos_tipo["Portaria"] < CFG.pesos_tipo["Instrução Normativa"] < 1
+    assert b.buscar("prazo para requerer a revisão administrativa", 1)[0].chunk.norma_id == "LEI-8213-1991"
+    assert b.buscar("segundo a Nota Técnica 45, qual o prazo para requerer a revisão", 1)[0].chunk.norma_id == \
+        "NT-45-2023"
+    from previdia.indice import referencias
+    sum340 = _doc("SUM-STJ-340-2007", "Súmula", "340", 2007, TEXTO)
+    l340 = _doc("LEI-340-1990", "Lei", "340", 1990, TEXTO)
+    cs = chunking.gerar_chunks([sum340, l340])
+    assert referencias("o que diz a Súmula 340?", cs)[0] == {"SUM-STJ-340-2007"}
+    assert referencias("o que diz a Lei 340?", cs)[0] == {"LEI-340-1990"}

@@ -29,11 +29,23 @@ RES = Namespace("http://previdia.local/recurso/")
 CLASSE_TIPO = {
     "Lei": "Lei", "Lei Complementar": "LeiComplementar", "Decreto": "Decreto",
     "Emenda Constitucional": "EmendaConstitucional", "Instrução Normativa": "InstrucaoNormativa",
-    "Portaria": "Portaria", "Medida Provisória": "MedidaProvisoria",
+    "Portaria": "Portaria", "Medida Provisória": "MedidaProvisoria", "Portaria Conjunta": "Portaria",
+    "Decreto-Lei": "DecretoLei", "Decreto Legislativo": "DecretoLegislativo", "Resolução": "Resolucao",
+    # atos internos orientativos (não inovam: orientam a aplicação)
+    "Nota Técnica": "AtoInterno", "Ofício-Circular": "AtoInterno", "Memorando-Circular": "AtoInterno",
+    "Despacho": "AtoInterno",
+    # fontes interpretativas (fora da pirâmide normativa; ver FORCA_VINCULANTE)
+    "Súmula Vinculante": "Sumula", "Súmula": "Sumula", "Enunciado": "Sumula", "Parecer": "Parecer",
+    "Tema": "Precedente", "ADI": "DecisaoControleConcentrado", "ADC": "DecisaoControleConcentrado",
+    "ADPF": "DecisaoControleConcentrado", "ADO": "DecisaoControleConcentrado", "ACP": "DecisaoJudicial",
 }
 SIGLA_TIPO = {"lei complementar": "LC", "lei": "LEI", "decreto": "DEC", "medida provisória": "MP",
               "medida provisoria": "MP", "emenda constitucional": "EC", "instrução normativa": "IN",
-              "portaria": "PORT", "portaria conjunta": "PCONJ"}
+              "portaria": "PORT", "portaria conjunta": "PCONJ", "decreto-lei": "DL", "decreto legislativo": "DLG",
+              "resolução": "RES", "nota técnica": "NT", "ofício-circular": "OFC", "memorando-circular": "MEMC",
+              "despacho": "DESP", "súmula vinculante": "SV", "súmula": "SUM", "enunciado": "ENUN",
+              "parecer": "PAR", "tema": "TEMA", "adi": "ADI", "adc": "ADC", "adpf": "ADPF", "ado": "ADO",
+              "acp": "ACP"}
 
 # Taxonomia SKOS de benefícios e conceitos. pref = nome vigente; alt = sinônimos e nomes anteriores à EC 103.
 TAXONOMIA = {
@@ -83,12 +95,12 @@ TAXONOMIA = {
 # "(Redação dada pela Lei nº 13.846, de 2019)" / "(Revogado pelo Decreto nº 10.410, de 2020)" / "(Incluído pela ...)"
 # Portal IN (INSS): "(alterado pela Instrução Normativa PRES/INSS nº 170, de 4 de Julho de 2024)"
 TIPOS_NOTA = (r"Lei Complementar|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional|Instru[çc][ãa]o Normativa|"
-              r"Portaria Conjunta|Portaria")
+              r"Portaria Conjunta|Portaria|ADPF|ADI|ADC|ADO")
 RX_NOTA = re.compile(
-    r"\((?P<acao>Reda[çc][ãa]o\s+dada|Inclu[íi]d[oa]|Alterad[oa]|Acrescid[oa]|Revogad[oa]|Vide)\s*"
+    r"\(\s*(?P<acao>Reda[çc][ãa]o\s+dada|Inclu[íi]d[oa]|Alterad[oa]|Acrescid[oa]|Revogad[oa]|Vide)\s*"
     rf"(?:pel[oa]s?|n[ao]s?)?\s*(?P<tipo>{TIPOS_NOTA})"
     r"(?:\s+[A-Z][A-Za-z]*(?:\s*[/-]\s*[A-Z][A-Za-z]*)+|\s+[A-Z]{2,})?"  # órgão emissor: PRES/INSS, DIRBEN/PFE/INSS
-    r"\s*n[º°o.]*\s*(?P<num>[\d.]+)\s*,?\s*(?:de\s*(?:\d{1,2}[^,)]*?)?(?P<ano>\d{4}))?", re.IGNORECASE)
+    r"\s*(?:n[º°o.]*\s*)?(?P<num>\d[\d.]*)\s*,?\s*(?:de\s*(?:\d{1,2}[^,)]*?)?(?P<ano>\d{4}))?", re.IGNORECASE)
 RX_CITA = re.compile(
     r"\b(?P<tipo>Lei Complementar|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional)\s*n[º°o.]*\s*"
     r"(?P<num>\d{1,3}(?:\.\d{3})*|\d+)\s*,\s*de\s*(?:\d{1,2}[º°]?\s*de\s*\w+\s*de\s*)?(?P<ano>\d{4})",
@@ -102,7 +114,13 @@ CANON = {"lei": "Lei", "lei complementar": "Lei Complementar", "decreto": "Decre
          "emenda constitucional": "Emenda Constitucional", "medida provisória": "Medida Provisória",
          "medida provisoria": "Medida Provisória", "instrução normativa": "Instrução Normativa",
          "portaria": "Portaria", "portaria conjunta": "Portaria Conjunta",
-         "instrucao normativa": "Instrução Normativa"}
+         "instrucao normativa": "Instrução Normativa", "decreto-lei": "Decreto-Lei",
+         "decreto legislativo": "Decreto Legislativo", "resolução": "Resolução", "resolucao": "Resolução",
+         "nota técnica": "Nota Técnica", "nota tecnica": "Nota Técnica", "ofício-circular": "Ofício-Circular",
+         "oficio-circular": "Ofício-Circular", "memorando-circular": "Memorando-Circular", "despacho": "Despacho",
+         "súmula vinculante": "Súmula Vinculante", "sumula vinculante": "Súmula Vinculante", "súmula": "Súmula",
+         "sumula": "Súmula", "enunciado": "Enunciado", "parecer": "Parecer", "tema": "Tema", "adi": "ADI",
+         "adc": "ADC", "adpf": "ADPF", "ado": "ADO", "acp": "ACP"}
 
 
 def canon(tipo: str) -> str:
@@ -135,13 +153,21 @@ def esquema(g: Graph) -> None:
     props = {"temDispositivo": ("Norma", "Dispositivo"), "altera": ("Norma", "Dispositivo"),
              "revoga": ("Norma", "Dispositivo"), "inclui": ("Norma", "Dispositivo"),
              "regulamenta": ("Norma", "Norma"), "disciplina": ("Norma", "Norma"), "cita": ("Norma", "Norma"),
-             "dispoeSobre": ("Dispositivo", "Beneficio")}
+             "dispoeSobre": ("Dispositivo", "Beneficio"),
+             "examina": ("DecisaoControleConcentrado", "Dispositivo")}
     for p, (d, r) in props.items():
         g.add((PREV[p], RDF.type, OWL.ObjectProperty))
         g.add((PREV[p], RDFS.domain, PREV[d]))
         g.add((PREV[p], RDFS.range, PREV[r]))
     g.add((PREV.Relacao, RDFS.comment, Literal("Relação n-ária com proveniência: origem, destino, tipo, "
                                                "evidência literal, método e confiança.", lang="pt")))
+    for c in ("AtoInterno", "Sumula", "Parecer", "Precedente", "DecisaoControleConcentrado", "DecisaoJudicial"):
+        g.add((PREV[c], RDF.type, OWL.Class))
+    g.add((PREV.FonteInterpretativa, RDF.type, OWL.Class))
+    for c in ("Sumula", "Parecer", "Precedente", "DecisaoControleConcentrado", "DecisaoJudicial"):
+        g.add((PREV[c], RDFS.subClassOf, PREV.FonteInterpretativa))
+    for p_ in ("forcaVinculante", "fundamentoForca"):
+        g.add((PREV[p_], RDF.type, OWL.DatatypeProperty))
     g.add((PREV.nivelHierarquico, RDF.type, OWL.DatatypeProperty))
     g.add((PREV.nivelHierarquico, RDFS.domain, PREV.Norma))
     g.add((PREV.nivelHierarquico, RDFS.comment, Literal(
@@ -186,8 +212,28 @@ def _relacao(g: Graph, origem: URIRef, destino: URIRef, tipo: str, evidencia: st
 # Portaria abaixo de IN no INSS porque os próprios Livros se declaram "complementares à IN 128" (subordinação
 # declarada no ato, não regra geral do direito administrativo). Ver docs/ONTOLOGIA.md, "Fundamentos".
 NIVEL_HIERARQUICO = {"Constituição": 1, "Emenda Constitucional": 1, "Lei Complementar": 2, "Lei": 2,
-                     "Medida Provisória": 2, "Decreto": 3, "Instrução Normativa": 4, "Portaria": 5,
-                     "Portaria Conjunta": 5}
+                     "Medida Provisória": 2, "Decreto-Lei": 2, "Decreto Legislativo": 2, "Decreto": 3,
+                     "Instrução Normativa": 4, "Resolução": 4, "Portaria": 5, "Portaria Conjunta": 5,
+                     # atos internos orientativos: não inovam na ordem jurídica, orientam a aplicação
+                     "Nota Técnica": 6, "Ofício-Circular": 6, "Memorando-Circular": 6, "Despacho": 6}
+CONTROLE_CONCENTRADO = {"ADI", "ADC", "ADPF", "ADO"}
+# Fontes interpretativas NÃO entram na pirâmide (não são normas no sentido de Kelsen), mas obrigam quem aplica:
+# eixo separado, prev:forcaVinculante + fundamento. Ver docs/ONTOLOGIA.md, "Hierarquia e força vinculante".
+FORCA_VINCULANTE = {
+    "Súmula Vinculante": ("vinculante para Judiciário e administração pública (inclui o INSS)", "CF, art. 103-A"),
+    "ADI": ("vinculante e erga omnes para Judiciário e administração pública", "CF, art. 102, § 2º"),
+    "ADC": ("vinculante e erga omnes para Judiciário e administração pública", "CF, art. 102, § 2º"),
+    "ADPF": ("vinculante e erga omnes para Judiciário e administração pública", "Lei 9.882/1999, art. 10, § 3º"),
+    "ADO": ("vinculante para os poderes e órgãos destinatários", "CF, art. 103, § 2º"),
+    "Parecer": ("vincula a administração federal quando aprovado pelo Presidente da República e publicado",
+                "LC 73/1993, art. 40, § 1º"),
+    "Tema": ("vinculante para o Judiciário (repercussão geral / repetitivo); o INSS aplica por ato próprio",
+             "CPC, art. 927, III"),
+    "Enunciado": ("vincula os órgãos julgadores do CRPS (recurso administrativo)", "Regimento Interno do CRPS"),
+    "ACP": ("cumprimento obrigatório pelo INSS nos limites da decisão", "decisão judicial (Livro XII)"),
+    "Súmula": ("persuasiva (orienta, não vincula) — salvo súmula da AGU, que vincula a advocacia pública federal",
+               "CPC, art. 927, IV; LC 73/1993, art. 43"),
+}
 
 
 def _garantir_norma(g: Graph, nid: str, tipo: str, numero: str, ano, no_corpus: bool, titulo: str = "",
@@ -202,6 +248,10 @@ def _garantir_norma(g: Graph, nid: str, tipo: str, numero: str, ano, no_corpus: 
             g.add((n, PREV.ano, Literal(int(ano))))
         if tipo in NIVEL_HIERARQUICO:
             g.add((n, PREV.nivelHierarquico, Literal(NIVEL_HIERARQUICO[tipo])))
+        if tipo in FORCA_VINCULANTE:
+            forca, base = FORCA_VINCULANTE[tipo]
+            g.add((n, PREV.forcaVinculante, Literal(forca, lang="pt")))
+            g.add((n, PREV.fundamentoForca, Literal(base, lang="pt")))
     if titulo:
         g.set((n, DCTERMS.title, Literal(titulo, lang="pt")))
     if urn:
@@ -258,6 +308,8 @@ def construir(chunks: list[Chunk], fontes: list | None = None) -> Graph:
             if not m:
                 continue
             tipo_rel = ACAO_REL.get(" ".join(m.group("acao").lower().split()), "cita")
+            if canon(m.group("tipo")) in CONTROLE_CONCENTRADO:  # "(Vide ADI 2110)": o STF examinou o dispositivo
+                tipo_rel = "examina"
             nid = norma_id_de(m.group("tipo"), m.group("num"), m.group("ano"))
             origem = _garantir_norma(g, nid, m.group("tipo"), m.group("num"), m.group("ano"), False)
             _relacao(g, origem, alvo, tipo_rel, nota, "regex-nota-planalto", 0.95, c.chunk_id)

@@ -449,7 +449,7 @@ Conferência: palavras-chave ['50%|cinquenta por cento', '10|dez pontos percentu
 - [x] `PORT-991-2022` art. 225 — cálculo da pensão: cota familiar + cotas individuais  
   > Art. 225. Para fins de cálculo da pensão morte, devem ser considerados: I - renda mensal inicial: soma da cota familiar com as cotas individuais, limitada a 100% do salário base da pensão por morte; II - salário base da pensão por morte: va…
 
-- [ ] revisada
+- [X] revisada
 
 ## q24 — Como fica o valor quando a pessoa acumula pensão por morte e aposentadoria após a reforma?
 
@@ -462,7 +462,7 @@ Conferência: palavras-chave ['acumulação|acumulacao'] no artigo esperado: ✓
 - [x] `DEC-3048-1999` art. 167-A — acumulações admitidas (parcial: não traz as faixas de redução)  
   > Art. 167-A. Será admitida a acumulação dos seguintes benefícios: I - de pensão por morte deixada por cônjuge ou companheiro do RGPS com pensão por morte concedida por outro regime de previdência social ou com pensões decorrentes das ativida…
 
-- [ ] revisada
+- [X] revisada
 
 ## q25 — Qual a regra de cálculo do valor da aposentadoria após a EC 103/2019 (60% mais 2%)?
 
@@ -613,7 +613,7 @@ Hoje aceita: `IN-128-2022` art. (qualquer) · posição na busca (índice atual)
 
 
 - [x] restringir artigos esperados a: `IN-128-2022` art. 115, 116, 117, 118 — Subseção Única 'Da comprovação da atividade do segurado especial': autodeclaração e prova até 2022 (art. 115), complementos (art. 116), cadastro/CNIS a partir de 2023 (art. 117), contribuinte facultativo (art. 118). Hoje a pergunta aceita QUALQUER artigo da IN 128 e por isso sempre 'acerta'.
-- [ ] revisada
+- [X] revisada
 
 ## q33 — O que a IN 128 estabelece sobre a data de entrada do requerimento (DER)?
 

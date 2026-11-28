@@ -22,6 +22,38 @@ tipo na literatura: LRI-Core (ontologia nuclear jurídica) e as ontologias de pr
 | O **artigo** é a unidade básica de articulação; desdobra-se em parágrafos, incisos, alíneas e itens | LC 95/1998, art. 10 | chunk = artigo (D-02); trecho-sumário com os incisos do caput (D-31) |
 | Alteração de lei por nova redação marcada "(NR)" | LC 95/1998, art. 12 | normas alteradoras (`papel = "alteradora"`, D-36) e notas "(Redação dada pela …)" como evidência |
 
+## Hierarquia e força vinculante (dois eixos)
+**Eixo 1 — hierarquia normativa** (`prev:nivelHierarquico`), para atos que criam ou detalham regra:
+
+| Nível | Tipos | Natureza |
+|---|---|---|
+| 1 | Constituição, Emenda Constitucional | constitucional |
+| 2 | Lei complementar, lei, medida provisória, decreto-lei, decreto legislativo | legal (primária) |
+| 3 | Decreto | regulamentar |
+| 4 | Instrução normativa, resolução de conselho (CNPS, CNAS) | infralegal normativa |
+| 5 | Portaria, portaria conjunta | infralegal (os Livros se declaram complementares à IN 128) |
+| 6 | Nota técnica, ofício-circular, memorando-circular, despacho (`prev:AtoInterno`) | interno/orientativo: não inova, orienta a aplicação |
+
+**Eixo 2 — força vinculante** (`prev:forcaVinculante` + `prev:fundamentoForca`), para fontes **interpretativas**
+(`prev:FonteInterpretativa`): não estão na pirâmide (não são normas no sentido de Kelsen), mas obrigam quem aplica.
+
+| Fonte | Força | Fundamento |
+|---|---|---|
+| Súmula vinculante | Judiciário e administração pública (inclui o INSS) | CF, art. 103-A |
+| ADI, ADC, ADPF (controle concentrado) | erga omnes e vinculante | CF, art. 102, § 2º; Lei 9.882/1999, art. 10, § 3º |
+| Parecer da AGU aprovado pelo Presidente da República | administração federal | LC 73/1993, art. 40, § 1º |
+| Tema de repercussão geral / recurso repetitivo | Judiciário; o INSS aplica por ato próprio | CPC, art. 927, III |
+| Enunciado do CRPS | órgãos julgadores do recurso administrativo | Regimento Interno do CRPS |
+| Decisão em ACP | cumprimento pelo INSS nos limites da decisão | decisão judicial (Livro XII) |
+| Súmula não vinculante (STJ, TNU, TRFs); súmula da AGU | persuasiva; a da AGU vincula a advocacia pública federal | CPC, art. 927, IV; LC 73/1993, art. 43 |
+
+As notas "(Vide ADI 2110)", "(Vide ADPF 662)" do Planalto criam o nó da decisão (`prev:DecisaoControleConcentrado`)
+com a relação **`examina`** (decisão → dispositivo examinado pelo STF), com força vinculante e fundamento.
+
+**Na busca** (D-38): o peso por tipo segue os dois eixos — infralegais abaixo da lei (IN/resolução 0,9; portaria
+0,8; nota técnica 0,7; ofício/memorando-circular 0,6), súmula vinculante e controle concentrado em 1,0. O peso não
+esconde o documento (ele aparece quando só ele responde) e não se aplica quando a pergunta o cita pelo nome.
+
 Cuidados ao citar: em Kelsen a norma contrária à superior é **anulável** (vale até ser anulada), não "deixa de
 existir" por si; e a relação entre lei complementar e lei ordinária é de **reserva de matéria**, não de hierarquia,
 segundo o STF (tema com debate doutrinário). As citações literais devem ser conferidas na edição usada no relatório.
@@ -37,7 +69,9 @@ segundo o STF (tema com debate doutrinário). As citações literais devem ser c
 prev:Norma ⊃ Lei, LeiComplementar, Decreto, EmendaConstitucional, InstrucaoNormativa, Portaria
 prev:Artigo ⊂ prev:Dispositivo           prev:Beneficio, prev:Conceito  (skos:Concept)
 
-Norma  --nivelHierarquico-->  1..5               (Constituição/EC=1; LC, lei, MP=2; decreto=3; IN=4; portaria=5)
+Norma  --nivelHierarquico-->  1..6               (Constituição/EC=1; LC, lei, MP=2; decreto=3; IN=4; portaria=5; ato interno=6)
+FonteInterpretativa --forcaVinculante/fundamentoForca-->  texto    (súmula vinculante, ADI/ADPF, parecer AGU, tema, enunciado CRPS)
+DecisaoControleConcentrado  --examina-->  Artigo        (evidência: "(Vide ADPF 662)")
 Norma  --temDispositivo-->  Artigo
 Norma  --altera|revoga|inclui-->  Artigo        (evidência: "(Redação dada pela Lei nº 13.846, de 2019)")
 Norma  --regulamenta|disciplina-->  Norma       (curadoria em data/fontes.toml, confiança 1.0)

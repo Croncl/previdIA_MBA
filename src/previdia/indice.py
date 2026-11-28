@@ -49,15 +49,28 @@ class Resultado:
 
 RX_REF_ART = re.compile(r"\bart(?:igo)?s?\.?\s*(\d{1,4}(?:\.\d{3})?(?:\s*-\s*[A-Z])?)", re.IGNORECASE)
 RX_REF_NORMA = re.compile(
-    r"\b(lei complementar|lc|lei|decreto|in|instru[çc][ãa]o normativa|ec|emenda constitucional|portaria)"
+    r"\b(lei complementar|lc|lei|decreto|in|instru[çc][ãa]o normativa|ec|emenda constitucional|portaria conjunta|"
+    r"portaria|nota t[ée]cnica|nt|of[íi]cio[- ]circular|memorando[- ]circular|s[úu]mula vinculante|s[úu]mula|sv|"
+    r"parecer|tema|enunciado|resolu[çc][ãa]o|adi|adc|adpf|ado)"
     r"\s*(?:n[º°o.]*\s*)?(\d{1,3}(?:\.\d{3})*|\d+)", re.IGNORECASE)
+# primeira palavra do tipo citado -> prefixos de tipo aceitos (desempate quando dois documentos têm o mesmo número)
+_TIPO_CITADO = {"lc": "lei complementar", "in": "instrução normativa", "ec": "emenda constitucional",
+                "nt": "nota técnica", "sv": "súmula vinculante"}
 
 
 def referencias(pergunta: str, chunks: list[Chunk]) -> tuple[set[str], str | None]:
-    """Normas e artigo citados explicitamente na pergunta."""
-    numeros = {c.numero.replace(".", ""): c.norma_id for c in chunks}
-    normas = {numeros[m.group(2).replace(".", "")] for m in RX_REF_NORMA.finditer(pergunta)
-              if m.group(2).replace(".", "") in numeros}
+    """Normas e artigo citados explicitamente na pergunta (número + tipo: "Súmula 340" não vira a Lei 340)."""
+    por_numero: dict[str, dict[str, str]] = {}
+    for c in chunks:
+        por_numero.setdefault(c.numero.replace(".", ""), {})[c.norma_id] = c.tipo
+    normas = set()
+    for m in RX_REF_NORMA.finditer(pergunta):
+        cands = por_numero.get(m.group(2).replace(".", ""), {})
+        if not cands:
+            continue
+        citado = sem_acento(_TIPO_CITADO.get(m.group(1).lower(), m.group(1).lower()))
+        mesmos = {n for n, t in cands.items() if sem_acento(t.lower()).startswith(citado.split()[0])}
+        normas |= mesmos or (set(cands) if len(cands) == 1 else set())
     m = RX_REF_ART.search(pergunta)
     art = re.sub(r"\s", "", m.group(1)).replace(".", "").upper() if m else None
     return normas, art
@@ -161,8 +174,10 @@ class Buscador:
             for r, (i, s) in enumerate(lst, 1):
                 fusao[i] = fusao.get(i, 0.0) + peso / (RRF_K + r)
                 origem.setdefault(i, {})[nome] = (r, round(s, 4))
-        if self.pesos_tipo:  # hierarquia normativa: lei/decreto antes de IN, IN antes de portaria (D-25)
-            fusao = {i: v * self.pesos_tipo.get(self.chunks[i].tipo, 1.0) for i, v in fusao.items()}
+        if self.pesos_tipo:  # hierarquia normativa: lei/decreto antes de IN, IN antes de portaria (D-25, D-38)
+            citadas_t = self.normas_citadas(pergunta)  # documento citado pelo nome não leva desconto
+            fusao = {i: v * (1.0 if self.chunks[i].norma_id in citadas_t else self.pesos_tipo.get(self.chunks[i].tipo, 1.0))
+                     for i, v in fusao.items()}
         if self.peso_alteradora != 1.0:  # norma que só altera outra: a consolidada responde primeiro (D-36)
             citadas = self.normas_citadas(pergunta)  # ...exceto se a pergunta cita a própria alteradora
             fusao = {i: v * (self.peso_alteradora if getattr(self.chunks[i], "papel", "") == "alteradora"

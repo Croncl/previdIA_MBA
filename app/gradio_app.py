@@ -196,8 +196,11 @@ def sparql(q):
 
 
 # ---------------------------------------------------------------- ingestão incremental (sem reiniciar o app)
-TIPOS = ["Lei", "Lei Complementar", "Decreto", "Emenda Constitucional", "Medida Provisória", "Instrução Normativa",
-         "Portaria", "Portaria Conjunta", "Resolução", "Ofício-Circular", "Memorando-Circular", "Nota Técnica"]
+# normas (hierarquia: nivelHierarquico) e fontes interpretativas (forcaVinculante) — ver docs/ONTOLOGIA.md
+TIPOS = ["Lei", "Lei Complementar", "Decreto", "Emenda Constitucional", "Medida Provisória", "Decreto-Lei",
+         "Instrução Normativa", "Resolução", "Portaria", "Portaria Conjunta", "Nota Técnica", "Ofício-Circular",
+         "Memorando-Circular", "Despacho", "Súmula Vinculante", "Súmula", "Enunciado", "Parecer", "Tema",
+         "ADI", "ADC", "ADPF", "ACP"]
 TEMAS = ["beneficios", "assistencial_bpc", "custeio_segurados", "manutencao_beneficios", "processo_administrativo",
          "regras_transicao", "calculo"]
 ORIGENS = ["Arquivo (PDF, HTML, DOCX, TXT)", "URL", "URL com navegador (página JavaScript, ex.: Portal IN)",
