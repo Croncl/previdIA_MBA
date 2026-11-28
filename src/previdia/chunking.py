@@ -210,10 +210,46 @@ def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
             continue
         hier = _hierarquia_ate(texto, m.start())
         pag = _pagina(m.start(), mapa)
-        for i, parte in enumerate(_dividir_longo(limpo, max_car), 1):
+        partes = _dividir_longo(limpo, max_car)
+        for i, parte in enumerate(partes, 1):
             saida.append(_novo_chunk(doc, art, art_id, hier, pag, parte, notas, "artigo", i))
+        if len(partes) > 1 and (resumo := sumario_artigo(limpo, max_car)):
+            saida.append(_novo_chunk(doc, art, art_id, hier, pag, resumo, [], "sumario", 1))
         anexos(fora)
     return saida
+
+
+RX_INCISO = re.compile(r"^([IVXLCDM]+)\s*[-–—]\s*", re.M)
+RX_PARAGRAFO = re.compile(r"^(?:§\s*\d|Par[áa]grafo [úu]nico)", re.M)
+
+
+def _curto(t: str, n: int) -> str:
+    t = " ".join(separar_notas(t)[0].split())
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + " (...)"
+
+
+def sumario_artigo(texto: str, max_car: int = MAX_CAR, car_item: int = 120) -> str | None:
+    """Artigo longo dividido em partes: um trecho a mais com o caput + o começo de cada inciso DO CAPUT, para que a
+    estrutura inteira caiba num só trecho (ex.: art. 11 da Lei 8.213 — as cinco espécies de segurado obrigatório
+    ficam uma por parte). Segmenta por inciso (o Planalto quebra linha no meio da frase); para no 1º parágrafo.
+    Só com 3+ incisos; o texto integral continua nas partes."""
+    p = RX_PARAGRAFO.search(texto)
+    corpo = texto[: p.start()] if p else texto
+    marcas = list(RX_INCISO.finditer(corpo))
+    if len(marcas) < 3:
+        return None
+    linhas, vistos = [_curto(corpo[: marcas[0].start()], 500)], set()
+    for m, prox in zip(marcas, marcas[1:] + [None]):
+        item = _curto(corpo[m.end(): prox.start() if prox else len(corpo)], car_item)
+        # inciso revogado ("III - ; :") ou repetido (redação antiga e nova lado a lado no Planalto) fica de fora
+        if len(re.findall(r"[^\W\d_]", item)) < 3 or "revogad" in item.lower()[:40] or item in vistos:
+            continue
+        vistos.add(item)
+        linhas.append(f"{m.group(1)} - {item}")
+    if len(linhas) < 4:
+        return None
+    resumo = "\n".join(linhas)
+    return resumo if len(resumo) <= max_car else resumo[:max_car].rsplit("\n", 1)[0] + "\n(...)"
 
 
 def chunks_por_janela(doc: dict, max_car: int = 1000, sobreposicao: int = 200,

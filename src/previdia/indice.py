@@ -71,6 +71,7 @@ class Buscador:
         self.chunks, self.cod, self.expansor = chunks, codificador, expansor
         self.pesos_tipo: dict[str, float] = {}  # vazio = sem peso por tipo de norma
         self.max_por_norma = 0  # 0 = sem limite de trechos da mesma norma no top-k
+        self.max_por_artigo = 0  # 0 = sem limite de partes do mesmo artigo no top-k
         t0 = time.time()
         self.vetores = vetores if vetores is not None else codificador.passagens([c.texto_indexado for c in chunks])
         self.t_embed = time.time() - t0
@@ -126,13 +127,21 @@ class Buscador:
         if self.pesos_tipo:  # hierarquia normativa: lei/decreto antes de IN, IN antes de portaria (D-25)
             fusao = {i: v * self.pesos_tipo.get(self.chunks[i].tipo, 1.0) for i, v in fusao.items()}
         ordem = sorted(fusao.items(), key=lambda x: -x[1])
-        if self.max_por_norma:  # diversidade: no máximo N trechos de uma mesma norma; o resto completa no fim
-            cont: dict[str, int] = {}
+        if self.max_por_norma or self.max_por_artigo:
+            # diversidade: no máximo N trechos por norma e M partes do mesmo artigo (as partes de um artigo longo
+            # repetem o caput e ocupariam várias vagas); o excedente vai para o fim, não some
+            por_norma: dict[str, int] = {}
+            por_art: dict[str, int] = {}
             dentro, fora = [], []
             for i, v in ordem:
-                n = self.chunks[i].norma_id
-                cont[n] = cont.get(n, 0) + 1
-                (dentro if cont[n] <= self.max_por_norma else fora).append((i, v))
+                c = self.chunks[i]
+                chave = c.dispositivo_id or c.chunk_id
+                n_norma, n_art = por_norma.get(c.norma_id, 0) + 1, por_art.get(chave, 0) + 1
+                ok = (not self.max_por_norma or n_norma <= self.max_por_norma) and \
+                     (not self.max_por_artigo or n_art <= self.max_por_artigo)
+                if ok:
+                    por_norma[c.norma_id], por_art[chave] = n_norma, n_art
+                (dentro if ok else fora).append((i, v))
             ordem = dentro + fora
         top = ordem[:k]
         return [Resultado(self.chunks[i], s, r, origem[i]) for r, (i, s) in enumerate(top, 1)]

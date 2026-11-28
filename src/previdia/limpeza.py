@@ -6,7 +6,7 @@ import unicodedata
 
 # Notas do Planalto: evidência literal de alteração. Ficam no metadado, saem do texto que vira embedding.
 NOTA_ALTERACAO = re.compile(
-    r"\((?:Reda[çc][ãa]o dada|Inclu[íi]d[oa]|Alterad[oa]|Revogad[oa]|Vide|Acrescid[oa]|Renumerad[oa]|Vig[êe]ncia|"
+    r"\((?:Reda[çc][ãa]o\s+dada|Inclu[íi]d[oa]|Alterad[oa]|Revogad[oa]|Vide|Acrescid[oa]|Renumerad[oa]|Vig[êe]ncia|"
     r"Regulamento|Promulga[çc][ãa]o)[^()]*(?:\([^()]*\)[^()]*)*\)",
     re.IGNORECASE,
 )

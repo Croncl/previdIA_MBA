@@ -85,7 +85,7 @@ TAXONOMIA = {
 TIPOS_NOTA = (r"Lei Complementar|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional|Instru[çc][ãa]o Normativa|"
               r"Portaria Conjunta|Portaria")
 RX_NOTA = re.compile(
-    r"\((?P<acao>Reda[çc][ãa]o dada|Inclu[íi]d[oa]|Alterad[oa]|Acrescid[oa]|Revogad[oa]|Vide)\s*"
+    r"\((?P<acao>Reda[çc][ãa]o\s+dada|Inclu[íi]d[oa]|Alterad[oa]|Acrescid[oa]|Revogad[oa]|Vide)\s*"
     rf"(?:pel[oa]s?|n[ao]s?)?\s*(?P<tipo>{TIPOS_NOTA})"
     r"(?:\s+[A-Z][A-Za-z]*(?:\s*[/-]\s*[A-Z][A-Za-z]*)+|\s+[A-Z]{2,})?"  # órgão emissor: PRES/INSS, DIRBEN/PFE/INSS
     r"\s*n[º°o.]*\s*(?P<num>[\d.]+)\s*,?\s*(?:de\s*(?:\d{1,2}[^,)]*?)?(?P<ano>\d{4}))?", re.IGNORECASE)
@@ -236,7 +236,7 @@ def construir(chunks: list[Chunk], fontes: list | None = None) -> Graph:
             m = RX_NOTA.search(nota)
             if not m:
                 continue
-            tipo_rel = ACAO_REL.get(m.group("acao").lower(), "cita")
+            tipo_rel = ACAO_REL.get(" ".join(m.group("acao").lower().split()), "cita")
             nid = norma_id_de(m.group("tipo"), m.group("num"), m.group("ano"))
             origem = _garantir_norma(g, nid, m.group("tipo"), m.group("num"), m.group("ano"), False)
             _relacao(g, origem, alvo, tipo_rel, nota, "regex-nota-planalto", 0.95, c.chunk_id)

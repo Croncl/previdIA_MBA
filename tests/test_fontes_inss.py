@@ -245,3 +245,36 @@ def test_baixar_tenta_de_novo_quando_a_rede_falha(tmp_path, monkeypatch):
     monkeypatch.setattr(corpus.time, "sleep", lambda t: None)
     f = corpus.Fonte("LEI-1-2000", "Lei", "1", 2000, "t", url="https://www.planalto.gov.br/x.htm")
     assert corpus.baixar(f, tmp_path, tentativas=3).name == "LEI-1-2000.htm" and not falhas
+
+
+def test_artigo_longo_ganha_sumario_com_todos_os_incisos():
+    incisos = ["como empregado", "como empregado doméstico", "como contribuinte individual",
+               "como trabalhador avulso", "como segurado especial"]
+    corpo = "\n".join(f"{r} - {t}: " + "texto longo de detalhamento do inciso. " * 12
+                      for r, t in zip(["I", "II", "V", "VI", "VII"], incisos))
+    texto = ("Art. 1º Primeiro.\nArt. 2º Segundo artigo da norma.\n"
+             f"Art. 11. São segurados obrigatórios da Previdência Social as seguintes pessoas físicas:\n{corpo}\n"
+             "Art. 12. Fim.\n")
+    cs = chunking.gerar_chunks([_doc(texto)])
+    partes = [c for c in cs if c.artigo == "11" and c.estrategia == "artigo"]
+    sumario = [c for c in cs if c.artigo == "11" and c.estrategia == "sumario"]
+    assert len(partes) > 1 and len(sumario) == 1
+    assert all(t in sumario[0].texto for t in incisos) and sumario[0].texto.startswith("Art. 11. São segurados")
+    assert len({c.chunk_id for c in cs}) == len(cs)
+    assert not [c for c in cs if c.artigo == "2" and c.estrategia == "sumario"]  # curto: sem sumário
+
+
+def test_limite_por_artigo_nao_repete_partes_do_mesmo_artigo():
+    incisos = "\n".join(f"{r} - como categoria {r}: " + "detalhamento extenso do inciso de teste. " * 14
+                        for r in ["I", "II", "III", "IV", "V"])
+    texto = (f"Art. 1º Primeiro artigo de teste.\nArt. 2º Segundo artigo de teste.\n"
+             f"Art. 11. São segurados obrigatórios as seguintes categorias:\n{incisos}\nArt. 12. Fim de teste.\n")
+    from previdia.embeddings import CodificadorLSA
+    from previdia.indice import Buscador
+    cs = chunking.gerar_chunks([_doc(texto)])
+    b = Buscador(cs, CodificadorLSA())
+    q = "detalhamento extenso do inciso de teste categoria"
+    sem = [r.chunk.dispositivo_id for r in b.buscar(q, 3, expandir=False)]
+    b.max_por_artigo = 1
+    com = [r.chunk.dispositivo_id for r in b.buscar(q, 3, expandir=False)]
+    assert sem.count(sem[0]) > 1 and len(set(com)) == 3

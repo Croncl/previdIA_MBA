@@ -63,3 +63,10 @@ Modelo de bloco:
   originais reaproveitados do scratchpad (mesma versão / mesmas fontes) e índice montado sem rede (HF_HUB_OFFLINE).
 - Cuidado: um laço "enquanto existir processo X" com `pgrep -f X` encontra a si mesmo (a linha de comando contém X)
   e nunca termina; o bloqueio de suspensão ficaria para sempre. Usar `exec systemd-inhibit ... comando`.
+
+
+## 2026-11-28 - M09 - notas "(Redação\ndada ...)" não eram reconhecidas
+- Sintoma: "(Redação dada pela Lei nº 9.876...)" no meio do texto dos artigos (275 trechos) e fora da ontologia.
+- Causa: o Planalto quebra a linha dentro da nota; NOTA_ALTERACAO e RX_NOTA exigiam espaço entre "Redação" e "dada".
+- Correcao: `\s+` nos dois padrões; +1.241 notas reconhecidas (18.223 -> 19.464); sobras 275 -> 8. Ontologia
+  196.654 -> 204.851 triplas.

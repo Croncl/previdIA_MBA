@@ -115,7 +115,8 @@ def _trocar(buscador, grafo, chunks: list, vetores: np.ndarray) -> None:
     from .indice import Buscador
 
     novo = Buscador(chunks, buscador.cod, vetores, buscador.expansor)
-    novo.pesos_tipo, novo.max_por_norma = buscador.pesos_tipo, buscador.max_por_norma
+    novo.pesos_tipo, novo.max_por_norma, novo.max_por_artigo = \
+        buscador.pesos_tipo, buscador.max_por_norma, buscador.max_por_artigo
     novo.t_embed = getattr(buscador, "t_embed", 0.0)
     buscador.__dict__.update(novo.__dict__)
     if grafo is not None:
@@ -193,7 +194,8 @@ def recarregar(buscador, grafo=None, pasta_indice: Path | None = None) -> int:
     from .indice import Buscador
 
     novo = Buscador.carregar(pasta_indice or CFG.dir_indice, buscador.cod, buscador.expansor)
-    novo.pesos_tipo, novo.max_por_norma = buscador.pesos_tipo, buscador.max_por_norma
+    novo.pesos_tipo, novo.max_por_norma, novo.max_por_artigo = \
+        buscador.pesos_tipo, buscador.max_por_norma, buscador.max_por_artigo
     buscador.__dict__.update(novo.__dict__)
     if grafo is not None and CFG.arq_ontologia.exists():
         g2 = ontologia.carregar(CFG.arq_ontologia)

@@ -8,14 +8,20 @@ python scripts/aplicar_revisao_gabarito.py docs/revisao_gabarito.md
 
 O script grava os marcados no campo `aceitos` de cada pergunta em `data/gabarito/perguntas.jsonl` e muda `origem` de `rascunho_revisar` para `revisado` nas perguntas com `- [x] revisada` marcado.
 
-**Efeito medido (busca híbrida + ontologia, corpus completo):** hit@5 0,61 → 0,79 · MRR 0,50 → 0,70 com as
-sugestões marcadas. **Viés a declarar no relatório:** os candidatos vêm do top-10 da própria busca; outra fonte
-que também responda mas não tenha sido recuperada continua contando como erro. Cada aceite foi conferido lendo
-o trecho, mas a ampliação do gabarito parte dos resultados recuperados.
+**Efeito medido (busca híbrida + ontologia, corpus completo, após D-31/D-32):** gabarito atual hit@5 0,67 /
+MRR 0,52; com as sugestões marcadas hit@5 0,85 / MRR 0,70 (sem o Decreto 10.410: 0,88 / 0,69). **Viés a declarar no
+relatório:** os candidatos vêm do top-10 da própria busca; outra fonte que também responda mas não tenha sido
+recuperada continua contando como erro. Cada aceite foi conferido lendo o trecho.
+
+**Diagnóstico das perguntas fora do top-5** (por que falham): artigo longo dividido em partes — q11 (art. 60, 5
+partes) e q26 (LOAS art. 20, 6 partes): corrigido pelo limite de 1 parte por artigo no top-k (D-32) e pelo
+trecho-sumário (D-31); concorrência com IN 128/Livros/Decreto que dizem o mesmo com mais detalhe — q02, q03, q05, q06,
+q10, q16, q17, q18, q19, q21: corrigido pelos `aceitos` abaixo; palavra-chave errada — q22. **q12 está certa** (1º
+lugar; o art. 71 cabe num trecho só).
 
 ## Decisões gerais
 
-- [ ] Tirar o **Decreto 10.410/2020** do índice (só reescreve artigos do Decreto 3.048, que já vem consolidado do Planalto; seus trechos duplicam o 3.048 e ocupam vagas no top-k). Se marcar, eu removo pela ingestão incremental.
+- [ ] Tirar o **Decreto 10.410/2020** do índice (só reescreve artigos do Decreto 3.048, que já vem consolidado do Planalto; seus trechos duplicam o 3.048 e ocupam vagas no top-k — na q11 ocupava 3 das 5 primeiras posições com o mesmo art. 71). **Recomendado**: com as sugestões, hit@5 0,85 → 0,88. Se marcar, eu removo pela ingestão incremental.
 - [x] **q22**: trocar a palavra-chave `100%` (que não aparece no art. 20 da EC 103) por `período adicional|periodo adicional`.
 - [x] **q33**: a pergunta cita a IN 128 explicitamente, então trechos dos Livros (Portarias 99x) não contam, mesmo falando de DER.
 
@@ -34,7 +40,7 @@ Hoje aceita: `LEI-8213-1991` art. 25 · posição na busca: 1
 - [x] `PORT-991-2022` art. 115 — 180 contribuições para aposentadorias programáveis  
   > Art. 115. Para o segurado inscrito a partir de 25 de julho de 1991, data de vigência da Lei nº 8.213, de 1991, serão exigidas 180 (cento e oitenta) contribuições mensais para a concessão das aposentadorias programáveis.…
 
-- [ ] revisada
+- [x] revisada
 
 ## q02 — Qual a carência do auxílio-doença?
 
@@ -45,7 +51,7 @@ Hoje aceita: `LEI-8213-1991` art. 25 · posição na busca: fora do top-10
 - [x] `PORT-991-2022` art. 104 — carência de 12 contribuições para benefício por incapacidade  
   > Art. 104. Para fins de recebimento de benefício por incapacidade, em regra geral, a carência necessária é de 12 (doze) contribuições mensais. § 1º Se houver perda da qualidade de segurado, serão exigidas 6 (seis) contribuições mensais após …
 
-- [ ] revisada
+- [x] revisada
 
 ## q03 — Quais benefícios independem de carência?
 
@@ -53,7 +59,7 @@ Hoje aceita: `LEI-8213-1991` art. 26 · posição na busca: 9
 
 _Nenhum trecho alternativo com as palavras-chave no top-10._
 
-- [ ] revisada
+- [x] revisada
 
 ## q04 — O que é o período de carência?
 
@@ -64,7 +70,7 @@ Hoje aceita: `LEI-8213-1991` art. 24 · posição na busca: 1
 - [x] `IN-128-2022` art. 189 — mesma definição de carência  
   > Art. 189. Período de carência é o tempo correspondente ao número mínimo de contribuições indispensáveis para que o requerente faça jus ao benefício, consideradas as competências cuja contribuição seja igual ou superior à contribuição mínima…
 
-- [ ] revisada
+- [x] revisada
 
 ## q05 — Por quanto tempo o segurado mantém a qualidade de segurado depois que para de contribuir?
 
@@ -79,7 +85,7 @@ Hoje aceita: `LEI-8213-1991` art. 15 · posição na busca: 9
 - [ ] `PORT-991-2022` art. 47 — não responde a esta pergunta (assunto vizinho)  
   > Art. 47. O segurado recluso mantém a qualidade de segurado por até 12 (doze) meses após o livramento. Parágrafo único: O segurado recluso mantém essa qualidade durante todo o período de sua reclusão, ainda que não seja instituidor do benefí…
 
-- [ ] revisada
+- [x] revisada
 
 ## q06 — Quem são os dependentes do segurado no RGPS?
 
@@ -92,7 +98,7 @@ Hoje aceita: `LEI-8213-1991` art. 16 · posição na busca: fora do top-10
 - [x] `IN-128-2022` art. 178 — mesmo rol de dependentes  
   > Art. 178. São beneficiários do RGPS na condição de dependentes do segurado: I - o cônjuge, a companheira, o companheiro e o filho não emancipado, de qualquer condição, menor de 21 (vinte e um) anos ou inválido ou que tenha deficiência intel…
 
-- [ ] revisada
+- [x] revisada
 
 ## q07 — Quais são as prestações do Regime Geral de Previdência Social?
 
@@ -101,15 +107,22 @@ Hoje aceita: `LEI-8213-1991` art. 18 · posição na busca: 4
 - [x] `DEC-3048-1999` art. 25 — mesmo rol de prestações (regulamento)  
   > Art. 25. O Regime Geral de Previdência Social compreende as seguintes prestações, expressas em benefícios e serviços: I - quanto ao segurado: a) aposentadoria por incapacidade permanente; . b) aposentadoria programada; . c) aposentadoria po…
 
-- [ ] revisada
+- [x] revisada
 
 ## q08 — Quem é segurado obrigatório da Previdência Social?
 
 Hoje aceita: `LEI-8213-1991` art. 11 · posição na busca: 7, 8
 
-_Nenhum trecho alternativo com as palavras-chave no top-10._
+Resposta confirmada (as cinco espécies: empregado, empregado doméstico, contribuinte individual, trabalhador avulso,
+segurado especial; filiação automática pelo exercício da atividade). O art. 11 tem 14,6 mil caracteres e cada parte
+indexada traz uma espécie só; desde a D-31 há um trecho-sumário do artigo com as cinco. Fontes que trazem a mesma
+lista (acrescentadas à mão; não estavam no top-10):
 
-- [ ] revisada
+- [x] `IN-128-2022` art. 3 — "São segurados obrigatórios os filiados ao RGPS nas categorias de empregado, empregado doméstico, trabalhador avulso, contribuinte individual e segurado especial" + § 1º filiação automática
+- [x] `LEI-8212-1991` art. 12 — mesma lista na lei de custeio
+- [x] `DEC-3048-1999` art. 9 — mesma lista no regulamento
+
+- [x] revisada
 
 ## q09 — Quem pode se filiar como segurado facultativo?
 
@@ -120,7 +133,7 @@ Hoje aceita: `LEI-8213-1991` art. 13 · posição na busca: 3
 - [ ] `PORT-990-2022` art. 2 — não responde a esta pergunta (assunto vizinho)  
   > Art. 2º Considera-se inscrição, para os efeitos da Previdência Social, o ato pelo qual a pessoa física é cadastrada no RGPS, mediante comprovação dos dados pessoais, da seguinte forma, observada a Seção III do Capítulo I da Instrução Normat…
 
-- [ ] revisada
+- [x] revisada
 
 ## q10 — Quando é devida a aposentadoria por invalidez (incapacidade permanente)?
 
