@@ -14,3 +14,7 @@ index/
 results/
 # conversas do agente (podem conter dados de uso; nunca versionar)
 data/historico_chats/
+# material de terceiros/possivelmente interno (Perguntas e Respostas DIRBEN): fora do Git até confirmar que é público
+data/normativos/*/fonte_pdf/
+data/gabarito/perguntas_propostas_dirben.jsonl
+docs/perguntas_respostas_dirben.md

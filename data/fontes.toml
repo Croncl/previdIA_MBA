@@ -632,3 +632,48 @@ url = "https://www.planalto.gov.br/ccivil_03/_Ato2023-2026/2023/Lei/L14724.htm"
 tema = ["assistencial_bpc"]
 obs = "alteradora de LEI-8742-1993 (2 dispositivos)"
 papel = "alteradora"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 14:35
+norma_id = "FAQ-FORMASREPRES-2025"
+tipo = "Perguntas e Respostas"
+numero = "FormasRepresentacao"
+ano = 2025
+titulo = "Perguntas e Respostas DIRBEN/INSS – FormasRepresentacao (material orientativo)"
+tema = ["beneficios"]
+obs = "material orientativo; 6 perguntas reservadas para o gabarito"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 14:35
+norma_id = "FAQ-INPORTARIAS-2022"
+tipo = "Perguntas e Respostas"
+numero = "INPortarias"
+ano = 2022
+titulo = "Perguntas e Respostas DIRBEN/INSS – INPortarias (material orientativo)"
+tema = ["beneficios"]
+obs = "material orientativo; 3 perguntas reservadas para o gabarito"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 14:35
+norma_id = "FAQ-PENSAOMORTE-2023"
+tipo = "Perguntas e Respostas"
+numero = "PensaoMorte"
+ano = 2023
+titulo = "Perguntas e Respostas DIRBEN/INSS – PensaoMorte (material orientativo)"
+tema = ["beneficios"]
+obs = "material orientativo; 5 perguntas reservadas para o gabarito"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 14:35
+norma_id = "FAQ-REVISAO-2023"
+tipo = "Perguntas e Respostas"
+numero = "Revisao"
+ano = 2023
+titulo = "Perguntas e Respostas DIRBEN/INSS – Revisao (material orientativo)"
+tema = ["beneficios"]
+obs = "material orientativo; 2 perguntas reservadas para o gabarito"
+
+[[norma]]  # incluída pela ingestão incremental em 2026-11-28 14:35
+norma_id = "FAQ-SALARIOMATER-2023"
+tipo = "Perguntas e Respostas"
+numero = "SalarioMaternidade"
+ano = 2023
+titulo = "Perguntas e Respostas DIRBEN/INSS – SalarioMaternidade (material orientativo)"
+tema = ["beneficios"]
+obs = "material orientativo; 3 perguntas reservadas para o gabarito"

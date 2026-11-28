@@ -378,3 +378,16 @@ def test_alteradora_sem_artigos_cai_em_paragrafos():
            "papel": "alteradora"}
     cs = chunking.gerar_chunks([doc])
     assert cs and all(c.estrategia == "paragrafos" for c in cs)
+
+
+def test_perguntas_e_respostas_um_trecho_por_questao():
+    texto = ("QUESTÃO 1 – Como se comprova a união estável para a pensão por morte?\n"
+             "RESPOSTA DIRBEN (2023-06) – Conforme o artigo 16, § 6º-A, do RPS, por início de prova material.\n\n"
+             "QUESTÃO 2 – O salário-maternidade é devido na ação trabalhista em curso?\n"
+             "RESPOSTA DIRBEN (2023-06) – Não há dispositivo que exija consulta a ações judiciais.\n")
+    doc = {**_doc(texto), "norma_id": "FAQ-PENSAOMORTE-2023", "documento_id": "FAQ-PENSAOMORTE-2023__t",
+           "tipo": "Perguntas e Respostas", "numero": "PensaoMorte", "ano": 2023}
+    cs = chunking.gerar_chunks([doc])
+    assert [c.artigo for c in cs] == ["1", "2"] and all(c.estrategia == "pergunta_resposta" for c in cs)
+    assert cs[0].rotulo() == "Perguntas e Respostas – PensaoMorte (2023), questão 1"
+    assert cs[0].dispositivo_id is None and "artigo 16" in cs[0].texto and len({c.chunk_id for c in cs}) == 2

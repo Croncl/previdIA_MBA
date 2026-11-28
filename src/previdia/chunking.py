@@ -66,6 +66,8 @@ class Chunk:
     papel: str = "principal"   # "alteradora" = norma que só altera outra (peso menor na busca)
 
     def rotulo(self) -> str:
+        if self.estrategia == "pergunta_resposta":  # material orientativo: "questão N", não "art. N"
+            return f"{self.tipo} – {self.numero} ({self.ano}), questão {self.artigo}"
         base = f"{self.tipo} {self.numero}/{self.ano}"
         return f"{base}, art. {self.artigo}" if self.artigo else base
 
@@ -337,10 +339,38 @@ def _novo_chunk(doc, art, art_id, hier, pag, texto, notas, estrategia, parte) ->
                  vigencia_fim=doc.get("vigencia_fim", ""), papel=doc.get("papel", "principal"))
 
 
+RX_QUESTAO = re.compile(r"(?m)^QUEST[ÃA]O\s+(\d+)\s*[–-]\s*")
+TIPOS_PERGUNTA_RESPOSTA = {"Perguntas e Respostas"}
+
+
+def chunks_por_pergunta(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
+    """Material de perguntas e respostas (gerado por scripts/importar_perguntas_respostas.py): um trecho por par
+    "QUESTÃO N – pergunta / RESPOSTA ... – resposta"; resposta longa é dividida por parágrafos, repetindo a pergunta.
+    O número da questão vai em `artigo` (rótulo "questão N"); sem dispositivo_id (não é dispositivo de norma)."""
+    texto, mapa = _texto_com_paginas(doc)
+    marcas = list(RX_QUESTAO.finditer(texto))
+    if not marcas:
+        return chunks_por_janela(doc, estrategia="paragrafos")
+    saida = []
+    for m, prox in zip(marcas, marcas[1:] + [None]):
+        bloco = texto[m.start(): prox.start() if prox else len(texto)].strip()
+        pergunta = bloco.split("\n", 1)[0]
+        partes = [bloco] if len(bloco) <= max_car else \
+            [pergunta[:400] + " (...)\n" + p if i else p for i, p in enumerate(_janelas_paragrafos(bloco, max_car))]
+        for i, parte in enumerate(partes, 1):
+            c = _novo_chunk(doc, m.group(1), None, "", _pagina(m.start(), mapa), parte, [], "pergunta_resposta", i)
+            c.chunk_id = f"{doc['documento_id']}#q{m.group(1)}#pergunta_resposta{i}"
+            saida.append(c)
+    return saida
+
+
 def gerar_chunks(docs: list[dict], estrategia: str = "artigo", **kw) -> list[Chunk]:
-    f = chunks_por_artigo if estrategia == "artigo" else chunks_por_janela
     saida = []
     for d in docs:
+        if d.get("tipo") in TIPOS_PERGUNTA_RESPOSTA:
+            saida += chunks_por_pergunta(d)
+            continue
+        f = chunks_por_artigo if estrategia == "artigo" else chunks_por_janela
         saida += f(d, **kw)
     # ids únicos (o mesmo artigo pode aparecer em 2 documentos da mesma norma)
     vistos: dict[str, int] = {}
