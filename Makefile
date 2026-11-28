@@ -25,7 +25,7 @@ indice:          ## chunks + embeddings + FAISS + ontologia
 	$(ACORDADO) $(PY) scripts/construir_indice.py
 
 avaliar:         ## recuperação + geração (modelos da variável MODELOS)
-	$(ACORDADO) $(PY) scripts/avaliar.py --modelos $(or $(MODELOS),lfm2.5:8b gemma4:e4b phi3:mini)
+	$(ACORDADO) $(PY) scripts/avaliar.py --modelos $(or $(MODELOS),lfm2.5:8b gemma4:12b qwen3.5:9b phi3:mini)
 
 app:
 	$(PY) app/gradio_app.py

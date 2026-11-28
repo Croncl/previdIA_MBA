@@ -16,8 +16,8 @@ Por isso "maior" não é automaticamente melhor em 16 GB: o MoE de 20 B ocupa ~1
 | Perfil | Tag | Arquitetura | Memória (Q4) | Uso |
 |---|---|---|---|---|
 | CPU 16 GB — **padrão** | `lfm2.5:8b` | MoE 8,3 B / ~1,5 B ativos, tools | ~5,5 GB | gerador e agente |
-| CPU 16 GB — reserva | `gemma4:e4b` | ~8 B / 4 B efetivos, tools, thinking | ~9–10 GB | melhor resultado do LegIA0ff (93,3 %, 11,9 s) |
-| CPU 16 GB — rápido | `qwen3.5:4b` | denso 4 B, tools | ~3,5 GB | reserva |
+| CPU 16 GB — reserva | `gemma4:12b` | denso 12 B, tools, thinking | ~8 GB (download) | substituiu o `gemma4:e4b` (D-42): IFBench 74 % (maior entre os pequenos na Artificial Analysis), AA-LCR 64 % |
+| CPU 16 GB — candidato | `qwen3.5:9b` | denso 9,7 B, tools, thinking | ~6,6 GB (download) | τ²-Bench 87 %/85 % (ferramentas), AA-LCR 70 %; IFBench 67 % com raciocínio, 38 % sem — medir nos dois modos |
 | Referência da disciplina | `phi3:mini` | denso 3,8 B | ~2,3 GB | comparação obrigatória (justifica a troca) |
 | GPU 6 GB + RAM 16 GB | `gpt-oss:20b` | MoE 21 B / 3,6 B ativos (MXFP4), tools | ~14 GB | o "20B": só com offload para a GPU |
 | GPU 6 GB + RAM 16 GB | `lfm2.5:24b` | MoE 24 B / ~2 B ativos | ~15 GB | experimental |
@@ -27,7 +27,7 @@ Notas:
   (DeepSeek-V2-Lite, Moonlight) existem como GGUF de comunidade, sem tools confiáveis — fora do benchmark.
 - **gpt-oss:20b** tem raciocínio sempre ativo (nível baixo/médio/alto): para RAG use nível baixo; espere mais tokens.
 - **LFM2.5** escreve chamadas de função em formato próprio; o template do Ollama converte. Se o agente falhar
-  nas ferramentas, use `gemma4:e4b` no agente e mantenha o LFM no RAG (que não usa tools, usa JSON Schema).
+  nas ferramentas, use `gemma4:12b` no agente e mantenha o LFM no RAG (que não usa tools, usa JSON Schema).
 - Variáveis do Ollama que fazem caber em 16 GB (já no `docker-compose.yml`): `OLLAMA_MAX_LOADED_MODELS=1`,
   `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`, `OLLAMA_FLASH_ATTENTION=1`, contexto 8k.
 

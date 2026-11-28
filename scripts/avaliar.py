@@ -1,7 +1,7 @@
 """Avaliação completa: recuperação (sem LLM) e geração (com cada modelo informado). Grava results/.
 
 Uso:  python scripts/avaliar.py                              (recuperação + modelo do .env)
-      python scripts/avaliar.py --modelos lfm2.5:8b gemma4:e4b phi3:mini gpt-oss:20b
+      python scripts/avaliar.py --modelos lfm2.5:8b gemma4:12b qwen3.5:9b phi3:mini gpt-oss:20b
       python scripts/avaliar.py --so-recuperacao
 """
 import argparse

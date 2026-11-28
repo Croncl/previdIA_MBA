@@ -31,10 +31,10 @@ flowchart LR
 cp .env.example .env
 docker compose build app
 docker compose up -d ollama
-docker compose --profile setup run --rm modelos          # baixa lfm2.5:8b gemma4:e4b phi3:mini qwen3.5:4b
+docker compose --profile setup run --rm modelos          # baixa lfm2.5:8b gemma4:12b qwen3.5:9b phi3:mini
 docker compose run --rm app python scripts/baixar_corpus.py
 docker compose run --rm app python scripts/construir_indice.py
-docker compose run --rm app python scripts/avaliar.py --modelos lfm2.5:8b gemma4:e4b phi3:mini
+docker compose run --rm app python scripts/avaliar.py --modelos lfm2.5:8b gemma4:12b qwen3.5:9b phi3:mini
 docker compose up -d app                                 # http://localhost:7860
 docker compose --profile notebook up -d notebook         # http://localhost:8888  (token: previdia)
 ```
