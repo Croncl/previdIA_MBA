@@ -1,0 +1,97 @@
+"""Configuração central (lida do .env). Edite o .env, não este arquivo.
+
+Política de sigilo herdada do LegIA0ff:
+  SIGILO=sigiloso -> só endpoint local/rede privada; qualquer URL externa é recusada (falha fechada).
+  SIGILO=publico  -> permite endpoint externo e, com AGENTE_WEB=true, as ferramentas buscar_web/buscar_url.
+"""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from urllib.parse import urlparse
+
+try:
+    from dotenv import load_dotenv
+except ImportError:  # python-dotenv é opcional
+    def load_dotenv(*_a, **_k):
+        return False
+
+RAIZ = Path(__file__).resolve().parents[2]
+load_dotenv(RAIZ / ".env")
+
+
+def _env(nome: str, padrao: str) -> str:
+    return os.getenv(nome, padrao).strip()
+
+
+@dataclass(frozen=True)
+class Config:
+    # LLM (Ollama, API nativa)
+    llm_url: str = field(default_factory=lambda: _env("LLM_BASE_URL", "http://127.0.0.1:11434"))
+    llm_modelo: str = field(default_factory=lambda: _env("LLM_MODEL", "lfm2.5:8b"))
+    llm_reserva: str = field(default_factory=lambda: _env("LLM_MODEL_RESERVA", "gemma4:e4b"))
+    llm_num_ctx: int = field(default_factory=lambda: int(_env("LLM_NUM_CTX", "8192")))
+    llm_temperatura: float = field(default_factory=lambda: float(_env("LLM_TEMPERATURE", "0.1")))
+    llm_max_tokens: int = field(default_factory=lambda: int(_env("LLM_MAX_TOKENS", "400")))
+    llm_pensar: bool = field(default_factory=lambda: _env("LLM_PENSAR", "false").lower() == "true")
+    sigilo: str = field(default_factory=lambda: _env("SIGILO", "sigiloso"))
+    # Agente
+    agente_web: bool = field(default_factory=lambda: _env("AGENTE_WEB", "false").lower() == "true")
+    agente_max_msgs: int = field(default_factory=lambda: int(_env("AGENTE_MAX_MSGS", "10")))
+    # Recuperação
+    emb_modelo: str = field(default_factory=lambda: _env("RAG_EMB_MODEL", "intfloat/multilingual-e5-small"))
+    k: int = field(default_factory=lambda: int(_env("RAG_K", "5")))
+    limiar_abstencao: float = field(default_factory=lambda: float(_env("RAG_LIMIAR", "0.0")))
+    # Caminhos
+    dir_dados: Path = field(default_factory=lambda: RAIZ / _env("DIR_DADOS", "data"))
+    dir_indice: Path = field(default_factory=lambda: RAIZ / _env("DIR_INDICE", "index"))
+    dir_resultados: Path = field(default_factory=lambda: RAIZ / _env("DIR_RESULTADOS", "results"))
+
+    @property
+    def dir_normativos(self) -> Path:
+        return self.dir_dados / "normativos"
+
+    @property
+    def arq_chunks(self) -> Path:
+        return self.dir_dados / "chunks" / "chunks.jsonl"
+
+    @property
+    def arq_manifesto(self) -> Path:
+        return self.dir_dados / "manifesto.json"
+
+    @property
+    def arq_fontes(self) -> Path:
+        return self.dir_dados / "fontes.toml"
+
+    @property
+    def arq_gabarito(self) -> Path:
+        return self.dir_dados / "gabarito" / "perguntas.jsonl"
+
+    @property
+    def dir_chats(self) -> Path:
+        return self.dir_dados / "historico_chats"
+
+    @property
+    def web_liberada(self) -> bool:
+        """Busca na web só com SIGILO=publico E AGENTE_WEB=true (duas chaves; padrão: desligada)."""
+        return self.sigilo == "publico" and self.agente_web
+
+    @property
+    def arq_ontologia(self) -> Path:
+        return self.dir_dados / "ontologia" / "normas.ttl"
+
+
+def endpoint_local(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    privados = ("localhost", "127.", "10.", "192.168.", "ollama", "host.docker.internal")
+    return host.startswith(privados) or any(host.startswith(f"172.{i}.") for i in range(16, 32))
+
+
+def validar_sigilo(cfg: Config) -> None:
+    """Falha fechada: em modo sigiloso, recusa LLM fora da máquina/rede privada."""
+    if cfg.sigilo == "sigiloso" and not endpoint_local(cfg.llm_url):
+        raise PermissionError(f"SIGILO=sigiloso: endpoint externo recusado ({cfg.llm_url}).")
+
+
+CFG = Config()

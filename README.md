@@ -1,12 +1,128 @@
-# inss-iag
-MBA - disciplina IAG. T1: RAG (FAISS) sobre a IN 128 do INSS. T2: agente com humano no circuito. Execucao 100% local.
+# PrevidIA — RAG local sobre normativos do INSS
 
-## Setup (Windows 11, PowerShell)
+Protótipo RAG da disciplina de IA Generativa (MBA): responde perguntas sobre a legislação previdenciária **só com base
+no acervo indexado**, cita norma e artigo (citação anexada pelo sistema), abstém-se quando não há evidência e avisa
+quando o artigo tem histórico de alteração. 100% local: LLM no Ollama, embeddings, FAISS e ontologia na sua máquina.
+Roda em **CPU com 16 GB de RAM**; com GPU NVIDIA usa offload automático.
+
+Base conceitual: [LegIA0ff](https://github.com/Croncl/LegIA0ff) (busca híbrida BM25 + vetores com RRF, citação pelo
+sistema, guardrails, agente LangGraph, medições registradas). Acréscimos: FAISS, ontologia RDF/SKOS, LLM MoE local,
+container, avaliação separada de recuperação e geração com matriz de confusão. Também traz do LegIA0ff o servidor
+MCP, as skills de resumo, a memória com resumo e as conversas salvas (ver "Agente, skills e MCP").
+
+```mermaid
+flowchart LR
+  A[fontes.toml<br>Planalto / DOU] --> B[Ingestão<br>remove texto riscado<br>manifesto SHA-256]
+  B --> C[Chunk por artigo<br>+ cabeçalho de contexto]
+  C --> D[e5-small] --> E[(FAISS<br>IndexFlatIP)]
+  C --> F[(BM25)]
+  C --> G[(Ontologia RDF<br>altera/revoga/cita<br>SKOS sinônimos)]
+  Q[Pergunta] --> H[Guardrail<br>PII, injeção] --> I{RRF}
+  E --> I
+  F --> I
+  G -. expansão .-> I
+  I --> J{sim ≥ limiar?}
+  J -- não --> K[Não encontrei]
+  J -- sim --> L[LLM local Ollama<br>JSON Schema] --> M[Citação pelo sistema<br>+ aviso de vigência]
 ```
-.\scripts\configurar.ps1
-conda activate inss-iag
-ollama pull gemma4:e4b ; ollama pull phi3
-pytest
-python scripts/smoke.py
+
+## Início rápido — container (CPU, 16 GB)
+```bash
+cp .env.example .env
+docker compose build app
+docker compose up -d ollama
+docker compose --profile setup run --rm modelos          # baixa lfm2.5:8b gemma4:e4b phi3:mini qwen3.5:4b
+docker compose run --rm app python scripts/baixar_corpus.py
+docker compose run --rm app python scripts/construir_indice.py
+docker compose run --rm app python scripts/avaliar.py --modelos lfm2.5:8b gemma4:e4b phi3:mini
+docker compose up -d app                                 # http://localhost:7860
+docker compose --profile notebook up -d notebook         # http://localhost:8888  (token: previdia)
 ```
-Decisoes em `docs/DECISOES.md`, erros em `docs/DIARIO.md`. Sem dados reais de segurados.
+Só alguns modelos: `MODELOS="lfm2.5:8b phi3:mini" docker compose --profile setup run --rm modelos`.
+**GPU NVIDIA** (requer NVIDIA Container Toolkit): acrescente `-f docker-compose.yml -f docker-compose.gpu.yml`.
+
+## Sem container (Debian/WSL, Python 3.11–3.13)
+```bash
+make venv                 # cria .venv, instala torch CPU e requirements, copia .env
+ollama serve &            # Ollama instalado no host
+ollama pull lfm2.5:8b && ollama pull phi3:mini
+make corpus indice avaliar app
+```
+
+## Se o download de alguma norma falhar
+O in.gov.br costuma bloquear robôs. Abra a URL de `data/fontes.toml` no navegador, salve a página (só HTML) ou o PDF
+em `data/normativos/<norma_id>/originais/` e rode `scripts/baixar_corpus.py` de novo. O PDF da IN 128 que você já tem
+do legalNLP serve: copie para `data/normativos/IN-128-2022/originais/`. PDF escaneado: rode OCR antes (`ocrmypdf`).
+
+## Mapa da atividade → arquivos
+| Exigência | Onde |
+|---|---|
+| Notebook executável (9 etapas) | `notebooks/01_previdia_rag.ipynb` |
+| Pasta com os documentos | `data/normativos/*/originais/` + `data/fontes.toml` + `data/manifesto.json` |
+| Índice FAISS | `index/faiss.index`, `vetores.npy`, `indice_meta.json` |
+| Chunks e metadados | `data/chunks/chunks.jsonl`, `chunks_meta.csv` |
+| Interface local | `app/gradio_app.py` (Consulta, Agente com conversas salvas, Ontologia interativa, Avaliação, Sobre/Riscos) |
+| Agente, ferramentas e MCP | `src/previdia/agente.py` (LangGraph) · `ferramentas.py` · `mcp_servidor.py` · `web.py` (opcional) |
+| Relatório curto de avaliação (executivo 12 itens + técnico 6 itens) | gerado em `results/relatorio_final.md` a partir de `docs/relatorio_modelo.md` |
+| Apresentação | gráficos em `results/img/` + relatório; ver seção "Apresentação" abaixo |
+| Perguntas de avaliação e não respondíveis | `data/gabarito/perguntas.jsonl` (⚠️ revisar as marcadas `rascunho_revisar`) |
+| Empacotar tudo | `python scripts/empacotar_entrega.py` |
+
+## Estrutura
+```
+app/gradio_app.py            interface
+src/previdia/                config · corpus · limpeza · chunking · embeddings · indice · ontologia · llm · rag
+                             avaliacao · nlp · agente · ferramentas · mcp_servidor · web · chats · pipeline · relatorio
+scripts/                     baixar_corpus · construir_indice · avaliar · verificar_modelos · empacotar_entrega
+                             testar_mcp
+notebooks/01_previdia_rag.ipynb
+data/fontes.toml             o que compõe o corpus (acrescente normas aqui)
+data/gabarito/perguntas.jsonl
+docs/                        MODELOS · ONTOLOGIA · SEI_VIABILIDADE · DECISOES · relatorio_modelo
+tests/                       pytest (rodam sem Ollama e sem internet, com uma lei FICTÍCIA de teste)
+```
+
+## Agente, skills e MCP (herdados do LegIA0ff)
+```mermaid
+flowchart LR
+  S([pergunta]) --> E[entrada<br>guardrail + máscara PII]
+  E -- bloqueado --> O[saida<br>citação + vigência<br>guardrail de saída]
+  E -- "resuma a conversa" --> RC[resumir_conversa] --> F([fim])
+  E --> M[memoria<br>histórico antigo → resumo] --> R[responder<br>LLM decide]
+  R -- tool_calls --> T[ferramentas] --> R
+  R --> O --> F
+```
+| Peça | O que faz |
+|---|---|
+| `consultar_normas` | busca híbrida no índice; o agente é obrigado a consultar ao menos 1 vez (exceto saudação) |
+| `historico_artigo` · `relacoes_norma` | alterações/revogações e relações entre normas, com evidência literal da ontologia |
+| skill `resumir_trecho` | resume em até 3 tópicos um trecho **recuperado** (não resume de memória) |
+| skill resumo da conversa | "resuma a conversa", "o que discutimos" → nó próprio do grafo |
+| skill filtro de prompt | guardrail de entrada: vazia, injeção, mais de 60 palavras úteis; CPF/NIT/NB/e-mail mascarados |
+| memória com resumo | acima de `AGENTE_MAX_MSGS` (10) mensagens, as antigas viram um resumo (contexto, nunca fonte) |
+| `buscar_web` · `buscar_url` | **desligadas**; só com `SIGILO=publico` e `AGENTE_WEB=true`; anti-SSRF; fonte marcada "web" |
+| servidor MCP | `python -m previdia.mcp_servidor` (stdio) expõe as 3 ferramentas do corpus para qualquer cliente MCP |
+
+Testar o MCP: `make mcp-teste` (ou `python scripts/testar_mcp.py "carência aposentadoria por idade"`).
+Registrar num cliente MCP (Claude Desktop/Code, LangChain MCP adapters etc.):
+```json
+{"mcpServers": {"previdia": {"command": "/caminho/previdIA_MBA/.venv/bin/python",
+  "args": ["-m", "previdia.mcp_servidor"], "env": {"PYTHONPATH": "/caminho/previdIA_MBA/src"}}}}
+```
+No Gradio, a aba **Agente** salva cada conversa em `data/historico_chats/` (fora do Git): nova, abrir, excluir,
+desfazer último turno e "Resumir conversa". A aba **Ontologia** mostra o grafo interativo (pyvis, funciona offline).
+
+## Testes
+`python -m pytest -q tests` — 44 testes (ingestão estilo Planalto, chunking, busca híbrida, RAG com LLM falso,
+guardrails, ontologia, métricas, agente LangGraph com modelo falso: consulta forçada, skills, memória com resumo,
+PII no estado, ferramentas web com falsos; servidor MCP; conversas salvas; anti-SSRF).
+
+## Princípios (herdados do LegIA0ff)
+O LLM não é fonte de verdade · toda afirmação normativa tem fonte anexada pelo sistema · sem evidência ⇒ "não
+encontrei" · aresta jurídica só com evidência literal · vigência sempre a confirmar no texto oficial · dados pessoais
+mascarados e `SIGILO=sigiloso` (falha fechada para endpoint externo).
+
+## Apresentação
+Sugestão de roteiro (8–10 slides): problema → público → corpus (gráfico `corpus.png`) → arquitetura (diagrama acima)
+→ chunking (`chunks_tamanho.png`) → recuperação (`recuperacao.png`) → abstenção (`limiar.png` + matriz) → modelos
+(`modelos.png`) → ontologia (`ontologia.png`) → riscos e próxima versão (incl. SEI).

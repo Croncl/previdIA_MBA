@@ -1,15 +1,16 @@
 .env
 .venv/
-index/
-*.db
-*.sqlite
-models/
 __pycache__/
-*.egg-info/
-.pytest_cache/
-.ruff_cache/
+*.pyc
 .ipynb_checkpoints/
-# Corpus: remova a linha abaixo se a IN 128 usada for publica e puder ser versionada
-data/in128/*
-!data/in128/.gitkeep
-prompts criados guia/
+.cache/
+# dados gerados (reprodutíveis pelos scripts); os originais baixados também ficam fora do Git
+data/normativos/*/originais/
+data/normativos/*/documentos/
+data/manifesto.json
+data/chunks/
+data/ontologia/
+index/
+results/
+# conversas do agente (podem conter dados de uso; nunca versionar)
+data/historico_chats/

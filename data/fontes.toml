@@ -1,0 +1,160 @@
+# Manifesto de FONTES do corpus (o que baixar). O manifesto de PROCESSAMENTO (hash, data) é data/manifesto.json.
+# Fonte oficial preferida: Planalto (texto compilado) para leis/decretos; DOU (in.gov.br) para atos do INSS.
+# Para acrescentar uma norma: copie um bloco [[norma]], ajuste os campos e rode `python scripts/baixar_corpus.py`.
+# Documentos que você já tem (ex.: PDF da IN 128 do legalNLP): coloque em data/normativos/<norma_id>/originais/
+# e deixe url = "" (o script só registra no manifesto).
+#
+# urn = identificador LexML (padrão brasileiro de identificação de normas): urn:lex:br:<autoridade>:<tipo>:<data>;<numero>
+# tema = macrotema da taxonomia (usado na ontologia e na análise de tópicos)
+
+[[norma]]
+norma_id = "LEI-8213-1991"
+tipo = "Lei"
+numero = "8.213"
+ano = 1991
+data = "1991-07-24"
+titulo = "Planos de Benefícios da Previdência Social"
+urn = "urn:lex:br:federal:lei:1991-07-24;8213"
+url = "https://www.planalto.gov.br/ccivil_03/leis/l8213cons.htm"
+tema = ["beneficios", "custeio_segurados"]
+
+[[norma]]
+norma_id = "LEI-8212-1991"
+tipo = "Lei"
+numero = "8.212"
+ano = 1991
+data = "1991-07-24"
+titulo = "Organização da Seguridade Social e Plano de Custeio"
+urn = "urn:lex:br:federal:lei:1991-07-24;8212"
+url = "https://www.planalto.gov.br/ccivil_03/leis/l8212cons.htm"
+tema = ["custeio_segurados"]
+
+[[norma]]
+norma_id = "DEC-3048-1999"
+tipo = "Decreto"
+numero = "3.048"
+ano = 1999
+data = "1999-05-06"
+titulo = "Regulamento da Previdência Social"
+urn = "urn:lex:br:federal:decreto:1999-05-06;3048"
+url = "https://www.planalto.gov.br/ccivil_03/decreto/d3048.htm"
+tema = ["beneficios", "custeio_segurados", "processo_administrativo"]
+regulamenta = ["LEI-8213-1991", "LEI-8212-1991"]
+
+[[norma]]
+norma_id = "EC-103-2019"
+tipo = "Emenda Constitucional"
+numero = "103"
+ano = 2019
+data = "2019-11-12"
+titulo = "Reforma da Previdência"
+urn = "urn:lex:br:federal:emenda.constitucional:2019-11-12;103"
+url = "https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc103.htm"
+tema = ["beneficios", "regras_transicao"]
+
+[[norma]]
+norma_id = "DEC-10410-2020"
+tipo = "Decreto"
+numero = "10.410"
+ano = 2020
+data = "2020-06-30"
+titulo = "Altera o Regulamento da Previdência Social (adequação à EC 103/2019)"
+urn = "urn:lex:br:federal:decreto:2020-06-30;10410"
+url = "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2020/decreto/d10410.htm"
+tema = ["beneficios", "regras_transicao"]
+
+[[norma]]
+norma_id = "LEI-8742-1993"
+tipo = "Lei"
+numero = "8.742"
+ano = 1993
+data = "1993-12-07"
+titulo = "Lei Orgânica da Assistência Social (LOAS / BPC)"
+urn = "urn:lex:br:federal:lei:1993-12-07;8742"
+url = "https://www.planalto.gov.br/ccivil_03/leis/l8742.htm"
+tema = ["assistencial_bpc"]
+
+[[norma]]
+norma_id = "DEC-6214-2007"
+tipo = "Decreto"
+numero = "6.214"
+ano = 2007
+data = "2007-09-26"
+titulo = "Regulamenta o Benefício de Prestação Continuada"
+urn = "urn:lex:br:federal:decreto:2007-09-26;6214"
+url = "https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2007/decreto/d6214.htm"
+tema = ["assistencial_bpc"]
+regulamenta = ["LEI-8742-1993"]
+
+[[norma]]
+norma_id = "LEI-13846-2019"
+tipo = "Lei"
+numero = "13.846"
+ano = 2019
+data = "2019-06-18"
+titulo = "Programa Especial para Análise de Benefícios com Indícios de Irregularidade"
+urn = "urn:lex:br:federal:lei:2019-06-18;13846"
+url = "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2019/lei/l13846.htm"
+tema = ["processo_administrativo", "manutencao_beneficios"]
+
+[[norma]]
+norma_id = "LEI-13135-2015"
+tipo = "Lei"
+numero = "13.135"
+ano = 2015
+data = "2015-06-17"
+titulo = "Altera regras de pensão por morte e auxílio-doença"
+urn = "urn:lex:br:federal:lei:2015-06-17;13135"
+url = "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13135.htm"
+tema = ["beneficios"]
+
+[[norma]]
+norma_id = "LEI-10666-2003"
+tipo = "Lei"
+numero = "10.666"
+ano = 2003
+data = "2003-05-08"
+titulo = "Aposentadoria especial do cooperado; perda da qualidade de segurado"
+urn = "urn:lex:br:federal:lei:2003-05-08;10666"
+url = "https://www.planalto.gov.br/ccivil_03/leis/2003/l10.666.htm"
+tema = ["beneficios"]
+
+[[norma]]
+norma_id = "LEI-9876-1999"
+tipo = "Lei"
+numero = "9.876"
+ano = 1999
+data = "1999-11-26"
+titulo = "Fator previdenciário e cálculo do benefício"
+urn = "urn:lex:br:federal:lei:1999-11-26;9876"
+url = "https://www.planalto.gov.br/ccivil_03/leis/l9876.htm"
+tema = ["beneficios", "calculo"]
+
+[[norma]]
+norma_id = "LC-142-2013"
+tipo = "Lei Complementar"
+numero = "142"
+ano = 2013
+data = "2013-05-08"
+titulo = "Aposentadoria da pessoa com deficiência no RGPS"
+urn = "urn:lex:br:federal:lei.complementar:2013-05-08;142"
+url = "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp142.htm"
+tema = ["beneficios"]
+
+[[norma]]
+norma_id = "IN-128-2022"
+tipo = "Instrução Normativa"
+numero = "128"
+ano = 2022
+data = "2022-03-28"
+titulo = "IN PRES/INSS nº 128/2022 - regras, procedimentos e rotinas de benefícios"
+urn = "urn:lex:br:instituto.nacional.seguro.social:instrucao.normativa:2022-03-28;128"
+# O in.gov.br costuma bloquear robôs: se o download falhar, salve a página (Ctrl+S, "somente HTML")
+# ou o PDF em data/normativos/IN-128-2022/originais/ e rode o script de novo.
+url = "https://www.in.gov.br/en/web/dou/-/instrucao-normativa-pres/inss-n-128-de-28-de-marco-de-2022-389275446"
+tema = ["beneficios", "processo_administrativo", "manutencao_beneficios"]
+disciplina = ["LEI-8213-1991", "DEC-3048-1999"]
+
+# ---- Acrescente aqui (sugestões; confirme número e URL no DOU antes de usar) ----
+# Portarias DIRBEN/INSS que complementam a IN 128 (Livros), portarias conjuntas, ofícios-circulares, notas técnicas.
+# Documentos NÃO articulados (notas técnicas, ofícios) são aceitos: o chunking cai para janelas de parágrafos.

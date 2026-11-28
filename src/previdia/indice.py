@@ -1,0 +1,157 @@
+"""Etapa 7 (FAISS) + busca híbrida herdada do LegIA0ff (BM25 + vetores, fusão RRF).
+
+  FAISS IndexFlatIP (busca exata; vetores normalizados -> produto interno = cosseno). Com < 50 mil chunks,
+  o Flat é exato e rápido em CPU; IVF/HNSW só compensariam em corpus muito maior.
+  BM25 (rank_bm25): pega números e termos exatos ("art. 25", "180 contribuições") que o denso perde.
+  Referência explícita: "art. 25 da Lei 8.213" vira busca exata por metadado (3ª lista do RRF).
+  Expansão por ontologia: sinônimos SKOS ("auxílio-doença" <-> "auxílio por incapacidade temporária").
+"""
+from __future__ import annotations
+
+import json
+import re
+import time
+import unicodedata
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+import numpy as np
+
+from .chunking import Chunk
+
+RRF_K = 60
+STOP = set("""a o as os um uma de do da dos das em no na nos nas por pelo pela pelos pelas para com sem e ou que se
+como quando onde qual quais quem ao aos à às é são ser foi há ter tem isso esse essa este esta seu sua seus suas
+me eu meu minha lhe mais muito também já não sim nº n art arts""".split())
+
+
+def sem_acento(t: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", t) if unicodedata.category(c) != "Mn")
+
+
+def tokenizar(texto: str) -> list[str]:
+    t = sem_acento(texto.lower())
+    t = re.sub(r"(\d)\.(\d{3})", r"\1\2", t)  # 8.213 -> 8213
+    return [w for w in re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)?", t) if w not in STOP and len(w) > 1]
+
+
+@dataclass
+class Resultado:
+    chunk: Chunk
+    score: float
+    rank: int
+    origem: dict = field(default_factory=dict)  # {"denso": (pos, sim), "bm25": (pos, score), "ref": ...}
+
+    def para_dict(self) -> dict:
+        return {"rank": self.rank, "score": round(self.score, 4), "rotulo": self.chunk.rotulo(),
+                "origem": self.origem, **{k: v for k, v in asdict(self.chunk).items() if k != "texto_indexado"}}
+
+
+RX_REF_ART = re.compile(r"\bart(?:igo)?s?\.?\s*(\d{1,4}(?:\.\d{3})?(?:\s*-\s*[A-Z])?)", re.IGNORECASE)
+RX_REF_NORMA = re.compile(
+    r"\b(lei complementar|lc|lei|decreto|in|instru[çc][ãa]o normativa|ec|emenda constitucional|portaria)"
+    r"\s*(?:n[º°o.]*\s*)?(\d{1,3}(?:\.\d{3})*|\d+)", re.IGNORECASE)
+
+
+def referencias(pergunta: str, chunks: list[Chunk]) -> tuple[set[str], str | None]:
+    """Normas e artigo citados explicitamente na pergunta."""
+    numeros = {c.numero.replace(".", ""): c.norma_id for c in chunks}
+    normas = {numeros[m.group(2).replace(".", "")] for m in RX_REF_NORMA.finditer(pergunta)
+              if m.group(2).replace(".", "") in numeros}
+    m = RX_REF_ART.search(pergunta)
+    art = re.sub(r"\s", "", m.group(1)).replace(".", "").upper() if m else None
+    return normas, art
+
+
+class Buscador:
+    def __init__(self, chunks: list[Chunk], codificador, vetores: np.ndarray | None = None, expansor=None):
+        import faiss
+        from rank_bm25 import BM25Okapi
+
+        self.chunks, self.cod, self.expansor = chunks, codificador, expansor
+        t0 = time.time()
+        self.vetores = vetores if vetores is not None else codificador.passagens([c.texto_indexado for c in chunks])
+        self.t_embed = time.time() - t0
+        self.indice = faiss.IndexFlatIP(self.vetores.shape[1])
+        self.indice.add(self.vetores)
+        self.bm25 = BM25Okapi([tokenizar(c.texto_indexado) for c in chunks])
+        self._por_artigo: dict[tuple[str, str], list[int]] = {}
+        for i, c in enumerate(chunks):
+            if c.artigo:
+                self._por_artigo.setdefault((c.norma_id, c.artigo.upper()), []).append(i)
+
+    # ------------------------------------------------------------ listas de candidatos
+    def denso(self, pergunta: str, n: int) -> list[tuple[int, float]]:
+        vq = self.cod.consulta(pergunta).reshape(1, -1).astype("float32")
+        sims, ids = self.indice.search(vq, min(n, len(self.chunks)))
+        return [(int(i), float(s)) for i, s in zip(ids[0], sims[0]) if i >= 0]
+
+    def lexical(self, pergunta: str, n: int) -> list[tuple[int, float]]:
+        sc = self.bm25.get_scores(tokenizar(pergunta))
+        idx = np.argsort(-sc)[:n]
+        return [(int(i), float(sc[i])) for i in idx if sc[i] > 0]
+
+    def por_referencia(self, pergunta: str) -> list[tuple[int, float]]:
+        normas, art = referencias(pergunta, self.chunks)
+        if not art:
+            return []
+        alvo = normas or {c.norma_id for c in self.chunks}
+        ids = [i for n in alvo for i in self._por_artigo.get((n, art), [])]
+        return [(i, 1.0) for i in ids[:6]]
+
+    # ------------------------------------------------------------ busca
+    def buscar(self, pergunta: str, k: int = 5, modo: str = "hibrido", n_cand: int = 30,
+               expandir: bool = True) -> list[Resultado]:
+        consulta = self.expansor(pergunta) if (expandir and self.expansor) else pergunta
+        listas: dict[str, list[tuple[int, float]]] = {}
+        if modo in ("denso", "hibrido"):
+            listas["denso"] = self.denso(consulta, n_cand)
+        if modo in ("bm25", "hibrido"):
+            listas["bm25"] = self.lexical(consulta, n_cand)
+        if modo == "hibrido":
+            listas["ref"] = self.por_referencia(pergunta)
+        if modo != "hibrido":
+            (nome, lst), = listas.items()
+            return [Resultado(self.chunks[i], s, r, {nome: (r, round(s, 4))}) for r, (i, s) in
+                    enumerate(lst[:k], 1)]
+        fusao: dict[int, float] = {}
+        origem: dict[int, dict] = {}
+        for nome, lst in listas.items():
+            peso = 2.0 if nome == "ref" else 1.0  # citação explícita do usuário pesa mais
+            for r, (i, s) in enumerate(lst, 1):
+                fusao[i] = fusao.get(i, 0.0) + peso / (RRF_K + r)
+                origem.setdefault(i, {})[nome] = (r, round(s, 4))
+        top = sorted(fusao.items(), key=lambda x: -x[1])[:k]
+        return [Resultado(self.chunks[i], s, r, origem[i]) for r, (i, s) in enumerate(top, 1)]
+
+    def sim_max(self, pergunta: str) -> float:
+        """Maior cosseno denso: sinal (fraco) de que o corpus cobre a pergunta. Usado na abstenção."""
+        d = self.denso(pergunta, 1)
+        return d[0][1] if d else 0.0
+
+    # ------------------------------------------------------------ persistência
+    def salvar(self, pasta: Path) -> None:
+        import faiss
+
+        pasta.mkdir(parents=True, exist_ok=True)
+        faiss.write_index(self.indice, str(pasta / "faiss.index"))
+        np.save(pasta / "vetores.npy", self.vetores)
+        meta = {"codificador": self.cod.nome, "dim": int(self.vetores.shape[1]), "n_chunks": len(self.chunks),
+                "tipo_indice": "IndexFlatIP", "t_embed_s": round(self.t_embed, 2),
+                "criado_em": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        (pasta / "indice_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+        with open(pasta / "chunks_indexados.jsonl", "w", encoding="utf-8") as f:
+            for c in self.chunks:
+                f.write(json.dumps(asdict(c), ensure_ascii=False) + "\n")
+
+    @classmethod
+    def carregar(cls, pasta: Path, codificador, expansor=None) -> "Buscador":
+        meta = json.loads((pasta / "indice_meta.json").read_text(encoding="utf-8"))
+        if meta["codificador"] != codificador.nome:
+            raise ValueError(f"Índice criado com {meta['codificador']}, codificador atual {codificador.nome}: "
+                             "reindexe (scripts/construir_indice.py).")
+        with open(pasta / "chunks_indexados.jsonl", encoding="utf-8") as f:
+            chunks = [Chunk(**json.loads(ln)) for ln in f if ln.strip()]
+        if hasattr(codificador, "ajustar") and not getattr(codificador, "_ok", True):
+            codificador.ajustar([c.texto_indexado for c in chunks])  # LSA: refaz o ajuste (determinístico)
+        return cls(chunks, codificador, np.load(pasta / "vetores.npy"), expansor)

@@ -1,0 +1,30 @@
+# PyTorch: instale ANTES, na versão CPU (evita baixar ~2 GB de CUDA):
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+# (Com a RTX 4050 e driver 550 fora do container: torch>=2.5,<2.8 do índice cu124.)
+numpy>=2.0
+pandas>=2.2
+matplotlib>=3.9
+scikit-learn>=1.5
+faiss-cpu>=1.9
+rank_bm25>=0.2.2
+sentence-transformers>=3.0
+rdflib>=7.0
+networkx>=3.3
+pymupdf>=1.24
+beautifulsoup4>=4.12
+lxml>=5.0
+python-docx>=1.1
+requests>=2.32
+python-dotenv>=1.0
+gradio>=5.0,<7
+langgraph>=0.4
+langchain-core>=0.3
+langchain-openai>=0.3
+mcp>=1.2              # servidor MCP próprio (src/previdia/mcp_servidor.py); 1.x e 2.x suportados
+pyvis>=0.3.2           # grafo interativo da ontologia (aba Ontologia)
+ddgs>=9.0              # opcional: buscar_web do agente (só com SIGILO=publico e AGENTE_WEB=true)
+jupyterlab>=4.2
+ipykernel>=6.29
+nbformat>=5.10
+nbclient>=0.10
+pytest>=8.0

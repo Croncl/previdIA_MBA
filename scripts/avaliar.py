@@ -1,0 +1,70 @@
+"""Avaliação completa: recuperação (sem LLM) e geração (com cada modelo informado). Grava results/.
+
+Uso:  python scripts/avaliar.py                              (recuperação + modelo do .env)
+      python scripts/avaliar.py --modelos lfm2.5:8b gemma4:e4b phi3:mini gpt-oss:20b
+      python scripts/avaliar.py --so-recuperacao
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from previdia import avaliacao as av  # noqa: E402
+from previdia import pipeline  # noqa: E402
+from previdia.config import CFG  # noqa: E402
+from previdia.llm import LLMLocal  # noqa: E402
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--modelos", nargs="*", default=[CFG.llm_modelo])
+    ap.add_argument("--so-recuperacao", action="store_true")
+    a = ap.parse_args()
+    res, img, prog = CFG.dir_resultados, CFG.dir_resultados / "img", CFG.dir_resultados / "progresso.json"
+    rag, _ = pipeline.carregar(limiar=0.0)
+    itens = av.carregar_gabarito(CFG.arq_gabarito)
+    b = rag.buscador
+
+    configs = []
+    for nome, modo, exp in [("BM25", "bm25", False), ("Denso (FAISS)", "denso", False),
+                            ("Híbrido RRF", "hibrido", False), ("Híbrido + ontologia", "hibrido", True)]:
+        m, linhas = av.avaliar_recuperacao(b, itens, modo, exp, nome)
+        configs.append(m)
+        av.registrar(f"rec:{b.cod.nome}:{nome}", "recuperacao", m, prog)
+        print(f"{nome:22s} hit@1 {m['hit@1']:.2f} hit@5 {m['hit@5']:.2f} MRR {m['mrr@10']:.2f}")
+    (res / "recuperacao.json").write_text(json.dumps(configs, ensure_ascii=False, indent=1), encoding="utf-8")
+    (res / "recuperacao_por_pergunta.json").write_text(json.dumps(linhas, ensure_ascii=False, indent=1),
+                                                        encoding="utf-8")
+    av.grafico_recuperacao(configs, img / "recuperacao.png")
+
+    # calibração do limiar de abstenção (só recuperação)
+    sr = [b.sim_max(i["pergunta"]) for i in itens if i["respondivel"]]
+    sn = [b.sim_max(i["pergunta"]) for i in itens if not i["respondivel"]]
+    t, ba = av.calibrar_limiar(sr, sn)
+    (res / "limiar.json").write_text(json.dumps({"limiar": t, "acuracia_balanceada": ba}), encoding="utf-8")
+    av.grafico_limiar(sr, sn, t, img / "limiar.png")
+    print(f"limiar de abstenção = {t:.3f} (acurácia balanceada {ba:.2f})")
+    if a.so_recuperacao:
+        sys.exit(0)
+
+    resumos = []
+    for mod in a.modelos:
+        llm = LLMLocal(mod)
+        if not llm.disponivel():
+            sys.exit(f"Ollama fora do ar em {llm.url}")
+        rag.llm, rag.limiar = llm, t
+        m, linhas = av.avaliar_geracao(rag, itens, mod)
+        ok, falhas = av.aprovar(m)
+        m["aprovado"], m["falhas"] = ok, falhas
+        resumos.append(m)
+        av.registrar(f"ger:{mod}", "geracao", m, prog)
+        safe = mod.replace(":", "_").replace("/", "_")
+        (res / f"geracao_{safe}.json").write_text(json.dumps({"resumo": m, "linhas": linhas}, ensure_ascii=False,
+                                                             indent=1), encoding="utf-8")
+        av.grafico_matriz(m, img / f"matriz_{safe}.png")
+        print(f"{mod}: acerto {m['acerto_geral']:.0%} | abstenção {m['abstencao_correta']:.0%} | "
+              f"citação {m['citacao_correta']:.0%} | mediana {m['mediana_s']} s | {'APROVADO' if ok else falhas}")
+    av.grafico_causas(resumos, img / "causas.png")
+    if len(resumos) > 1:
+        av.grafico_modelos(resumos, img / "modelos.png")

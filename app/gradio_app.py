@@ -1,1 +1,301 @@
-"""Interface Gradio (M10)."""
+"""Interface local (Gradio): Consulta RAG · Agente (conversas salvas) · Ontologia (grafo interativo) · Avaliação ·
+Sobre/Riscos.
+
+Uso:  python app/gradio_app.py      (http://127.0.0.1:7860)   |   no container: http://localhost:7860
+"""
+from __future__ import annotations
+
+import html
+import json
+import sys
+import uuid
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ / "src"))
+
+import gradio as gr  # noqa: E402
+
+from previdia import chats, ontologia, pipeline  # noqa: E402
+from previdia.config import CFG  # noqa: E402
+from previdia.llm import LLMLocal  # noqa: E402
+
+RAG_, GRAFO = pipeline.carregar()
+LLM_PADRAO = LLMLocal()
+ONLINE = LLM_PADRAO.disponivel()
+MODELOS = [m["nome"] for m in LLM_PADRAO.modelos() if "embed" not in m["nome"]] if ONLINE else []
+MODELOS = MODELOS or [CFG.llm_modelo]
+IMG = CFG.dir_resultados / "img"
+GR6 = int(gr.__version__.split(".")[0]) >= 6  # Gradio 6: theme vai no launch() e o Chatbot já usa "messages"
+TEMA = gr.themes.Soft()
+
+SOBRE = f"""
+### PrevidIA — consulta fundamentada a normativos do INSS (protótipo acadêmico)
+* **Tudo local**: LLM no Ollama (`{CFG.llm_url}`), embeddings `{RAG_.buscador.cod.nome}`, índice FAISS
+  ({RAG_.buscador.indice.ntotal} trechos) + BM25 + ontologia RDF. Nenhum dado sai da máquina (`SIGILO={CFG.sigilo}`).
+* **Fonte da verdade = acervo indexado.** A citação é anexada pelo sistema; sem evidência o assistente se abstém.
+* **Não é parecer jurídico** nem decisão administrativa. Vigência e redação devem ser conferidas no Planalto/DOU.
+* **LGPD**: CPF, NIT, NB e e-mail digitados são mascarados antes da busca; não informe dados de segurados.
+* Limitações conhecidas: corpus parcial (não inclui todas as portarias e ofícios), gabarito pequeno e revisado por
+  amostragem, modelos pequenos podem errar a síntese mesmo com o trecho certo (ver aba Avaliação).
+"""
+
+
+# ---------------------------------------------------------------- RAG
+def consultar(pergunta, modelo, k, temperatura, max_tokens, estilo, modo, usar_limiar):
+    RAG_.llm = LLMLocal(modelo) if ONLINE else None
+    RAG_.estilo, RAG_.modo_busca = estilo, modo
+    limiar_salvo = RAG_.limiar
+    if not usar_limiar:
+        RAG_.limiar = 0.0
+    try:
+        r = RAG_.responder(pergunta, k=int(k), temperature=float(temperatura), num_predict=int(max_tokens)) \
+            if RAG_.llm else RAG_.responder(pergunta, k=int(k))
+    except Exception as e:
+        return f"**Erro ao chamar o LLM:** {e}", "", ""
+    finally:
+        RAG_.limiar = limiar_salvo
+    aviso = "" if ONLINE else "\n\n> Ollama offline: exibindo só o trecho mais relevante (modo recuperação)."
+    trechos = "\n\n".join(
+        f"**[{t['rank']}] {t['rotulo']}** · {t.get('hierarquia') or ''} · origem {t['origem']}\n\n"
+        f"> {t['texto'][:700].replace(chr(10), ' ')}" for t in r.trechos)
+    met = (f"modelo **{r.modelo or '-'}** · total **{r.segundos} s** (busca {r.seg_busca} s, LLM {r.seg_llm} s) · "
+           f"similaridade máx. {r.sim_max} · limiar {RAG_.limiar if usar_limiar else 0:.3f} · "
+           f"JSON válido: {r.json_valido} · tokens {r.tokens_saida}"
+           + (f" · PII mascarada: {r.pii_mascarada}" if r.pii_mascarada else "")
+           + (f"\n\nAbstenção: {r.motivo_abstencao}" if r.motivo_abstencao else ""))
+    return r.texto_final() + aviso, trechos, met
+
+
+# ---------------------------------------------------------------- agente (conversas salvas em data/historico_chats)
+def _grafo_agente(modelo):
+    from previdia import agente
+    llm = agente.criar_modelo(modelo, CFG.llm_url)
+    return agente.criar_grafo(llm, agente.criar_ferramentas(RAG_.buscador, GRAFO, modelo=llm),
+                              max_msgs=CFG.agente_max_msgs)
+
+
+def _opcoes_chats():
+    return [(f"{c['titulo']} · {c['atualizado'][:16].replace('T', ' ')}", c["id"]) for c in chats.listar(CFG.dir_chats)]
+
+
+def _sessao(modelo, hist=None, resumo="", chat_id=None):
+    """Grafo + thread nova; se houver histórico, recarrega no checkpointer (as últimas mensagens + o resumo)."""
+    from previdia import agente
+    e = {"modelo": modelo, "grafo": _grafo_agente(modelo), "thread": uuid.uuid4().hex, "chat_id": chat_id,
+         "resumo": resumo}
+    if hist:
+        agente.restaurar(e["grafo"], e["thread"], hist[-CFG.agente_max_msgs:], resumo)
+    return e
+
+
+def _salvar(hist, estado):
+    if hist and estado.get("chat_id"):
+        chats.salvar(CFG.dir_chats, estado["chat_id"], hist, estado.get("resumo", ""), estado.get("modelo", ""))
+
+
+def conversar(msg, hist, modelo, estado):
+    from previdia import agente
+    hist = list(hist or [])
+    if not (msg or "").strip():
+        return hist, "", estado, gr.update()
+    if not ONLINE:
+        return hist + [{"role": "user", "content": msg}, {"role": "assistant", "content": "Ollama offline."}], \
+            "", estado, gr.update()
+    if not estado or estado.get("modelo") != modelo:  # troca de modelo mantém a conversa
+        estado = _sessao(modelo, hist, (estado or {}).get("resumo", ""), (estado or {}).get("chat_id"))
+    estado["chat_id"] = estado.get("chat_id") or chats.novo_id()
+    try:
+        resp, trace = agente.conversar(estado["grafo"], msg, estado["thread"])
+    except Exception as e:
+        return hist + [{"role": "user", "content": msg}, {"role": "assistant", "content": f"Erro no agente: {e}"}], \
+            "", estado, gr.update()
+    exp = agente.exportar(estado["grafo"], estado["thread"])
+    estado["resumo"] = exp["resumo"]
+    pergunta = next((m["content"] for m in reversed(exp["mensagens"]) if m["role"] == "user"), msg)  # já mascarada
+    hist += [{"role": "user", "content": pergunta}, {"role": "assistant", "content": resp}]
+    _salvar(hist, estado)
+    return hist, json.dumps(trace, ensure_ascii=False, indent=1), estado, \
+        gr.update(choices=_opcoes_chats(), value=estado["chat_id"])
+
+
+def nova_conversa(modelo):
+    return [], "", ({"modelo": None} if not ONLINE else _sessao(modelo)), gr.update(choices=_opcoes_chats(), value=None)
+
+
+def abrir_conversa(chat_id, modelo):
+    if not chat_id:
+        return gr.update(), "", gr.update()
+    d = chats.carregar(CFG.dir_chats, chat_id)
+    estado = _sessao(modelo, d["mensagens"], d.get("resumo", ""), chat_id) if ONLINE else {"chat_id": chat_id}
+    return d["mensagens"], json.dumps({"resumo da memória": d.get("resumo", "")}, ensure_ascii=False), estado
+
+
+def excluir_conversa(chat_id, hist, modelo, estado):
+    if not chat_id:
+        return hist, estado, gr.update()
+    chats.excluir(CFG.dir_chats, chat_id)
+    if (estado or {}).get("chat_id") == chat_id:
+        hist, _, estado, _ = nova_conversa(modelo)
+    return hist, estado, gr.update(choices=_opcoes_chats(), value=None)
+
+
+def desfazer_turno(hist, modelo, estado):
+    hist = chats.sem_ultimo_turno(list(hist or []))
+    if ONLINE:
+        estado = _sessao(modelo, hist, (estado or {}).get("resumo", ""), (estado or {}).get("chat_id"))
+    _salvar(hist, estado or {})
+    return hist, estado
+
+
+# ---------------------------------------------------------------- ontologia
+def relacoes(norma):
+    if GRAFO is None:
+        return []
+    rot = norma.split(" | ")[0]
+    return [[r["origem"], r["tipo"], r["destino"], r["n"]] for r in ontologia.relacoes_entre_normas(GRAFO)
+            if not rot or rot in (r["origem"], r["destino"])][:200]
+
+
+def grafo_html(norma):
+    if GRAFO is None:
+        return "<p>Ontologia não gerada: rode <code>scripts/construir_indice.py</code>.</p>"
+    try:
+        pagina = ontologia.html_interativo(GRAFO, filtro=norma.split(" | ")[0] if norma else "")
+    except ImportError:
+        return "<p>Instale <code>pyvis</code> para o grafo interativo.</p>"
+    if not pagina:
+        return "<p>Nenhuma relação para exibir.</p>"
+    return (f'<iframe style="width:100%;height:640px;border:1px solid #e5e7eb;border-radius:8px" '
+            f'srcdoc="{html.escape(pagina, quote=True)}"></iframe>')
+
+
+def filtrar_norma(norma):
+    return relacoes(norma), grafo_html(norma)
+
+
+def historico(norma_id, artigo):
+    if GRAFO is None:
+        return "Ontologia não gerada."
+    h = ontologia.historico_dispositivo(GRAFO, f"{norma_id}#art{artigo.strip()}")
+    if not h:
+        return "Nenhuma alteração registrada (isso **não** garante vigência: confira o texto oficial)."
+    return "\n".join(f"- **{x['tipo']}** por {x['norma']} — _{x['evidencia']}_ (método {x['metodo']}, "
+                     f"confiança {x['confianca']})" for x in h)
+
+
+def sparql(q):
+    if GRAFO is None or not q.strip().upper().lstrip().startswith(("SELECT", "PREFIX")):
+        return [["só consultas SELECT"]]
+    try:
+        return [[str(v) for v in linha] for linha in GRAFO.query(q)][:300]
+    except Exception as e:
+        return [[f"erro: {e}"]]
+
+
+NORMAS = sorted({f"{c.rotulo().split(',')[0]} | {c.norma_id}" for c in RAG_.buscador.chunks})
+CONSULTA_EXEMPLO = ontologia.PREFIXOS + """SELECT ?artigo ?conceito WHERE {
+  ?d prev:dispoeSobre ?c ; rdfs:label ?artigo . ?c skos:prefLabel ?conceito .
+} LIMIT 25"""
+
+with gr.Blocks(title="PrevidIA — normativos do INSS", **({} if GR6 else {"theme": TEMA})) as demo:
+    gr.Markdown("# PrevidIA · normativos do INSS com IA local\nRespostas fundamentadas, com citação e abstenção.")
+    with gr.Tab("Consulta (RAG)"):
+        with gr.Row():
+            with gr.Column(scale=3):
+                pergunta = gr.Textbox(label="Pergunta", lines=2,
+                                      placeholder="Ex.: Qual a carência do auxílio por incapacidade temporária?")
+                gr.Examples(["Quantas contribuições de carência a aposentadoria por idade exige?",
+                             "Quem são os dependentes do segurado?",
+                             "Como funciona a regra de transição por pontos da EC 103?",
+                             "O art. 25 da Lei 8.213 foi alterado?",
+                             "Qual o horário da agência do INSS de Campinas?"], pergunta)
+                bt = gr.Button("Consultar", variant="primary")
+                saida = gr.Markdown()
+                metr = gr.Markdown()
+            with gr.Column(scale=2):
+                modelo = gr.Dropdown(MODELOS, value=CFG.llm_modelo if CFG.llm_modelo in MODELOS else MODELOS[0],
+                                     label="Modelo (Ollama)")
+                k = gr.Slider(1, 10, CFG.k, step=1, label="k (trechos recuperados)")
+                temp = gr.Slider(0, 1, CFG.llm_temperatura, step=0.05, label="temperature")
+                maxt = gr.Slider(64, 1024, CFG.llm_max_tokens, step=32, label="num_predict (máx. tokens)")
+                estilo = gr.Radio(["json", "texto"], value="json", label="Formato de saída do LLM")
+                modo = gr.Radio(["hibrido", "denso", "bm25"], value="hibrido", label="Recuperação")
+                lim = gr.Checkbox(True, label="Abstenção antecipada pelo limiar calibrado")
+        with gr.Accordion("Trechos recuperados (evidência)", open=False):
+            trechos = gr.Markdown()
+        bt.click(consultar, [pergunta, modelo, k, temp, maxt, estilo, modo, lim], [saida, trechos, metr])
+        pergunta.submit(consultar, [pergunta, modelo, k, temp, maxt, estilo, modo, lim], [saida, trechos, metr])
+
+    with gr.Tab("Agente (ferramentas)"):
+        gr.Markdown("LangGraph: o modelo decide consultar a base, o histórico de um artigo, as relações de uma "
+                    "norma ou resumir um trecho. Exige modelo com capacidade *tools*. Conversas longas viram um "
+                    "resumo automático; as conversas ficam salvas em `data/historico_chats/`. "
+                    f"Ferramentas web: **{("ligadas" if CFG.web_liberada else "desligadas (SIGILO=sigiloso ou AGENTE_WEB=false)")}**.")
+        estado = gr.State({})
+        with gr.Row():
+            with gr.Column(scale=1, min_width=220):
+                lista_chats = gr.Dropdown(_opcoes_chats(), value=None, label="Conversas salvas")
+                with gr.Row():
+                    b_nova = gr.Button("Nova", size="sm")
+                    b_abrir = gr.Button("Abrir", size="sm")
+                    b_excluir = gr.Button("Excluir", size="sm", variant="stop")
+                modelo_ag = gr.Dropdown(MODELOS, value=modelo.value, label="Modelo")
+            with gr.Column(scale=3):
+                chat = gr.Chatbot(height=440, label="PrevidIA", **({} if GR6 else {"type": "messages"}))
+                msg = gr.Textbox(label="Mensagem", placeholder="Ex.: Resuma o art. 25 da Lei 8.213")
+                with gr.Row():
+                    b_enviar = gr.Button("Enviar", variant="primary")
+                    b_resumo = gr.Button("Resumir conversa")
+                    b_desfazer = gr.Button("Desfazer último turno")
+        trace = gr.Code(label="Trace das ferramentas (status, memória)", language="json")
+        saidas = [chat, trace, estado, lista_chats]
+        msg.submit(conversar, [msg, chat, modelo_ag, estado], saidas).then(lambda: "", None, msg)
+        b_enviar.click(conversar, [msg, chat, modelo_ag, estado], saidas).then(lambda: "", None, msg)
+        b_resumo.click(lambda h, m, e: conversar("Resuma a conversa", h, m, e), [chat, modelo_ag, estado], saidas)
+        b_nova.click(nova_conversa, modelo_ag, saidas)
+        b_abrir.click(abrir_conversa, [lista_chats, modelo_ag], [chat, trace, estado])
+        b_excluir.click(excluir_conversa, [lista_chats, chat, modelo_ag, estado], [chat, estado, lista_chats])
+        b_desfazer.click(desfazer_turno, [chat, modelo_ag, estado], [chat, estado])
+
+    with gr.Tab("Ontologia"):
+        norma = gr.Dropdown([""] + NORMAS, value="", label="Filtrar por norma (grafo e tabela)")
+        grafo_int = gr.HTML(grafo_html(""), label="Relações entre normas (arraste, aproxime, passe o mouse)")
+        tab = gr.Dataframe(relacoes(""), headers=["origem", "relação", "destino", "nº dispositivos"], wrap=True)
+        if (IMG / "ontologia.png").exists():
+            with gr.Accordion("Imagem estática (para slides)", open=False):
+                gr.Image(str(IMG / "ontologia.png"), label="Relações entre normas", height=520)
+        norma.change(filtrar_norma, norma, [tab, grafo_int])
+        with gr.Row():
+            nid = gr.Textbox("LEI-8213-1991", label="norma_id")
+            art = gr.Textbox("25", label="artigo")
+            bh = gr.Button("Histórico do artigo")
+        hist_md = gr.Markdown()
+        bh.click(historico, [nid, art], hist_md)
+        q = gr.Code(CONSULTA_EXEMPLO, language="sql", label="SPARQL (somente SELECT)")
+        bq = gr.Button("Executar SPARQL")
+        tq = gr.Dataframe(wrap=True)
+        bq.click(sparql, q, tq)
+
+    with gr.Tab("Avaliação"):
+        imgs = [p for p in ["recuperacao.png", "limiar.png", "causas.png", "modelos.png", "zipf.png",
+                            "topicos_taxonomia.png"] if (IMG / p).exists()]
+        imgs += sorted(p.name for p in IMG.glob("matriz_*.png")) if IMG.exists() else []
+        if not imgs:
+            gr.Markdown("Rode `python scripts/avaliar.py` (ou o notebook) para gerar os gráficos.")
+        for i in range(0, len(imgs), 2):
+            with gr.Row():
+                for p in imgs[i:i + 2]:
+                    gr.Image(str(IMG / p), label=p)
+        if (CFG.dir_resultados / "recuperacao.json").exists():
+            rec = json.loads((CFG.dir_resultados / "recuperacao.json").read_text(encoding="utf-8"))
+            gr.Dataframe([[r["config"], r["hit@1"], r["hit@5"], r["mrr@10"], r["ndcg@5"]] for r in rec],
+                         headers=["configuração", "hit@1", "hit@5", "MRR@10", "nDCG@5"], label="Recuperação")
+
+    with gr.Tab("Sobre e riscos"):
+        gr.Markdown(SOBRE)
+
+if __name__ == "__main__":
+    import os
+    demo.launch(server_name=os.getenv("GRADIO_SERVER_NAME", "127.0.0.1"), server_port=7860,
+                **({"theme": TEMA} if GR6 else {}))
