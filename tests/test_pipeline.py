@@ -179,3 +179,41 @@ def test_html_estilo_planalto(tmp_path):
            "paginas": pags}
     arts = [c.artigo for c in chunking.chunks_por_artigo(doc)]
     assert arts == ["25", "26", "27"]
+
+
+def test_gabarito_aceita_outras_fontes():
+    from previdia.avaliacao import relevante
+    item = {"respondivel": True, "normas": ["LEI-8213-1991"], "artigos": ["25"],
+            "aceitos": [{"norma": "IN-128-2022", "artigos": ["196"]}]}
+    assert relevante(item, {"norma_id": "LEI-8213-1991", "artigo": "25", "texto": ""})
+    assert relevante(item, {"norma_id": "IN-128-2022", "artigo": "196", "texto": ""})
+    assert not relevante(item, {"norma_id": "IN-128-2022", "artigo": "25", "texto": ""})
+    assert not relevante({**item, "respondivel": False}, {"norma_id": "LEI-8213-1991", "artigo": "25", "texto": ""})
+
+
+def test_aplicar_revisao_gabarito():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location(
+        "rev", Path(__file__).resolve().parents[1] / "scripts/aplicar_revisao_gabarito.py")
+    rev = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rev)
+    md = """## Decisões gerais
+- [x] **q22**: trocar a palavra-chave
+- [ ] Tirar o **Decreto 10.410/2020** do índice
+## q01 — pergunta
+- [x] `DEC-3048-1999` art. 29 — ok
+- [ ] `DEC-3048-1999` art. 188-H — não
+- [x] `PORT-991-2022` art. 115 — ok
+- [x] revisada
+## q22 — pedágio
+- [ ] revisada
+"""
+    por_q, gerais = rev.ler_revisao(md)
+    itens = [{"id": "q01", "origem": "rascunho_revisar", "aceitos": [{"norma": "X", "artigos": ["1"]}]},
+             {"id": "q22", "origem": "rascunho_revisar", "palavras_chave": ["100%|cem por cento"]}]
+    rev.aplicar(itens, por_q, gerais)
+    assert itens[0]["aceitos"] == [{"norma": "DEC-3048-1999", "artigos": ["29"]},
+                                   {"norma": "PORT-991-2022", "artigos": ["115"]}]
+    assert itens[0]["origem"] == "revisado" and itens[1]["origem"] == "rascunho_revisar"
+    assert itens[1]["palavras_chave"] == ["período adicional|periodo adicional"]

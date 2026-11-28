@@ -29,12 +29,22 @@ def carregar_gabarito(caminho: Path) -> list[dict]:
 
 # ---------------------------------------------------------------- relevância
 def relevante(item: dict, c: Chunk | dict) -> bool:
-    """Chunk relevante = mesma norma e um dos artigos esperados (ou o texto da janela contém 'Art. N')."""
+    """Chunk relevante = mesma norma e um dos artigos esperados (ou o texto da janela contém 'Art. N').
+    `aceitos` (opcional): outras fontes que também respondem, por norma — ex.: a IN 128 ou um Livro que detalha o
+    artigo da lei: [{"norma": "IN-128-2022", "artigos": ["196"]}]."""
     get = c.get if isinstance(c, dict) else lambda k: getattr(c, k)
-    norma, artigo, texto = get("norma_id"), get("artigo"), get("texto") or ""
-    if not item.get("respondivel", True) or norma not in item.get("normas", [item.get("norma_id")]):
+    if not item.get("respondivel", True):
         return False
-    arts = [str(a).upper() for a in item.get("artigos", [])]
+    pares = [(item.get("normas", [item.get("norma_id")]), item.get("artigos", []))]
+    pares += [([a["norma"]], a.get("artigos", [])) for a in item.get("aceitos", [])]
+    return any(_relevante_em(normas, artigos, get) for normas, artigos in pares)
+
+
+def _relevante_em(normas: list, artigos: list, get) -> bool:
+    norma, artigo, texto = get("norma_id"), get("artigo"), get("texto") or ""
+    if norma not in normas:
+        return False
+    arts = [str(a).upper() for a in artigos]
     if not arts:
         return True
     if artigo and artigo.split("~")[0].upper() in arts:
