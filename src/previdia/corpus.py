@@ -22,6 +22,10 @@ from pathlib import Path
 
 from .config import CFG
 
+# Sobe quando a extração muda: documento extraído por versão anterior é reprocessado mesmo com o original igual.
+# 2 = texto riscado por estilo CSS (text-decoration: line-through) também é removido (DIARIO M12).
+EXTRATOR_VERSAO = 2
+RX_RISCADO_CSS = re.compile(r"line-through", re.IGNORECASE)
 UA = "Mozilla/5.0 (X11; Linux x86_64) previdIA-MBA/1.0 (pesquisa academica; contato no README)"
 EXTENSOES = (".htm", ".html", ".pdf", ".txt", ".docx", ".md")
 
@@ -230,10 +234,13 @@ def extrair_html(caminho: Path) -> tuple[list[dict], dict]:
     soup = BeautifulSoup(_decodificar_html(caminho.read_bytes()), "lxml")
     for tag in soup(["script", "style", "noscript", "header", "footer", "nav"]):
         tag.decompose()
-    riscados = soup.find_all(["strike", "s", "del"])
-    n_riscados = len(riscados)
-    for tag in riscados:  # texto revogado
-        tag.decompose()
+    # texto revogado: <strike>/<s>/<del> e também <span style="text-decoration: line-through"> (o Planalto usa os dois)
+    riscados = soup.find_all(["strike", "s", "del"]) + soup.find_all(style=RX_RISCADO_CSS)
+    n_riscados = 0
+    for tag in riscados:
+        if not tag.decomposed:  # um riscado pode estar dentro de outro já removido
+            n_riscados += 1
+            tag.decompose()
     # DOU: o ato fica em div.texto-dou; Planalto: corpo inteiro
     alvo = soup.select_one("div.texto-dou") or soup.body or soup
     for br in alvo.find_all("br"):
@@ -308,7 +315,8 @@ def ingerir_fonte(fonte: Fonte, baixar_se_faltar: bool = True, base: Path | None
         h = sha256(p)
         did = documento_id(fonte, p)
         saida = d_docs / f"{did}.json"
-        if saida.exists() and json.loads(saida.read_text(encoding="utf-8")).get("sha256") == h:
+        anterior = json.loads(saida.read_text(encoding="utf-8")) if saida.exists() else {}
+        if anterior.get("sha256") == h and anterior.get("extrator_versao", 1) == EXTRATOR_VERSAO:
             registros.append({"norma_id": fonte.norma_id, "documento_id": did, "sha256": h, "status": "inalterado"})
             continue
         paginas, meta = extrair(p)
@@ -316,7 +324,8 @@ def ingerir_fonte(fonte: Fonte, baixar_se_faltar: bool = True, base: Path | None
             "norma_id": fonte.norma_id, "documento_id": did, "tipo": fonte.tipo, "numero": fonte.numero,
             "ano": fonte.ano, "data": fonte.data, "titulo": fonte.titulo, "urn": fonte.urn, "url": fonte.url,
             "tema": fonte.tema or [], "arquivo": p.name, "sha256": h,
-            "extraido_em": time.strftime("%Y-%m-%dT%H:%M:%S"), **meta, "paginas": paginas,
+            "extraido_em": time.strftime("%Y-%m-%dT%H:%M:%S"), "extrator_versao": EXTRATOR_VERSAO, **meta,
+            "paginas": paginas,
         }
         saida.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
         registros.append({k: doc[k] for k in ("norma_id", "documento_id", "sha256", "url", "metodo")}

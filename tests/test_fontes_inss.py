@@ -278,3 +278,39 @@ def test_limite_por_artigo_nao_repete_partes_do_mesmo_artigo():
     b.max_por_artigo = 1
     com = [r.chunk.dispositivo_id for r in b.buscar(q, 3, expandir=False)]
     assert sem.count(sem[0]) > 1 and len(set(com)) == 3
+
+
+def test_texto_riscado_por_css_do_planalto_sai(tmp_path):
+    arq = tmp_path / "lei.htm"
+    arq.write_text("""<html><body>
+<p>§ 3º Observados os demais critérios, terão direito ao benefício a pessoa com renda igual ou inferior a 1/4.
+<a>(Redação dada pela Lei nº 14.176, de 2021)</a></p>
+<p class="Artart"><span style="color:black; text-decoration:line-through">§ 3o Considera-se incapaz de prover
+a manutenção a família cuja renda seja inferior a 1/4 (um quarto) do salário-mínimo.</span></p>
+<p><strike>Texto antigo em strike.</strike> Texto vigente.</p>
+</body></html>""", encoding="utf-8")
+    pags, meta = corpus.extrair_html(arq)
+    t = pags[0]["texto"]
+    assert "Considera-se incapaz" not in t and "Texto antigo" not in t
+    assert "Observados os demais critérios" in t and "Texto vigente" in t
+    assert meta["trechos_revogados_removidos"] == 2
+
+
+def test_documento_de_extrator_antigo_e_reprocessado(tmp_path):
+    import json
+    base = tmp_path / "normativos"
+    orig = base / "LEI-1-2000" / "originais"
+    orig.mkdir(parents=True)
+    (orig / "LEI-1-2000.htm").write_text("<p>Art. 1º Texto.</p><p><span style='text-decoration: line-through'>"
+                                        "velho</span></p>", encoding="utf-8")
+    f = corpus.Fonte("LEI-1-2000", "Lei", "1", 2000, "t")
+    corpus.ingerir_fonte(f, baixar_se_faltar=False, base=base)
+    doc = next((base / "LEI-1-2000" / "documentos").glob("*.json"))
+    d = json.loads(doc.read_text(encoding="utf-8"))
+    assert d["extrator_versao"] == corpus.EXTRATOR_VERSAO
+    d["extrator_versao"] = 1
+    d["paginas"] = [{"pagina": 1, "texto": "velho"}]
+    doc.write_text(json.dumps(d), encoding="utf-8")
+    r = corpus.ingerir_fonte(f, baixar_se_faltar=False, base=base)
+    assert r[0]["status"] == "processado"
+    assert "velho" not in json.loads(doc.read_text(encoding="utf-8"))["paginas"][0]["texto"]
