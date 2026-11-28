@@ -77,8 +77,7 @@ def test_baixar_com_navegador_e_pdf_por_content_type(tmp_path, monkeypatch):
         def raise_for_status(self):
             pass
 
-    import requests
-    monkeypatch.setattr(requests, "get", lambda *a, **k: Resp())
+    monkeypatch.setattr(corpus, "sessao_http", lambda: type("S", (), {"get": lambda self, *a, **k: Resp()})())
     f = corpus.Fonte("PCONJ-34-2025", "Portaria Conjunta", "34", 2025, "BPC",
                      url="https://www.gov.br/inss/x/ptcj34mds-inss.pdf/view")
     assert corpus.baixar(f, tmp_path).suffix == ".pdf"
@@ -195,3 +194,54 @@ def test_limite_por_norma_abre_espaco_para_outras(chunks):
     res = b.buscar(q, 3, expandir=False)
     assert len(res) == 3  # completa com o resto quando só há uma norma no corpus de teste
     assert res[0].chunk.chunk_id == Buscador(list(chunks), b.cod, b.vetores).buscar(q, 1, expandir=False)[0].chunk.chunk_id
+
+
+
+def test_com_retry_repete_com_espera_crescente_e_desiste():
+    esperas, chamadas = [], []
+
+    def falha_duas_vezes():
+        chamadas.append(1)
+        if len(chamadas) < 3:
+            raise ConnectionError("rede caiu")
+        return "ok"
+
+    assert corpus.com_retry(falha_duas_vezes, descricao="t", tentativas=4, espera=5, dormir=esperas.append) == "ok"
+    assert len(chamadas) == 3 and len(esperas) == 2 and 4 <= esperas[0] <= 6 and 8 <= esperas[1] <= 12
+    import pytest
+    with pytest.raises(TimeoutError):
+        corpus.com_retry(lambda: (_ for _ in ()).throw(TimeoutError("x")), descricao="t", tentativas=3,
+                         espera=1, dormir=esperas.append)
+
+
+def test_com_retry_nao_repete_erro_permanente():
+    import pytest
+    chamadas = []
+
+    def captcha():
+        chamadas.append(1)
+        raise corpus.ErroPermanente("captcha")
+
+    with pytest.raises(corpus.ErroPermanente):
+        corpus.com_retry(captcha, descricao="t", tentativas=5, espera=0, dormir=lambda t: None)
+    assert len(chamadas) == 1
+
+
+def test_baixar_tenta_de_novo_quando_a_rede_falha(tmp_path, monkeypatch):
+    class Resp:
+        content, headers = b"<html><p>Art. 1. ok</p></html>", {"content-type": "text/html"}
+
+        def raise_for_status(self):
+            pass
+
+    falhas = [ConnectionError("reset"), TimeoutError("lento")]
+
+    def get(self, *a, **k):
+        if falhas:
+            raise falhas.pop(0)
+        return Resp()
+
+    monkeypatch.setattr(corpus, "sessao_http", lambda: type("S", (), {"get": get})())
+    monkeypatch.setattr(corpus.time, "sleep", lambda t: None)
+    f = corpus.Fonte("LEI-1-2000", "Lei", "1", 2000, "t", url="https://www.planalto.gov.br/x.htm")
+    assert corpus.baixar(f, tmp_path, tentativas=3).name == "LEI-1-2000.htm" and not falhas

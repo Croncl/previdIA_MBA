@@ -43,11 +43,23 @@ Só alguns modelos: `MODELOS="lfm2.5:8b phi3:mini" docker compose --profile setu
 
 ## Sem container (Debian/WSL, Python 3.11–3.13)
 ```bash
-make venv                 # cria .venv, instala torch CPU e requirements, copia .env
+make venv                 # cria .venv, instala torch CPU e requirements, copia .env (pip com retry)
+make navegador            # Firefox headless do Playwright (Portal IN), com retry
 ollama serve &            # Ollama instalado no host
-ollama pull lfm2.5:8b && ollama pull phi3:mini
+make modelos              # ollama pull com retry (MODELOS="lfm2.5:8b phi3:mini" para escolher)
 make corpus indice avaliar app
 ```
+
+## Rede instável e suspensão
+* **Retry**: downloads do corpus (Planalto, Portal IN, gov.br, DOU por página) tentam de novo com espera
+  exponencial (5 s, 10 s, 20 s… até 2 min) e retry automático de conexão e de 429/5xx. Ajuste no `.env`:
+  `DOWNLOAD_TENTATIVAS`, `DOWNLOAD_TIMEOUT`, `DOWNLOAD_ESPERA`. Captcha do DOU e âncora não encontrada **não** são
+  repetidos (avisam para baixar à mão). `make venv` usa `pip --retries 10`; `make navegador` e `make modelos` também
+  tentam de novo (o `ollama pull` retoma o download parcial).
+* **Sem suspender**: `make venv/navegador/modelos/corpus/indice/avaliar` rodam dentro de
+  `scripts/manter_acordado.sh` (systemd-inhibit no Linux, caffeinate no macOS): a máquina não entra em suspensão nem
+  em ociosidade enquanto a tarefa dura, e o bloqueio some quando ela termina. Para qualquer outro comando:
+  `scripts/manter_acordado.sh .venv/bin/python scripts/ingerir.py PCONJ-33-2025`.
 
 ## Fontes do corpus e o que fazer quando o download falha
 | Fonte | Como entra | Observação |

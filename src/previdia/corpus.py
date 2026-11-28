@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import random
 import re
 import time
 import tomllib
@@ -57,15 +58,54 @@ def sha256(caminho: Path) -> str:
     return h.hexdigest()
 
 
-# ---------------------------------------------------------------- download
+# ---------------------------------------------------------------- download (com retry)
+class ErroPermanente(RuntimeError):
+    """Falha que repetir não resolve (captcha, âncora inexistente, formato): não há nova tentativa."""
+
+
+def com_retry(fn, *, descricao: str, tentativas: int | None = None, espera: float | None = None,
+              teto: float = 120.0, dormir=None):
+    """Executa fn() com espera exponencial e variação aleatória entre tentativas (espera, 2x, 4x..., até `teto`).
+    ErroPermanente sobe na hora. Cada nova tentativa é avisada no terminal."""
+    n = max(1, tentativas or CFG.download_tentativas)
+    base = CFG.download_espera if espera is None else espera
+    for i in range(n):
+        try:
+            return fn()
+        except ErroPermanente:
+            raise
+        except Exception as e:
+            if i == n - 1:
+                raise
+            t = min(teto, base * 2 ** i) * random.uniform(0.8, 1.2)
+            print(f"  ↻ {descricao}: tentativa {i + 1}/{n} falhou ({type(e).__name__}: {str(e)[:100]}); "
+                  f"nova em {t:.0f} s")
+            (dormir or time.sleep)(t)
+
+
+def sessao_http():
+    """requests.Session com retry automático de conexão/leitura e de 429/5xx (respeita Retry-After)."""
+    import requests
+    from requests.adapters import HTTPAdapter
+    from urllib3.util.retry import Retry
+
+    s = requests.Session()
+    s.headers["User-Agent"] = UA
+    r = Retry(total=3, connect=3, read=3, status=3, backoff_factor=2, status_forcelist=(429, 500, 502, 503, 504),
+              allowed_methods=frozenset({"GET", "HEAD"}), respect_retry_after_header=True)
+    s.mount("https://", HTTPAdapter(max_retries=r))
+    s.mount("http://", HTTPAdapter(max_retries=r))
+    return s
+
+
 def baixar_renderizado(url: str, espera_ms: int = 3000, timeout_ms: int = 180_000) -> str:
     """HTML depois do JavaScript (Firefox headless via Playwright). Instalação, uma vez:
     pip install playwright && python -m playwright install firefox"""
     try:
         from playwright.sync_api import sync_playwright
     except ImportError as e:
-        raise RuntimeError("página exige navegador: pip install playwright && "
-                           "python -m playwright install firefox") from e
+        raise ErroPermanente("página exige navegador: pip install playwright && "
+                             "python -m playwright install firefox") from e
     with sync_playwright() as p:
         nav = p.firefox.launch(headless=True)
         try:
@@ -92,17 +132,15 @@ RX_DOU_ORGAO = re.compile(r"^(?:Minist[ée]rio|MINIST[ÉE]RIO|INSTITUTO|SECRETAR
 
 
 def _pdf_pagina_dou(data: str, pagina: int, jornal: int = DOU_SECAO1) -> bytes:
-    import requests
-
-    s = requests.Session()
-    s.headers["User-Agent"] = UA
+    s = sessao_http()
     visual = f"{DOU_PESQUISA}/jsp/visualiza/index.jsp?jornal={jornal}&pagina={pagina}&data={data}"
-    s.get(visual, timeout=60).raise_for_status()  # abre a sessão como o visualizador faz
+    s.get(visual, timeout=CFG.download_timeout).raise_for_status()  # abre a sessão como o visualizador faz
     r = s.get(f"{DOU_PESQUISA}/servlet/INPDFViewer?jornal={jornal}&pagina={pagina}&data={data}"
-              f"&captchafield=firstAccess", headers={"Referer": visual}, timeout=60)
+              f"&captchafield=firstAccess", headers={"Referer": visual}, timeout=CFG.download_timeout)
     r.raise_for_status()
     if "pdf" not in r.headers.get("content-type", "").lower():  # captcha ou indisponível: NÃO contornar
-        raise RuntimeError(f"DOU {data} pág. {pagina}: o sistema pediu captcha ou não devolveu PDF")
+        raise ErroPermanente(f"DOU {data} pág. {pagina}: o sistema pediu captcha ou não devolveu PDF; "
+                             "baixe o PDF à mão")
     return r.content
 
 
@@ -111,7 +149,7 @@ def recortar_ato_dou(texto: str, ancora: str) -> str:
     texto = RX_DOU_CABECALHO.sub("", texto)
     i = texto.upper().find(ancora.upper())
     if i < 0:
-        raise ValueError(f"âncora não encontrada nas páginas do DOU: {ancora!r}")
+        raise ErroPermanente(f"âncora não encontrada nas páginas do DOU: {ancora!r} (confira data e páginas)")
     prox = RX_DOU_TITULO.search(texto, i + len(ancora))
     ato = texto[i: prox.start() if prox else len(texto)].rstrip().split("\n")
     while ato and (RX_DOU_ORGAO.match(ato[-1].strip()) or not ato[-1].strip()):
@@ -130,42 +168,43 @@ def baixar_dou(fonte: Fonte, pausa: float = 1.0) -> str:
     for i, pag in enumerate(paginas):
         if i:
             time.sleep(pausa)  # educado com o servidor
-        with fitz.open(stream=_pdf_pagina_dou(d["data"], int(pag), int(d.get("jornal", DOU_SECAO1))),
-                       filetype="pdf") as doc:
+        pdf = com_retry(lambda: _pdf_pagina_dou(d["data"], int(pag), int(d.get("jornal", DOU_SECAO1))),
+                        descricao=f"{fonte.norma_id} DOU {d['data']} pág. {pag}")
+        with fitz.open(stream=pdf, filetype="pdf") as doc:
             partes.append("\n".join(p.get_text("text") for p in doc))
     return recortar_ato_dou("\n".join(partes), d["ancora"])
 
 
-def baixar(fonte: Fonte, destino_dir: Path, tentativas: int = 2) -> Path | None:
-    """Baixa a URL da fonte para originais/. Devolve o caminho ou None (e o motivo vai para o log)."""
-    import requests
-
+def baixar(fonte: Fonte, destino_dir: Path, tentativas: int | None = None) -> Path | None:
+    """Baixa a fonte para originais/ com retry (CFG.download_tentativas, espera exponencial). Devolve o caminho ou
+    None (o motivo vai para o terminal)."""
     if not fonte.url and not fonte.dou:
         return None
     destino_dir.mkdir(parents=True, exist_ok=True)
-    ultimo_erro = ""
-    for i in range(tentativas):
-        try:
-            if fonte.dou:
-                destino = destino_dir / f"{fonte.norma_id}.txt"
-                destino.write_text(baixar_dou(fonte), encoding="utf-8")
-                return destino
-            if fonte.navegador:
-                destino = destino_dir / f"{fonte.norma_id}.htm"
-                destino.write_text(baixar_renderizado(fonte.url), encoding="utf-8")
-                return destino
-            r = requests.get(fonte.url, headers={"User-Agent": UA}, timeout=60)
-            r.raise_for_status()
-            pdf = fonte.url.lower().split("?")[0].removesuffix("/view").endswith(".pdf") or \
-                "pdf" in r.headers.get("content-type", "").lower()
-            destino = destino_dir / f"{fonte.norma_id}{'.pdf' if pdf else '.htm'}"
-            destino.write_bytes(r.content)
+
+    def uma_vez() -> Path:
+        if fonte.dou:  # o retry é por página, dentro de baixar_dou
+            destino = destino_dir / f"{fonte.norma_id}.txt"
+            destino.write_text(baixar_dou(fonte), encoding="utf-8")
             return destino
-        except Exception as e:  # rede, 403/404 anti-robô do in.gov.br, timeout, Playwright ausente
-            ultimo_erro = str(e)
-            time.sleep(2 * (i + 1))
-    print(f"  ! {fonte.norma_id}: download falhou ({ultimo_erro[:160]}). Salve o arquivo manualmente em {destino_dir}")
-    return None
+        if fonte.navegador:
+            destino = destino_dir / f"{fonte.norma_id}.htm"
+            destino.write_text(baixar_renderizado(fonte.url), encoding="utf-8")
+            return destino
+        r = sessao_http().get(fonte.url, timeout=CFG.download_timeout)
+        r.raise_for_status()
+        pdf = fonte.url.lower().split("?")[0].removesuffix("/view").endswith(".pdf") or \
+            "pdf" in r.headers.get("content-type", "").lower()
+        destino = destino_dir / f"{fonte.norma_id}{'.pdf' if pdf else '.htm'}"
+        destino.write_bytes(r.content)
+        return destino
+
+    try:
+        return uma_vez() if fonte.dou else com_retry(uma_vez, descricao=fonte.norma_id, tentativas=tentativas)
+    except Exception as e:  # rede fora, 404 em manutenção, captcha, Playwright ausente
+        print(f"  ! {fonte.norma_id}: download falhou ({type(e).__name__}: {str(e)[:160]}). "
+              f"Salve o arquivo manualmente em {destino_dir}")
+        return None
 
 
 def _decodificar_html(bruto: bytes) -> str:

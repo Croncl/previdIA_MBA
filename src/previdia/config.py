@@ -39,6 +39,10 @@ class Config:
     # Agente
     agente_web: bool = field(default_factory=lambda: _env("AGENTE_WEB", "false").lower() == "true")
     agente_max_msgs: int = field(default_factory=lambda: int(_env("AGENTE_MAX_MSGS", "10")))
+    # Downloads (Planalto, Portal IN, DOU): tentativas com espera exponencial (espera, 2x, 4x... até 120 s)
+    download_tentativas: int = field(default_factory=lambda: int(_env("DOWNLOAD_TENTATIVAS", "4")))
+    download_timeout: int = field(default_factory=lambda: int(_env("DOWNLOAD_TIMEOUT", "60")))
+    download_espera: float = field(default_factory=lambda: float(_env("DOWNLOAD_ESPERA", "5")))
     # Recuperação
     emb_modelo: str = field(default_factory=lambda: _env("RAG_EMB_MODEL", "intfloat/multilingual-e5-small"))
     k: int = field(default_factory=lambda: int(_env("RAG_K", "5")))

@@ -55,3 +55,11 @@ Modelo de bloco:
 - Causa: o ato foi republicado por incorreção; a 1ª busca achou a edição original.
 - Correcao: fontes.toml aponta para a republicação (DOU 14/01/2026, p. 74-75). Diferenças reais: filas do art. 2º,
   § 3º e art. 4º.
+
+## 2026-11-28 - M08 - setup parado 90 min (rede lenta / suspensão)
+- Sintoma: `playwright install firefox` com 16 KB em 90 min; `ollama pull` parado; PyPI e Planalto em timeout.
+- Causa: rede a ~0,5 MB/s e sem retry; possível suspensão no meio (o journal não confirmou).
+- Correcao: retry exponencial nos downloads e scripts (D-30), `manter_acordado.sh`; no momento, Firefox e
+  originais reaproveitados do scratchpad (mesma versão / mesmas fontes) e índice montado sem rede (HF_HUB_OFFLINE).
+- Cuidado: um laço "enquanto existir processo X" com `pgrep -f X` encontra a si mesmo (a linha de comando contém X)
+  e nunca termina; o bloqueio de suspensão ficaria para sempre. Usar `exec systemd-inhibit ... comando`.
