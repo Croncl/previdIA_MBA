@@ -43,6 +43,9 @@ class Config:
     emb_modelo: str = field(default_factory=lambda: _env("RAG_EMB_MODEL", "intfloat/multilingual-e5-small"))
     k: int = field(default_factory=lambda: int(_env("RAG_K", "5")))
     limiar_abstencao: float = field(default_factory=lambda: float(_env("RAG_LIMIAR", "0.0")))
+    # hierarquia normativa na fusão híbrida: "Tipo=peso;Tipo=peso" (vazio = desligado). Ver D-25.
+    pesos_tipo_txt: str = field(default_factory=lambda: _env(
+        "RAG_PESOS_TIPO", "Instrução Normativa=0.9;Portaria=0.7;Portaria Conjunta=0.7"))
     # Caminhos
     dir_dados: Path = field(default_factory=lambda: RAIZ / _env("DIR_DADOS", "data"))
     dir_indice: Path = field(default_factory=lambda: RAIZ / _env("DIR_INDICE", "index"))
@@ -67,6 +70,11 @@ class Config:
     @property
     def arq_gabarito(self) -> Path:
         return self.dir_dados / "gabarito" / "perguntas.jsonl"
+
+    @property
+    def pesos_tipo(self) -> dict[str, float]:
+        pares = (x.split("=", 1) for x in self.pesos_tipo_txt.split(";") if "=" in x)
+        return {k.strip(): float(v) for k, v in pares}
 
     @property
     def dir_chats(self) -> Path:

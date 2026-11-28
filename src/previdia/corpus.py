@@ -38,6 +38,8 @@ class Fonte:
     tema: list | None = None
     regulamenta: list | None = None
     disciplina: list | None = None
+    navegador: bool = False  # página montada por JavaScript (ex.: portalin.inss.gov.br): renderiza com Playwright
+    obs: str = ""
 
 
 def carregar_fontes(caminho: Path | None = None) -> list[Fonte]:
@@ -55,6 +57,25 @@ def sha256(caminho: Path) -> str:
 
 
 # ---------------------------------------------------------------- download
+def baixar_renderizado(url: str, espera_ms: int = 3000, timeout_ms: int = 180_000) -> str:
+    """HTML depois do JavaScript (Firefox headless via Playwright). Instalação, uma vez:
+    pip install playwright && python -m playwright install firefox"""
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError as e:
+        raise RuntimeError("página exige navegador: pip install playwright && "
+                           "python -m playwright install firefox") from e
+    with sync_playwright() as p:
+        nav = p.firefox.launch(headless=True)
+        try:
+            pg = nav.new_page(user_agent=UA)
+            pg.goto(url, wait_until="networkidle", timeout=timeout_ms)
+            pg.wait_for_timeout(espera_ms)  # o Angular do portal termina de montar depois do networkidle
+            return pg.content()
+        finally:
+            nav.close()
+
+
 def baixar(fonte: Fonte, destino_dir: Path, tentativas: int = 2) -> Path | None:
     """Baixa a URL da fonte para originais/. Devolve o caminho ou None (e o motivo vai para o log)."""
     import requests
@@ -62,23 +83,27 @@ def baixar(fonte: Fonte, destino_dir: Path, tentativas: int = 2) -> Path | None:
     if not fonte.url:
         return None
     destino_dir.mkdir(parents=True, exist_ok=True)
-    ext = ".pdf" if fonte.url.lower().endswith(".pdf") else ".htm"
-    destino = destino_dir / f"{fonte.norma_id}{ext}"
     ultimo_erro = ""
     for i in range(tentativas):
         try:
+            if fonte.navegador:
+                destino = destino_dir / f"{fonte.norma_id}.htm"
+                destino.write_text(baixar_renderizado(fonte.url), encoding="utf-8")
+                return destino
             r = requests.get(fonte.url, headers={"User-Agent": UA}, timeout=60)
             r.raise_for_status()
+            pdf = fonte.url.lower().split("?")[0].removesuffix("/view").endswith(".pdf") or \
+                "pdf" in r.headers.get("content-type", "").lower()
+            destino = destino_dir / f"{fonte.norma_id}{'.pdf' if pdf else '.htm'}"
             destino.write_bytes(r.content)
             return destino
-        except Exception as e:  # rede, 403 do in.gov.br, timeout
+        except Exception as e:  # rede, 403/404 anti-robô do in.gov.br, timeout, Playwright ausente
             ultimo_erro = str(e)
             time.sleep(2 * (i + 1))
-    print(f"  ! {fonte.norma_id}: download falhou ({ultimo_erro[:120]}). Salve o arquivo manualmente em {destino_dir}")
+    print(f"  ! {fonte.norma_id}: download falhou ({ultimo_erro[:160]}). Salve o arquivo manualmente em {destino_dir}")
     return None
 
 
-# ---------------------------------------------------------------- extração
 def _decodificar_html(bruto: bytes) -> str:
     """Planalto usa windows-1252 em muitas páginas; o DOU usa UTF-8."""
     m = re.search(rb'charset=["\']?([\w-]+)', bruto[:3000], re.IGNORECASE)
@@ -195,7 +220,7 @@ def ingerir_tudo(fontes: list[Fonte] | None = None, baixar_se_faltar: bool = Tru
     fontes = fontes or carregar_fontes()
     manifesto = []
     for f in fontes:
-        print(f"- {f.norma_id}")
+        print(f"- {f.norma_id}" + (f"  ({f.obs})" if f.obs else "") + ("  [navegador]" if f.navegador else ""))
         manifesto += ingerir_fonte(f, baixar_se_faltar)
     CFG.arq_manifesto.parent.mkdir(parents=True, exist_ok=True)
     CFG.arq_manifesto.write_text(json.dumps({"gerado_em": time.strftime("%Y-%m-%dT%H:%M:%S"),

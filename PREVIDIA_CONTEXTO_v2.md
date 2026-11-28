@@ -10,9 +10,11 @@ Substitui o desenho "LegIA-INSS / sem Docker" pelo projeto entregue em previdIA_
 - Ontologia: rdflib + SKOS + PROV-O + URN LexML; relações altera/revoga/inclui só por notas literais do Planalto; regulamenta/disciplina por curadoria em data/fontes.toml.
 - Corpus inicial: 13 normas em data/fontes.toml (Lei 8.213, 8.212, Dec 3.048, EC 103, Dec 10.410, LOAS, Dec 6.214, Lei 13.846, 13.135, 10.666, 9.876, LC 142, IN 128). Texto riscado do Planalto removido.
 - Agente/MCP (28/11, D-12 a D-18): servidor MCP stdio (3 ferramentas do corpus); skills resumir_trecho, resumo da conversa, filtro de prompt; memória com resumo acima de 10 msgs; consulta mínima forçada; guardrail de saída; web (buscar_web/buscar_url) só com SIGILO=publico+AGENTE_WEB=true; MCP Transparência da CGU fora. Gradio: conversas salvas + ontologia interativa (pyvis).
+- Corpus (28/11, D-19 a D-25): 28 normas no fontes.toml. IN 128 consolidada + Livros I–XII (Portarias DIRBEN 990–999, 1.208/2024, Conjunta 94/2024) via Portal IN com Playwright; Portaria Conjunta MDS/INSS 34/2025 (BPC) via PDF do gov.br; Conjunta 33/2025 e PRES 1.919/2026 só no DOU (download manual). Hierarquia normativa na busca (RAG_PESOS_TIPO). Gabarito: base 0,76 hit@5, completo 0,61.
 - SEI: fase 2; começar por metadados via SOAP; DOU/INLABS é a fonte melhor para normas publicadas (docs/SEI_VIABILIDADE.md).
 
 ## Pendências
 - Rodar baixar_corpus + construir_indice + avaliar no PC; IN 128 provavelmente precisa de download manual.
-- Revisar o gabarito (33 respondíveis marcados rascunho_revisar + 8 não respondíveis).
+- Revisar o gabarito (33 respondíveis marcados rascunho_revisar + 8 não respondíveis) e aceitar artigos dos Livros/IN 128 como relevantes quando respondem; criar perguntas sobre BPC (Conjunta 34), ACPs (Livro XII), recursos (Livro VII).
+- Baixar manualmente do DOU: Portaria Conjunta 33/2025 e Portaria PRES/INSS 1.919/2026.
 - Confirmar as tags dos modelos com ollama pull; preencher os ⟪ ⟫ do relatório; montar apresentação com os números reais.

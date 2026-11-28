@@ -33,7 +33,7 @@ CLASSE_TIPO = {
 }
 SIGLA_TIPO = {"lei complementar": "LC", "lei": "LEI", "decreto": "DEC", "medida provisória": "MP",
               "medida provisoria": "MP", "emenda constitucional": "EC", "instrução normativa": "IN",
-              "portaria": "PORT"}
+              "portaria": "PORT", "portaria conjunta": "PCONJ"}
 
 # Taxonomia SKOS de benefícios e conceitos. pref = nome vigente; alt = sinônimos e nomes anteriores à EC 103.
 TAXONOMIA = {
@@ -81,9 +81,13 @@ TAXONOMIA = {
 }
 
 # "(Redação dada pela Lei nº 13.846, de 2019)" / "(Revogado pelo Decreto nº 10.410, de 2020)" / "(Incluído pela ...)"
+# Portal IN (INSS): "(alterado pela Instrução Normativa PRES/INSS nº 170, de 4 de Julho de 2024)"
+TIPOS_NOTA = (r"Lei Complementar|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional|Instru[çc][ãa]o Normativa|"
+              r"Portaria Conjunta|Portaria")
 RX_NOTA = re.compile(
-    r"\((?P<acao>Reda[çc][ãa]o dada|Inclu[íi]d[oa]|Acrescid[oa]|Revogad[oa]|Vide)\s*"
-    r"(?:pel[oa]s?|n[ao]s?)?\s*(?P<tipo>Lei Complementar|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional)"
+    r"\((?P<acao>Reda[çc][ãa]o dada|Inclu[íi]d[oa]|Alterad[oa]|Acrescid[oa]|Revogad[oa]|Vide)\s*"
+    rf"(?:pel[oa]s?|n[ao]s?)?\s*(?P<tipo>{TIPOS_NOTA})"
+    r"(?:\s+[A-Z][A-Za-z]*(?:\s*[/-]\s*[A-Z][A-Za-z]*)+|\s+[A-Z]{2,})?"  # órgão emissor: PRES/INSS, DIRBEN/PFE/INSS
     r"\s*n[º°o.]*\s*(?P<num>[\d.]+)\s*,?\s*(?:de\s*(?:\d{1,2}[^,)]*?)?(?P<ano>\d{4}))?", re.IGNORECASE)
 RX_CITA = re.compile(
     r"\b(?P<tipo>Lei Complementar|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional)\s*n[º°o.]*\s*"
@@ -91,13 +95,14 @@ RX_CITA = re.compile(
     re.IGNORECASE)
 ACAO_REL = {"redação dada": "altera", "redacao dada": "altera", "incluído": "inclui", "incluido": "inclui",
             "incluída": "inclui", "incluida": "inclui", "acrescido": "inclui", "acrescida": "inclui",
-            "revogado": "revoga", "revogada": "revoga", "vide": "cita"}
+            "alterado": "altera", "alterada": "altera", "revogado": "revoga", "revogada": "revoga", "vide": "cita"}
 
 
 CANON = {"lei": "Lei", "lei complementar": "Lei Complementar", "decreto": "Decreto",
          "emenda constitucional": "Emenda Constitucional", "medida provisória": "Medida Provisória",
          "medida provisoria": "Medida Provisória", "instrução normativa": "Instrução Normativa",
-         "portaria": "Portaria"}
+         "portaria": "Portaria", "portaria conjunta": "Portaria Conjunta",
+         "instrucao normativa": "Instrução Normativa"}
 
 
 def canon(tipo: str) -> str:

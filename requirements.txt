@@ -22,6 +22,7 @@ langchain-core>=0.3
 langchain-openai>=0.3
 mcp>=1.2              # servidor MCP próprio (src/previdia/mcp_servidor.py); 1.x e 2.x suportados
 pyvis>=0.3.2           # grafo interativo da ontologia (aba Ontologia)
+playwright>=1.40         # opcional: fontes com navegador = true (Portal IN); depois: python -m playwright install firefox
 ddgs>=9.0              # opcional: buscar_web do agente (só com SIGILO=publico e AGENTE_WEB=true)
 jupyterlab>=4.2
 ipykernel>=6.29

@@ -49,10 +49,25 @@ ollama pull lfm2.5:8b && ollama pull phi3:mini
 make corpus indice avaliar app
 ```
 
-## Se o download de alguma norma falhar
-O in.gov.br costuma bloquear robôs. Abra a URL de `data/fontes.toml` no navegador, salve a página (só HTML) ou o PDF
-em `data/normativos/<norma_id>/originais/` e rode `scripts/baixar_corpus.py` de novo. O PDF da IN 128 que você já tem
-do legalNLP serve: copie para `data/normativos/IN-128-2022/originais/`. PDF escaneado: rode OCR antes (`ocrmypdf`).
+## Fontes do corpus e o que fazer quando o download falha
+| Fonte | Como entra | Observação |
+|---|---|---|
+| Planalto (leis, decretos, EC) | download direto | texto compilado; redação riscada removida, notas viram evidência |
+| Portal IN do INSS (`portalin.inss.gov.br`) | **navegador headless** (`navegador = true`) | IN 128 **consolidada** + Livros I a XII das Normas Procedimentais (Portarias DIRBEN 990–999, 1.208/2024, Conjunta 94/2024) |
+| gov.br/inss (PDFs de portarias conjuntas) | download direto | ex.: Portaria Conjunta MDS/INSS 34/2025 (BPC) |
+| DOU (`in.gov.br`) | **manual** | devolve 404 para robôs, até para navegador headless |
+| Câmara (`legin`, "publicação original") | não usar como texto vigente | é a redação de origem, sem as alterações |
+
+O Portal IN é uma aplicação Angular: o texto só existe depois do JavaScript. Uma vez por máquina:
+```bash
+pip install playwright && python -m playwright install firefox
+```
+No container: `docker compose build --build-arg NAVEGADOR=1 app` (o Firefox vai para a imagem).
+Atos só do DOU (ex.: Portaria Conjunta 33/2025, Portaria PRES/INSS 1.919/2026): abra a URL comentada no
+`data/fontes.toml` no navegador, salve a página (Ctrl+S, "somente HTML") ou o PDF em
+`data/normativos/<norma_id>/originais/` e rode `scripts/baixar_corpus.py` de novo. PDF escaneado: rode OCR antes
+(`ocrmypdf`). Para muitos atos do DOU, o caminho oficial é o INLABS (XML do DOU, cadastro gratuito; ver
+`docs/SEI_VIABILIDADE.md`).
 
 ## Mapa da atividade → arquivos
 | Exigência | Onde |

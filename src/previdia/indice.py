@@ -69,6 +69,7 @@ class Buscador:
         from rank_bm25 import BM25Okapi
 
         self.chunks, self.cod, self.expansor = chunks, codificador, expansor
+        self.pesos_tipo: dict[str, float] = {}  # vazio = sem peso por tipo de norma
         t0 = time.time()
         self.vetores = vetores if vetores is not None else codificador.passagens([c.texto_indexado for c in chunks])
         self.t_embed = time.time() - t0
@@ -121,6 +122,8 @@ class Buscador:
             for r, (i, s) in enumerate(lst, 1):
                 fusao[i] = fusao.get(i, 0.0) + peso / (RRF_K + r)
                 origem.setdefault(i, {})[nome] = (r, round(s, 4))
+        if self.pesos_tipo:  # hierarquia normativa: lei/decreto antes de IN, IN antes de portaria (D-25)
+            fusao = {i: v * self.pesos_tipo.get(self.chunks[i].tipo, 1.0) for i, v in fusao.items()}
         top = sorted(fusao.items(), key=lambda x: -x[1])[:k]
         return [Resultado(self.chunks[i], s, r, origem[i]) for r, (i, s) in enumerate(top, 1)]
 

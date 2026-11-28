@@ -20,6 +20,7 @@ def construir(estrategia: str = "artigo", emb: str | None = None, docs: list[dic
     chunks = chunking.gerar_chunks(docs, estrategia)
     cod = criar_codificador(emb or CFG.emb_modelo)
     buscador = Buscador(chunks, cod, expansor=ontologia.Expansor())
+    buscador.pesos_tipo = CFG.pesos_tipo
     try:
         fontes = corpus.carregar_fontes()
     except FileNotFoundError:
@@ -38,6 +39,7 @@ def carregar(pasta_indice: Path | None = None, llm=None, limiar: float | None = 
     meta = json.loads((pasta / "indice_meta.json").read_text(encoding="utf-8"))
     cod = criar_codificador(meta["codificador"])
     buscador = Buscador.carregar(pasta, cod, expansor=ontologia.Expansor())
+    buscador.pesos_tipo = CFG.pesos_tipo
     grafo = ontologia.carregar(CFG.arq_ontologia) if CFG.arq_ontologia.exists() else None
     calib = CFG.dir_resultados / "limiar.json"
     if limiar is None:

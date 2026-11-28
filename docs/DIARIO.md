@@ -24,3 +24,22 @@ Modelo de bloco:
 - Causa: o modelo ignora a regra "não escreva a fonte" do prompt.
 - Correcao: guardrail_saida remove linhas "Fonte:" do modelo (só o sistema cita, D-08); teste
   test_fonte_escrita_pelo_modelo_e_removida.
+
+## 2026-11-28 - M03 - Livro XII (ACPs) descartado pelo chunking
+- Sintoma: Portaria Conjunta 94/2024 com 69 mil caracteres gerava 22 trechos (25% do texto).
+- Causa: após o último artigo, tudo a partir de um título (Seção/Livro) era cortado; o Livro XII lista ações civis
+  públicas sem "Art.".
+- Correcao: `_blocos_fora_de_artigo` -> trechos `anexo` com hierarquia (exige rótulo ou frase com pontuação). As 120
+  ACPs entram; test_texto_fora_de_artigo_vira_anexo_com_hierarquia.
+
+## 2026-11-28 - M04 - artigo cortado por "Seção III, especialmente..."
+- Sintoma: Lei 8.213 art. 44 sem o § 2º.
+- Causa: a quebra de linha do Planalto deixa "Seção III, especialmente no art. 33" no início da linha e
+  RX_HIERARQUIA tratava como título, encerrando o artigo.
+- Correcao: lookahead no RX_HIERARQUIA (só fim de linha, travessão, parêntese ou palavra em caixa alta depois do
+  numeral); test_frase_quebrada_com_secao_nao_corta_artigo.
+
+## 2026-11-28 - M05 - IN 128 do DOU 404 / Portal IN vazio
+- Sintoma: URL do DOU no fontes.toml dava 404; portalin.inss.gov.br baixava 1,7 KB.
+- Causa: DOU bloqueia robôs (inclusive Firefox headless); o Portal IN é Angular.
+- Correcao: `navegador = true` + `corpus.baixar_renderizado` (Playwright). DOU: download manual.

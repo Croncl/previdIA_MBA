@@ -21,12 +21,23 @@ from .limpeza import mascarar_pii, normalizar, separar_notas
 MAX_CAR = 1600   # ~400 tokens: cabe na janela de 512 tokens do e5 com folga para o cabeçalho
 MIN_CAR = 40       # janelas/preâmbulo
 MIN_CAR_ART = 12   # artigos curtos existem ("Art. 26. Independe de carência.")
+MIN_CAR_ANEXO = 40  # texto sob um título/seção que não é artigo (ex.: lista de ACPs do Livro XII do INSS)
 
 # "Art. 25.", "Art. 41-A.", "Art. 1º", "Art. 2o", "Art. 1.000." — só no início da linha e SEM aspas antes
 # (texto entre aspas é redação nova de OUTRA norma, ex.: EC 103 reescrevendo a Constituição)
 RX_ARTIGO = re.compile(r"^Art\.?\s*(\d{1,4}(?:\.\d{3})?)\s*(?:[ºo°])?\s*(-\s?[A-Z]{1,2})?\s*[\.\-–—]?\s*", re.M)
+# Cabeçalho de divisão: "CAPÍTULO II", "Subseção IV-A", "Seção Única", "LIVRO I - DOS ...", "Seção III (Redação...)".
+# O lookahead recusa linha que é continuação de frase quebrada ("Seção III, especialmente no art. 33 desta Lei"),
+# que antes cortava o artigo no meio.
 RX_HIERARQUIA = re.compile(r"^(T[ÍI]TULO|CAP[ÍI]TULO|Se[çc][ãa]o|SE[ÇC][ÃA]O|Subse[çc][ãa]o|SUBSE[ÇC][ÃA]O|LIVRO)\s+"
-                           r"([IVXLCDM]+|[ÚU]NIC[OA])\b.*$", re.M)
+                           r"([IVXLCDM]+(?:-[A-Z])?|[ÚU]NIC[OA]|[ÚUúu]nic[oa])"
+                           r"(?=\s*$|\s*[-–—:(]|\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{2,}).*$", re.M)
+# PDF: "CAPÍTULO I\nDAS ETAPAS DO BPC Art. 2º Constituem..." -> artigo colado no nome do capítulo (caixa alta)
+RX_ART_COLADO = re.compile(r"(?<=[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{3}) +(?=Art\.\s*\d)")
+RX_RUIDO_ANEXO = re.compile(r"^\s*(?:[.\s]+|P[áa]gina \d+ de \d+|[A-ZÁÉÍÓÚÂÊÔÃÕÇ ,]{10,})\s*$")
+# texto corrido de verdade: rótulo ("Assunto: ...") ou frase terminada em pontuação. Título de divisão quebrado em
+# várias linhas ("Das\nAposentadorias por Tempo de Contribuição\ndo Segurado com\nDeficiência") não tem nenhum dos dois.
+RX_TEXTO_CORRIDO = re.compile(r"^[^\W\d][\w ]{1,30}:\s+\S|[.;:]\s*$", re.M)
 RX_SUBDIVISAO = re.compile(r"^(?:§\s*\d+|Par[áa]grafo [úu]nico|[IVXLCDM]+\s*[-–—])", re.M)
 
 
@@ -68,7 +79,7 @@ def _texto_com_paginas(doc: dict) -> tuple[str, list[tuple[int, int]]]:
     """Concatena as páginas e guarda (offset_inicial, pagina) para recuperar a página de cada chunk."""
     partes, mapa, pos = [], [], 0
     for p in doc["paginas"]:
-        t = normalizar(p["texto"])
+        t = RX_ART_COLADO.sub("\n", normalizar(p["texto"]))
         mapa.append((pos, p["pagina"]))
         partes.append(t)
         pos += len(t) + 2
@@ -122,6 +133,37 @@ def _dividir_longo(texto: str, max_car: int) -> list[str]:
     return final
 
 
+def _blocos_fora_de_artigo(texto: str, ini: int, fim: int) -> list[tuple[int, str]]:
+    """Trechos entre um título/capítulo/seção e o próximo artigo que têm conteúdo próprio (não só o cabeçalho e o
+    nome da divisão). Ex.: Livro XII das Normas Procedimentais (ACPs, sem "Art."), anexos em texto corrido.
+    Devolve [(offset do cabeçalho, texto do bloco)]."""
+    trecho = texto[ini:fim]
+    cabs = list(RX_HIERARQUIA.finditer(trecho))
+    saida = []
+    for c, prox in zip(cabs, cabs[1:] + [None]):
+        bloco = trecho[c.start(): prox.start() if prox else len(trecho)].strip()
+        # descarta cabeçalho ("Seção I") + nome da divisão, notas de alteração, linhas de pontos do Planalto,
+        # "Página 2 de 17" e cabeçalho em caixa alta do PDF; sobra só texto corrido de verdade
+        corpo = separar_notas("\n".join(bloco.split("\n")[2:]))[0]
+        corpo = "\n".join(ln for ln in corpo.split("\n") if not RX_RUIDO_ANEXO.match(ln))
+        if len(corpo.strip()) >= MIN_CAR_ANEXO and RX_TEXTO_CORRIDO.search(corpo):
+            saida.append((ini + c.start(), bloco))
+    return saida
+
+
+def _janelas_paragrafos(texto: str, max_car: int) -> list[str]:
+    pedacos, atual = [], ""
+    for par in (x for x in texto.split("\n") if x.strip()):
+        if len(atual) + len(par) + 1 > max_car and atual:
+            pedacos.append(atual)
+            atual = par
+        else:
+            atual = f"{atual}\n{par}".strip()
+    if atual:
+        pedacos.append(atual)
+    return [p[i:i + max_car] for p in pedacos for i in range(0, len(p), max_car)]
+
+
 def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
     texto, mapa = _texto_com_paginas(doc)
     marcas = [m for m in RX_ARTIGO.finditer(texto)
@@ -131,13 +173,30 @@ def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
     saida: list[Chunk] = []
     preambulo = texto[: marcas[0].start()]
     h = RX_HIERARQUIA.search(preambulo)
+    fora = _blocos_fora_de_artigo(texto, h.start(), marcas[0].start()) if h else []
     preambulo = (preambulo[: h.start()] if h else preambulo).strip()
     if len(preambulo) > MIN_CAR:
         saida += chunks_por_janela({**doc, "paginas": [{"pagina": 1, "texto": preambulo}]}, estrategia="ementa")
     vistos: dict[str, int] = {}
+    n_anexo = 0
+
+    def anexos(blocos):
+        nonlocal n_anexo
+        for pos, bloco in blocos:
+            hier = _hierarquia_ate(texto, pos + len(bloco.split("\n", 1)[0]))
+            limpo, notas = separar_notas(bloco)
+            for parte in _janelas_paragrafos(limpo, max_car):
+                if len(parte) >= MIN_CAR:
+                    n_anexo += 1
+                    saida.append(_novo_chunk(doc, None, None, hier, _pagina(pos, mapa), parte, notas, "anexo",
+                                             n_anexo))
+
+    anexos(fora)
     for m, prox in zip(marcas, marcas[1:] + [None]):
-        bruto = texto[m.start(): prox.start() if prox else len(texto)]
+        fim = prox.start() if prox else len(texto)
+        bruto = texto[m.start(): fim]
         h = RX_HIERARQUIA.search(bruto)  # título/capítulo/seção seguinte não pertence ao artigo
+        fora = _blocos_fora_de_artigo(texto, m.start() + h.start(), fim) if h else []
         bruto = (bruto[: h.start()] if h else bruto).strip()
         art = _numero_artigo(m)
         vistos[art] = vistos.get(art, 0) + 1
@@ -147,11 +206,13 @@ def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
         if any("revogad" in n.lower() for n in notas) and len(limpo) < MIN_CAR:
             limpo = f"{limpo} (dispositivo revogado)"  # mantém o artigo: a revogação é informação útil
         elif len(limpo) < MIN_CAR_ART:
+            anexos(fora)
             continue
         hier = _hierarquia_ate(texto, m.start())
         pag = _pagina(m.start(), mapa)
         for i, parte in enumerate(_dividir_longo(limpo, max_car), 1):
             saida.append(_novo_chunk(doc, art, art_id, hier, pag, parte, notas, "artigo", i))
+        anexos(fora)
     return saida
 
 

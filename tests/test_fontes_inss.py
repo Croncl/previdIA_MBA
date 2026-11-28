@@ -1,0 +1,127 @@
+"""Formato do Portal IN do INSS (IN 128 e Livros das Normas Procedimentais) e downloads (navegador / PDF)."""
+from previdia import chunking, corpus, ontologia
+from previdia.limpeza import separar_notas
+
+NOTA_IN = "(alterado pela Instrução Normativa PRES/INSS nº 170, de 4 de Julho de 2024)"
+
+
+def _doc(texto):
+    return {"norma_id": "PCONJ-94-2024", "documento_id": "PCONJ-94-2024__t", "tipo": "Portaria Conjunta",
+            "numero": "94", "ano": 2024, "titulo": "Livro XII", "url": "", "tema": [],
+            "paginas": [{"pagina": 1, "texto": texto}]}
+
+
+TEXTO_LIVRO = """PORTARIA CONJUNTA DIRBEN/PFE/INSS Nº 94, DE 03 DE JUNHO DE 2024
+Art. 1º Fica aprovado o Livro XII das Normas Procedimentais em Matéria de Benefícios.
+Art. 2º Ficam revogados os normativos anteriores sobre o cumprimento de ações civis públicas.
+CAPÍTULO I
+DAS DISPOSIÇÕES GERAIS
+Art. 3º Esta Portaria entra em vigor na data de sua publicação.
+LIVRO XII
+DO CUMPRIMENTO DAS AÇÕES CIVIS PÚBLICAS
+Seção I
+Ação Civil Pública nº 0004485-40.2016.4.01.3000 AC - SUSPENSA
+Assunto: Pensão mensal vitalícia de seringueiro (soldado da borracha). Determinação judicial para afastar a
+incidência do § 2º do art. 3º da Portaria, com efeitos para os requerimentos feitos no Estado do Acre.
+Seção II
+Ação Civil Pública nº 5043552-05.2015.4.04.7000/PR - VIGENTE
+Assunto: Emissão de Certidão de Tempo de Contribuição com tempo especial aos professores da UFPR, para
+períodos anteriores a 12 de dezembro de 1990, conforme a decisão transitada em julgado.
+"""
+
+
+def test_texto_fora_de_artigo_vira_anexo_com_hierarquia():
+    cs = chunking.gerar_chunks([_doc(TEXTO_LIVRO)])
+    anexos = [c for c in cs if c.estrategia == "anexo"]
+    assert len(anexos) == 2
+    assert "soldado da borracha" in anexos[0].texto and "Seção I" in anexos[0].hierarquia
+    assert "Livro XII" in anexos[1].hierarquia and "UFPR" in anexos[1].texto
+    assert len({c.chunk_id for c in cs}) == len(cs)
+
+
+def test_titulo_comum_entre_artigos_nao_gera_anexo():
+    cs = chunking.gerar_chunks([_doc(TEXTO_LIVRO.split("LIVRO XII")[0])])
+    assert not [c for c in cs if c.estrategia == "anexo"]
+    assert [c.artigo for c in cs if c.artigo] == ["1", "2", "3"]
+
+
+def test_nota_do_portal_in_sai_do_texto_e_vira_aresta():
+    limpo, notas = separar_notas(f"Art. 1º Esta Instrução Normativa disciplina as regras. {NOTA_IN}")
+    assert notas == [NOTA_IN] and "alterado" not in limpo
+    m = ontologia.RX_NOTA.search(NOTA_IN)
+    assert ontologia.ACAO_REL[m.group("acao").lower()] == "altera"
+    assert ontologia.norma_id_de(m.group("tipo"), m.group("num"), m.group("ano")) == "IN-170-2024"
+    m = ontologia.RX_NOTA.search("(revogado pela Portaria Conjunta DIRBEN/PFE/INSS nº 94, de 3 de junho de 2024)")
+    assert ontologia.norma_id_de(m.group("tipo"), m.group("num"), m.group("ano")) == "PCONJ-94-2024"
+
+
+def test_html_do_portal_remove_redacao_antiga(tmp_path):
+    arq = tmp_path / "in.htm"
+    arq.write_text(f"""<html><body><p id="1"><del> Art. 1º Disciplinar as regras antigas. </del> {NOTA_IN}
+        <br><a href="/in">Art. 1º</a> Esta Instrução Normativa disciplina as regras atuais.</p></body></html>""",
+                   encoding="utf-8")
+    pags, meta = corpus.extrair_html(arq)
+    assert meta["trechos_revogados_removidos"] == 1
+    assert "antigas" not in pags[0]["texto"] and "Art. 1º Esta Instrução" in pags[0]["texto"]
+
+
+def test_baixar_com_navegador_e_pdf_por_content_type(tmp_path, monkeypatch):
+    monkeypatch.setattr(corpus, "baixar_renderizado", lambda url, **k: "<html><p>Art. 1º Renderizado.</p></html>")
+    f = corpus.Fonte("IN-128-2022", "Instrução Normativa", "128", 2022, "IN", url="https://portalin.inss.gov.br/in",
+                     navegador=True)
+    assert corpus.baixar(f, tmp_path).name == "IN-128-2022.htm"
+
+    class Resp:
+        content, headers = b"%PDF-1.7", {"content-type": "application/pdf"}
+
+        def raise_for_status(self):
+            pass
+
+    import requests
+    monkeypatch.setattr(requests, "get", lambda *a, **k: Resp())
+    f = corpus.Fonte("PCONJ-34-2025", "Portaria Conjunta", "34", 2025, "BPC",
+                     url="https://www.gov.br/inss/x/ptcj34mds-inss.pdf/view")
+    assert corpus.baixar(f, tmp_path).suffix == ".pdf"
+
+
+def test_fontes_toml_valido():
+    fontes = corpus.carregar_fontes()
+    ids = [f.norma_id for f in fontes]
+    assert len(ids) == len(set(ids))
+    assert {"IN-128-2022", "PORT-990-2022", "PCONJ-94-2024", "PCONJ-34-2025"} <= set(ids)
+    assert all(f.url or f.obs for f in fontes)
+
+
+def test_frase_quebrada_com_secao_nao_corta_artigo():
+    texto = ("Art. 1º Texto inicial da norma de teste.\nArt. 2º Texto do segundo artigo de teste.\n"
+             "Art. 44. A aposentadoria por invalidez consiste numa renda mensal, observado o disposto na\n"
+             "Seção III, especialmente no art. 33 desta Lei.\n"
+             "§ 2º Quando o acidentado estiver em gozo de auxílio, o valor será igual ao do auxílio.\n"
+             "Seção Única\nDas disposições finais\nArt. 45. Fim.\n")
+    cs = chunking.gerar_chunks([_doc(texto)])
+    art44 = next(c for c in cs if c.artigo == "44")
+    assert "§ 2º Quando o acidentado" in art44.texto
+    assert next(c for c in cs if c.artigo == "45").hierarquia.startswith("Seção Única")
+
+
+def test_artigo_colado_no_titulo_do_pdf():
+    texto = ("Art. 1º Objeto da portaria de teste.\nCAPÍTULO I\nDAS ETAPAS DE OPERACIONALIZAÇÃO DO BPC Art. 2º "
+             "Constituem etapas:\nI - requerimento;\nArt. 3º Outra regra de teste.\n")
+    cs = chunking.gerar_chunks([_doc(texto)])
+    assert [c.artigo for c in cs if c.artigo] == ["1", "2", "3"]
+    assert not [c for c in cs if c.estrategia == "anexo"]
+
+
+def test_peso_por_tipo_reordena_lei_antes_de_portaria(chunks):
+    from dataclasses import replace
+
+    from previdia.embeddings import CodificadorLSA
+    from previdia.indice import Buscador
+
+    lei = chunks[2]
+    portaria = replace(lei, chunk_id=lei.chunk_id + "-port", tipo="Portaria", norma_id="PORT-1-2022")
+    b = Buscador([portaria, lei] + chunks[3:], CodificadorLSA())
+    sem = [r.chunk.tipo for r in b.buscar(lei.texto[:80], 2, expandir=False)]
+    b.pesos_tipo = {"Portaria": 0.5}
+    com = [r.chunk.tipo for r in b.buscar(lei.texto[:80], 2, expandir=False)]
+    assert com[0] == lei.tipo and "Portaria" in sem

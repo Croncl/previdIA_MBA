@@ -149,12 +149,221 @@ ano = 2022
 data = "2022-03-28"
 titulo = "IN PRES/INSS nº 128/2022 - regras, procedimentos e rotinas de benefícios"
 urn = "urn:lex:br:instituto.nacional.seguro.social:instrucao.normativa:2022-03-28;128"
-# O in.gov.br costuma bloquear robôs: se o download falhar, salve a página (Ctrl+S, "somente HTML")
-# ou o PDF em data/normativos/IN-128-2022/originais/ e rode o script de novo.
-url = "https://www.in.gov.br/en/web/dou/-/instrucao-normativa-pres/inss-n-128-de-28-de-marco-de-2022-389275446"
+# Fonte: Portal IN do INSS (texto CONSOLIDADO, com as alterações até a IN mais recente; redação antiga em <del>,
+# removida na ingestão, e notas "(alterado pela IN nº ...)" viram evidência na ontologia). O portal é Angular:
+# precisa de navegador (pip install playwright && python -m playwright install firefox).
+# O DOU (in.gov.br) devolve 404 para robôs e só tem o texto ORIGINAL de 2022.
+url = "https://portalin.inss.gov.br/in"
+navegador = true
 tema = ["beneficios", "processo_administrativo", "manutencao_beneficios"]
 disciplina = ["LEI-8213-1991", "DEC-3048-1999"]
 
 # ---- Acrescente aqui (sugestões; confirme número e URL no DOU antes de usar) ----
 # Portarias DIRBEN/INSS que complementam a IN 128 (Livros), portarias conjuntas, ofícios-circulares, notas técnicas.
 # Documentos NÃO articulados (notas técnicas, ofícios) são aceitos: o chunking cai para janelas de parágrafos.
+
+# ---- Normas Procedimentais em Matéria de Benefícios (Livros I a XII), complementares à IN 128 ----
+# Portal IN do INSS: texto consolidado pelo próprio INSS (data de atualização no topo de cada página).
+
+[[norma]]
+norma_id = "PORT-990-2022"
+tipo = "Portaria"
+numero = "990"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 990/2022 - Livro I: cadastro, administração e retificação de informações dos segurados e beneficiários"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;990"
+url = "https://portalin.inss.gov.br/portaria990"
+navegador = true
+tema = ["custeio_segurados"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-991-2022"
+tipo = "Portaria"
+numero = "991"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 991/2022 - Livro II: reconhecimento de benefícios do RGPS"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;991"
+url = "https://portalin.inss.gov.br/portaria991"
+navegador = true
+tema = ["beneficios"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-992-2022"
+tipo = "Portaria"
+numero = "992"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 992/2022 - Livro III: manutenção de benefícios e serviços do RGPS"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;992"
+url = "https://portalin.inss.gov.br/portaria992"
+navegador = true
+tema = ["manutencao_beneficios"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-993-2022"
+tipo = "Portaria"
+numero = "993"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 993/2022 - Livro IV: processo administrativo previdenciário"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;993"
+url = "https://portalin.inss.gov.br/portaria993"
+navegador = true
+tema = ["processo_administrativo"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-994-2022"
+tipo = "Portaria"
+numero = "994"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 994/2022 - Livro V: acumulação de benefícios"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;994"
+url = "https://portalin.inss.gov.br/portaria994"
+navegador = true
+tema = ["beneficios", "manutencao_beneficios"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-995-2022"
+tipo = "Portaria"
+numero = "995"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 995/2022 - Livro VI: acordos internacionais"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;995"
+url = "https://portalin.inss.gov.br/portaria995"
+navegador = true
+tema = ["beneficios"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-996-2022"
+tipo = "Portaria"
+numero = "996"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 996/2022 - Livro VII: recursos"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;996"
+url = "https://portalin.inss.gov.br/portaria996"
+navegador = true
+tema = ["processo_administrativo"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-997-2022"
+tipo = "Portaria"
+numero = "997"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 997/2022 - Livro VIII: revisão de benefícios"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;997"
+url = "https://portalin.inss.gov.br/portaria997"
+navegador = true
+tema = ["manutencao_beneficios", "processo_administrativo"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-998-2022"
+tipo = "Portaria"
+numero = "998"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 998/2022 - Livro IX: compensação previdenciária"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;998"
+url = "https://portalin.inss.gov.br/portaria998"
+navegador = true
+tema = ["beneficios"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-999-2022"
+tipo = "Portaria"
+numero = "999"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 999/2022 - Livro X: reabilitação profissional"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;999"
+url = "https://portalin.inss.gov.br/portaria999"
+navegador = true
+tema = ["beneficios"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-1208-2024"
+tipo = "Portaria"
+numero = "1.208"
+ano = 2024
+data = "2024-05-29"
+titulo = "Portaria DIRBEN/INSS nº 1.208/2024 - Livro XI: Serviço Social"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2024-05-29;1208"
+url = "https://portalin.inss.gov.br/portaria1208"
+navegador = true
+tema = ["beneficios", "assistencial_bpc"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PCONJ-94-2024"
+tipo = "Portaria Conjunta"
+numero = "94"
+ano = 2024
+data = "2024-06-03"
+titulo = "Portaria Conjunta DIRBEN/PFE/INSS nº 94/2024 - Livro XII: cumprimento de Ações Civis Públicas"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria.conjunta:2024-06-03;94"
+url = "https://portalin.inss.gov.br/portaria94"
+navegador = true
+tema = ["beneficios", "processo_administrativo"]
+disciplina = ["IN-128-2022"]
+
+# ---- BPC/LOAS: portarias conjuntas ----
+[[norma]]
+norma_id = "PCONJ-34-2025"
+tipo = "Portaria Conjunta"
+numero = "34"
+ano = 2025
+data = "2025-10-09"
+titulo = "Portaria Conjunta MDS/INSS nº 34/2025 - requerimento, concessão, manutenção e revisão do BPC"
+urn = "urn:lex:br:federal:portaria.conjunta:2025-10-09;34"
+# PDF oficial no gov.br/inss (DOU nº 194, de 10/10/2025, Seção 1, p. 58-60). Revogou as Portarias Conjuntas
+# 3/2018, 7/2020, 14/2021, 18/2021 e 28/2024.
+url = "https://www.gov.br/inss/pt-br/centrais-de-conteudo/legislacao/portarias-conjuntas/2025/ptcj34mds-inss.pdf"
+tema = ["assistencial_bpc"]
+disciplina = ["LEI-8742-1993", "DEC-6214-2007"]
+
+[[norma]]
+norma_id = "PCONJ-33-2025"
+tipo = "Portaria Conjunta"
+numero = "33"
+ano = 2025
+data = "2025-08-05"
+titulo = "Portaria Conjunta MDS/MPS/INSS nº 33/2025 - reavaliação bienal biopsicossocial do BPC (art. 21 da LOAS)"
+urn = "urn:lex:br:federal:portaria.conjunta:2025-08-05;33"
+# SÓ NO DOU, que bloqueia robôs (404). Abra no navegador e salve (Ctrl+S, "somente HTML") em
+# data/normativos/PCONJ-33-2025/originais/ :
+# https://www.in.gov.br/en/web/dou/-/portaria-conjunta-mds/mps/inss-n-33-de-5-de-agosto-de-2025-646797737
+url = ""
+obs = "download manual (DOU)"
+tema = ["assistencial_bpc"]
+disciplina = ["LEI-8742-1993", "DEC-6214-2007"]
+
+[[norma]]
+norma_id = "PORT-1919-2026"
+tipo = "Portaria"
+numero = "1.919"
+ano = 2026
+data = "2026-01-12"
+titulo = "Portaria PRES/INSS nº 1.919/2026 - fila nacional do Programa de Gerenciamento de Benefícios (PGB)"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2026-01-12;1919"
+# Ato de gestão (fila e produtividade de servidores), não cria nem muda direito do segurado. Alterada pelas
+# Portarias 1.930/2026 e 1.934/2026. SÓ NO DOU (bloqueia robôs): salve manualmente em
+# data/normativos/PORT-1919-2026/originais/ a partir de
+# https://www.gov.br/inss/pt-br/centrais-de-conteudo/legislacao/portarias/2026/portaria-pres-inss-no-1-919-de-12-de-janeiro-de-2026
+url = ""
+obs = "download manual (DOU); ato de gestão"
+tema = ["processo_administrativo"]
