@@ -89,7 +89,7 @@ def test_fontes_toml_valido():
     ids = [f.norma_id for f in fontes]
     assert len(ids) == len(set(ids))
     assert {"IN-128-2022", "PORT-990-2022", "PCONJ-94-2024", "PCONJ-34-2025"} <= set(ids)
-    assert all(f.url or f.obs for f in fontes)
+    assert all(f.url or f.obs or f.dou for f in fontes)
 
 
 def test_frase_quebrada_com_secao_nao_corta_artigo():
@@ -125,3 +125,61 @@ def test_peso_por_tipo_reordena_lei_antes_de_portaria(chunks):
     b.pesos_tipo = {"Portaria": 0.5}
     com = [r.chunk.tipo for r in b.buscar(lei.texto[:80], 2, expandir=False)]
     assert com[0] == lei.tipo and "Portaria" in sem
+
+
+PAGINA_DOU = """Documento assinado digitalmente conforme MP nº 2.200-2 de 24/08/2001,
+que institui a Infraestrutura de Chaves Públicas Brasileira - ICP-Brasil.
+Este documento pode ser verificado no endereço eletrônico
+http://www.in.gov.br/autenticidade.html, pelo código 05152025080700017
+17
+Nº 148, quinta-feira, 7 de agosto de 2025
+ISSN 1677-7042
+Seção 1
+PORTARIA MDS Nº 1.100, DE 1º DE AGOSTO DE 2025
+Art. 1º Ato anterior, que não interessa.
+PORTARIA CONJUNTA MDS/MPS/INSS Nº 33, DE 5 DE AGOSTO DE 2025
+Estabelece diretrizes para a reavaliação.
+Art. 1º Ficam estabelecidas as diretrizes da reavaliação biopsicossocial.
+Art. 2º A reavaliação será feita em duas etapas, observado o disposto
+"""
+PAGINA_DOU_2 = """Documento assinado digitalmente conforme MP nº 2.200-2 de 24/08/2001,
+http://www.in.gov.br/autenticidade.html, pelo código 05152025080700018
+18
+Nº 148, quinta-feira, 7 de agosto de 2025
+ISSN 1677-7042
+Seção 1
+no Regulamento anexo ao Decreto nº 6.214, de 2007.
+Art. 3º Esta Portaria entra em vigor na data de sua publicação.
+FULANO DE TAL
+Ministro de Estado
+Ministério do Desenvolvimento,
+SECRETARIA DE DESENVOLVIMENTO INDUSTRIAL
+PORTARIA SDI Nº 7, DE 6 DE AGOSTO DE 2025
+Art. 1º Outro ato.
+"""
+
+
+def test_recorte_do_ato_no_dou_atravessa_paginas():
+    ato = corpus.recortar_ato_dou(PAGINA_DOU + PAGINA_DOU_2, "PORTARIA CONJUNTA MDS/MPS/INSS Nº 33")
+    assert ato.startswith("PORTARIA CONJUNTA MDS/MPS/INSS Nº 33") and ato.endswith("Ministro de Estado")
+    assert "Ato anterior" not in ato and "Outro ato" not in ato and "SECRETARIA" not in ato
+    assert "ISSN" not in ato and "observado o disposto\nno Regulamento" in ato
+
+
+def test_baixar_dou_por_paginas(tmp_path, monkeypatch):
+    import fitz
+
+    def pdf(texto):
+        doc = fitz.open()
+        doc.new_page().insert_text((40, 40), texto, fontsize=6)
+        return doc.tobytes()
+
+    paginas = {17: pdf(PAGINA_DOU), 18: pdf(PAGINA_DOU_2)}
+    pedidas = []
+    monkeypatch.setattr(corpus, "_pdf_pagina_dou", lambda data, pag, jornal=515: pedidas.append(pag) or paginas[pag])
+    f = corpus.Fonte("PCONJ-33-2025", "Portaria Conjunta", "33", 2025, "BPC", url="",
+                     dou={"data": "07/08/2025", "paginas": [17, 18], "ancora": "PORTARIA CONJUNTA MDS/MPS/INSS Nº 33"})
+    arq = corpus.baixar(f, tmp_path)
+    assert arq.suffix == ".txt" and pedidas == [17, 18]
+    txt = arq.read_text(encoding="utf-8")
+    assert "Art. 3º Esta Portaria entra em vigor" in txt and "PORTARIA SDI" not in txt

@@ -39,6 +39,7 @@ class Fonte:
     regulamenta: list | None = None
     disciplina: list | None = None
     navegador: bool = False  # página montada por JavaScript (ex.: portalin.inss.gov.br): renderiza com Playwright
+    dou: dict | None = None  # {data="07/08/2025", paginas=[17, 18], ancora="PORTARIA ... Nº 33"} (ver baixar_dou)
     obs: str = ""
 
 
@@ -76,16 +77,79 @@ def baixar_renderizado(url: str, espera_ms: int = 3000, timeout_ms: int = 180_00
             nav.close()
 
 
+# ---------------------------------------------------------------- DOU (sistema alternativo da Imprensa Nacional)
+DOU_PESQUISA = "https://pesquisa.in.gov.br/imprensa"
+DOU_SECAO1 = 515  # código do "jornal" DOU Seção 1 (edição normal) no sistema de pesquisa
+# cabeçalho/rodapé fixo de cada página do PDF do DOU
+RX_DOU_CABECALHO = re.compile(
+    r"Documento assinado digitalmente conforme MP n[ºo] 2\.200-2.*?\nSe[çc][ãa]o \d\n", re.S)
+# título do PRÓXIMO ato (fim do recorte): linha em caixa alta "PORTARIA ... Nº 12, DE ..."
+RX_DOU_TITULO = re.compile(
+    r"^(?:PORTARIA|RESOLU[ÇC][ÃA]O|INSTRU[ÇC][ÃA]O NORMATIVA|DESPACHO|DECRETO|DELIBERA[ÇC][ÃA]O|ATO|EDITAL|"
+    r"EXTRATO|AVISO|RETIFICA[ÇC][ÃA]O|PORTARIA CONJUNTA)\b[^\n]*\bN[ºO°]\s*[\d.]+[^\n]*$", re.M)
+RX_DOU_ORGAO = re.compile(r"^(?:Minist[ée]rio|MINIST[ÉE]RIO|INSTITUTO|SECRETARIA|AG[ÊE]NCIA|DIRETORIA|GABINETE|"
+                          r"SUPERINTEND[ÊE]NCIA|Secretaria|Instituto)[^.;:]*$")
+
+
+def _pdf_pagina_dou(data: str, pagina: int, jornal: int = DOU_SECAO1) -> bytes:
+    import requests
+
+    s = requests.Session()
+    s.headers["User-Agent"] = UA
+    visual = f"{DOU_PESQUISA}/jsp/visualiza/index.jsp?jornal={jornal}&pagina={pagina}&data={data}"
+    s.get(visual, timeout=60).raise_for_status()  # abre a sessão como o visualizador faz
+    r = s.get(f"{DOU_PESQUISA}/servlet/INPDFViewer?jornal={jornal}&pagina={pagina}&data={data}"
+              f"&captchafield=firstAccess", headers={"Referer": visual}, timeout=60)
+    r.raise_for_status()
+    if "pdf" not in r.headers.get("content-type", "").lower():  # captcha ou indisponível: NÃO contornar
+        raise RuntimeError(f"DOU {data} pág. {pagina}: o sistema pediu captcha ou não devolveu PDF")
+    return r.content
+
+
+def recortar_ato_dou(texto: str, ancora: str) -> str:
+    """Do título do ato (âncora) até o título do próximo ato; tira cabeçalhos de página e o órgão do ato seguinte."""
+    texto = RX_DOU_CABECALHO.sub("", texto)
+    i = texto.upper().find(ancora.upper())
+    if i < 0:
+        raise ValueError(f"âncora não encontrada nas páginas do DOU: {ancora!r}")
+    prox = RX_DOU_TITULO.search(texto, i + len(ancora))
+    ato = texto[i: prox.start() if prox else len(texto)].rstrip().split("\n")
+    while ato and (RX_DOU_ORGAO.match(ato[-1].strip()) or not ato[-1].strip()):
+        ato.pop()  # "Ministério do Desenvolvimento,\nSECRETARIA ..." = cabeçalho do PRÓXIMO ato
+    return "\n".join(ato).strip()
+
+
+def baixar_dou(fonte: Fonte, pausa: float = 1.0) -> str:
+    """Texto ORIGINAL publicado (sem alterações posteriores) de um ato do DOU, pelo sistema alternativo de pesquisa
+    da Imprensa Nacional (pesquisa.in.gov.br): baixa o PDF de cada página, extrai e recorta o ato."""
+    import fitz  # PyMuPDF
+
+    d = fonte.dou or {}
+    paginas = d["paginas"] if isinstance(d["paginas"], list) else [d["paginas"]]
+    partes = []
+    for i, pag in enumerate(paginas):
+        if i:
+            time.sleep(pausa)  # educado com o servidor
+        with fitz.open(stream=_pdf_pagina_dou(d["data"], int(pag), int(d.get("jornal", DOU_SECAO1))),
+                       filetype="pdf") as doc:
+            partes.append("\n".join(p.get_text("text") for p in doc))
+    return recortar_ato_dou("\n".join(partes), d["ancora"])
+
+
 def baixar(fonte: Fonte, destino_dir: Path, tentativas: int = 2) -> Path | None:
     """Baixa a URL da fonte para originais/. Devolve o caminho ou None (e o motivo vai para o log)."""
     import requests
 
-    if not fonte.url:
+    if not fonte.url and not fonte.dou:
         return None
     destino_dir.mkdir(parents=True, exist_ok=True)
     ultimo_erro = ""
     for i in range(tentativas):
         try:
+            if fonte.dou:
+                destino = destino_dir / f"{fonte.norma_id}.txt"
+                destino.write_text(baixar_dou(fonte), encoding="utf-8")
+                return destino
             if fonte.navegador:
                 destino = destino_dir / f"{fonte.norma_id}.htm"
                 destino.write_text(baixar_renderizado(fonte.url), encoding="utf-8")

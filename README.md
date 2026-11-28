@@ -55,7 +55,8 @@ make corpus indice avaliar app
 | Planalto (leis, decretos, EC) | download direto | texto compilado; redação riscada removida, notas viram evidência |
 | Portal IN do INSS (`portalin.inss.gov.br`) | **navegador headless** (`navegador = true`) | IN 128 **consolidada** + Livros I a XII das Normas Procedimentais (Portarias DIRBEN 990–999, 1.208/2024, Conjunta 94/2024) |
 | gov.br/inss (PDFs de portarias conjuntas) | download direto | ex.: Portaria Conjunta MDS/INSS 34/2025 (BPC) |
-| DOU (`in.gov.br`) | **manual** | devolve 404 para robôs, até para navegador headless |
+| DOU — sistema alternativo da Imprensa Nacional (`pesquisa.in.gov.br`) | download por página (`dou = {data, paginas, ancora}`) | PDF de cada página do jornal; o ato é recortado do título até o próximo ato. Texto **original publicado**: confira republicações e alterações |
+| DOU — portal `in.gov.br/web/dou` | manual, se voltar | estava em manutenção (devolvia 404 a tudo) |
 | Câmara (`legin`, "publicação original") | não usar como texto vigente | é a redação de origem, sem as alterações |
 
 O Portal IN é uma aplicação Angular: o texto só existe depois do JavaScript. Uma vez por máquina:
@@ -63,11 +64,16 @@ O Portal IN é uma aplicação Angular: o texto só existe depois do JavaScript.
 pip install playwright && python -m playwright install firefox
 ```
 No container: `docker compose build --build-arg NAVEGADOR=1 app` (o Firefox vai para a imagem).
-Atos só do DOU (ex.: Portaria Conjunta 33/2025, Portaria PRES/INSS 1.919/2026): abra a URL comentada no
-`data/fontes.toml` no navegador, salve a página (Ctrl+S, "somente HTML") ou o PDF em
-`data/normativos/<norma_id>/originais/` e rode `scripts/baixar_corpus.py` de novo. PDF escaneado: rode OCR antes
-(`ocrmypdf`). Para muitos atos do DOU, o caminho oficial é o INLABS (XML do DOU, cadastro gratuito; ver
-`docs/SEI_VIABILIDADE.md`).
+Para um ato do DOU, ache a data e a página no sistema alternativo (busca ou "Leitura de Jornais" > sumário da
+edição) e cadastre no `fontes.toml`:
+```toml
+dou = { data = "07/08/2025", paginas = [17, 18], ancora = "PORTARIA CONJUNTA MDS/MPS/INSS Nº 33" }
+```
+O script baixa só essas páginas (pausa de 1 s entre elas). Se o sistema pedir captcha, ele para e avisa: não tenta
+contornar; baixe o PDF à mão em `data/normativos/<norma_id>/originais/`. Atenção a **republicações** ("(*)
+Republicado por ter saído com incorreções"): use a edição republicada (ex.: Portaria PRES/INSS 1.919/2026, DOU de
+14/01/2026, não a de 13/01). PDF escaneado: OCR antes (`ocrmypdf`). Em escala, o caminho oficial é o INLABS (XML do
+DOU; ver `docs/SEI_VIABILIDADE.md`).
 
 ## Mapa da atividade → arquivos
 | Exigência | Onde |

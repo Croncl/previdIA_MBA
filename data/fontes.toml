@@ -344,11 +344,10 @@ ano = 2025
 data = "2025-08-05"
 titulo = "Portaria Conjunta MDS/MPS/INSS nº 33/2025 - reavaliação bienal biopsicossocial do BPC (art. 21 da LOAS)"
 urn = "urn:lex:br:federal:portaria.conjunta:2025-08-05;33"
-# SÓ NO DOU, que bloqueia robôs (404). Abra no navegador e salve (Ctrl+S, "somente HTML") em
-# data/normativos/PCONJ-33-2025/originais/ :
-# https://www.in.gov.br/en/web/dou/-/portaria-conjunta-mds/mps/inss-n-33-de-5-de-agosto-de-2025-646797737
-url = ""
-obs = "download manual (DOU)"
+# Texto ORIGINAL do DOU Seção 1 nº 148, de 07/08/2025, p. 17-18, pelo sistema alternativo de pesquisa da Imprensa
+# Nacional (o portal do DOU em in.gov.br estava em manutenção e devolvia 404).
+url = "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?jornal=515&pagina=17&data=07/08/2025"
+dou = { data = "07/08/2025", paginas = [17, 18], ancora = "PORTARIA CONJUNTA MDS/MPS/INSS Nº 33" }
 tema = ["assistencial_bpc"]
 disciplina = ["LEI-8742-1993", "DEC-6214-2007"]
 
@@ -360,10 +359,36 @@ ano = 2026
 data = "2026-01-12"
 titulo = "Portaria PRES/INSS nº 1.919/2026 - fila nacional do Programa de Gerenciamento de Benefícios (PGB)"
 urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2026-01-12;1919"
-# Ato de gestão (fila e produtividade de servidores), não cria nem muda direito do segurado. Alterada pelas
-# Portarias 1.930/2026 e 1.934/2026. SÓ NO DOU (bloqueia robôs): salve manualmente em
-# data/normativos/PORT-1919-2026/originais/ a partir de
-# https://www.gov.br/inss/pt-br/centrais-de-conteudo/legislacao/portarias/2026/portaria-pres-inss-no-1-919-de-12-de-janeiro-de-2026
-url = ""
-obs = "download manual (DOU); ato de gestão"
+# Ato de gestão (fila e produtividade de servidores), não cria nem muda direito do segurado. Publicada no DOU de
+# 13/01/2026 (p. 47) e REPUBLICADA por incorreção no DOU Seção 1 de 14/01/2026, p. 74-75 — é a versão usada aqui.
+# Alterada pelas Portarias PRES/INSS 1.930/2026 e 1.934/2026 (abaixo): este texto NÃO está consolidado.
+url = "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?jornal=515&pagina=74&data=14/01/2026"
+dou = { data = "14/01/2026", paginas = [74, 75], ancora = "PORTARIA PRES/INSS Nº 1.919" }
+obs = "texto original do DOU; ver alterações PORT-1930-2026 e PORT-1934-2026"
+tema = ["processo_administrativo"]
+
+[[norma]]
+norma_id = "PORT-1930-2026"
+tipo = "Portaria"
+numero = "1.930"
+ano = 2026
+data = "2026-03-02"
+titulo = "Portaria PRES/INSS nº 1.930/2026 - altera a Portaria PRES/INSS nº 1.919/2026 (fila nacional do PGB)"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2026-03-02;1930"
+# DOU Seção 1 de 04/03/2026, p. 121 (sistema alternativo de pesquisa da Imprensa Nacional).
+url = "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?jornal=515&pagina=121&data=04/03/2026"
+dou = { data = "04/03/2026", paginas = [121, 122], ancora = "PORTARIA PRES/INSS Nº 1.930" }
+tema = ["processo_administrativo"]
+
+[[norma]]
+norma_id = "PORT-1934-2026"
+tipo = "Portaria"
+numero = "1.934"
+ano = 2026
+data = "2026-03-13"
+titulo = "Portaria PRES/INSS nº 1.934/2026 - altera a Portaria PRES/INSS nº 1.919/2026 (fila nacional do PGB)"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2026-03-13;1934"
+# DOU Seção 1 de 16/03/2026, p. 121.
+url = "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?jornal=515&pagina=121&data=16/03/2026"
+dou = { data = "16/03/2026", paginas = [121], ancora = "PORTARIA PRES/INSS Nº 1.934" }
 tema = ["processo_administrativo"]
