@@ -75,6 +75,24 @@ Republicado por ter saído com incorreções"): use a edição republicada (ex.:
 14/01/2026, não a de 13/01). PDF escaneado: OCR antes (`ocrmypdf`). Em escala, o caminho oficial é o INLABS (XML do
 DOU; ver `docs/SEI_VIABILIDADE.md`).
 
+## Incluir normas com o sistema rodando (ingestão incremental)
+Não precisa reindexar o corpus: só os trechos da norma nova são processados (~10–17 s por portaria, contra ~9 min
+do `construir_indice`). Uma norma com o mesmo `norma_id` é **substituída** (nova versão).
+* **Gradio, aba Ingestão**: escolha a origem (arquivo, URL, URL com navegador ou DOU), preencha os metadados,
+  **Pré-visualizar** (mostra os trechos, não mexe no índice) e **Ingerir**. Normas já do `fontes.toml` são
+  preenchidas pela lista. A consulta, o agente e a ontologia passam a ver a norma na hora; a norma nova é
+  acrescentada ao `fontes.toml` (entradas existentes não são reescritas).
+* **Linha de comando** (com o app aberto, use depois "Recarregar do disco" na aba Ingestão):
+  ```bash
+  python scripts/ingerir.py PCONJ-33-2025                    # norma já cadastrada no fontes.toml
+  python scripts/ingerir.py --arquivo portaria.pdf --id PORT-1380-2021 --tipo Portaria --numero 1.380 \
+         --ano 2021 --titulo "Portaria PRES/INSS nº 1.380/2021 - dedução de gastos no BPC"
+  python scripts/ingerir.py --previa PCONJ-33-2025           # só confere os trechos
+  python scripts/ingerir.py --remover PORT-1380-2021
+  ```
+* O **servidor MCP** recarrega sozinho quando o índice muda no disco.
+* Com o codificador LSA (baseline), termos novos ficam fora do vocabulário: reindexe depois.
+
 ## Mapa da atividade → arquivos
 | Exigência | Onde |
 |---|---|
@@ -83,6 +101,7 @@ DOU; ver `docs/SEI_VIABILIDADE.md`).
 | Índice FAISS | `index/faiss.index`, `vetores.npy`, `indice_meta.json` |
 | Chunks e metadados | `data/chunks/chunks.jsonl`, `chunks_meta.csv` |
 | Interface local | `app/gradio_app.py` (Consulta, Agente com conversas salvas, Ontologia interativa, Avaliação, Sobre/Riscos) |
+| Ingestão incremental | `src/previdia/ingestao.py` · aba Ingestão · `scripts/ingerir.py` |
 | Agente, ferramentas e MCP | `src/previdia/agente.py` (LangGraph) · `ferramentas.py` · `mcp_servidor.py` · `web.py` (opcional) |
 | Relatório curto de avaliação (executivo 12 itens + técnico 6 itens) | gerado em `results/relatorio_final.md` a partir de `docs/relatorio_modelo.md` |
 | Apresentação | gráficos em `results/img/` + relatório; ver seção "Apresentação" abaixo |
@@ -93,9 +112,9 @@ DOU; ver `docs/SEI_VIABILIDADE.md`).
 ```
 app/gradio_app.py            interface
 src/previdia/                config · corpus · limpeza · chunking · embeddings · indice · ontologia · llm · rag
-                             avaliacao · nlp · agente · ferramentas · mcp_servidor · web · chats · pipeline · relatorio
+                             avaliacao · nlp · agente · ferramentas · mcp_servidor · web · chats · ingestao · pipeline · relatorio
 scripts/                     baixar_corpus · construir_indice · avaliar · verificar_modelos · empacotar_entrega
-                             testar_mcp
+                             testar_mcp · ingerir
 notebooks/01_previdia_rag.ipynb
 data/fontes.toml             o que compõe o corpus (acrescente normas aqui)
 data/gabarito/perguntas.jsonl

@@ -31,8 +31,11 @@ def _classe_servidor():
         return FastMCP
 
 
-def criar_servidor(buscador, grafo=None, k_max: int = 8):
+def criar_servidor(buscador=None, grafo=None, k_max: int = 8, dados=None):
+    """`dados`: função que devolve (buscador, grafo) atuais — usada no main() para recarregar o índice quando a
+    ingestão incremental (Gradio ou scripts/ingerir.py) o altera no disco."""
     srv = _classe_servidor()(name="previdia", instructions=INSTRUCOES)
+    atuais = dados or (lambda: (buscador, grafo))
 
     @srv.tool()
     def consultar_normas(consulta: str, k: int = 4) -> dict:
@@ -44,7 +47,7 @@ def criar_servidor(buscador, grafo=None, k_max: int = 8):
         Returns:
             'texto' (bloco numerado) e 'trechos' (rotulo, norma_id, artigo, texto, alterado).
         """
-        txt, art = F.consultar_normas(buscador, consulta, min(max(int(k), 1), k_max))
+        txt, art = F.consultar_normas(atuais()[0], consulta, min(max(int(k), 1), k_max))
         return {"texto": txt, "trechos": art}
 
     @srv.tool()
@@ -55,7 +58,7 @@ def criar_servidor(buscador, grafo=None, k_max: int = 8):
             norma_id: identificador da norma (ex.: 'LEI-8213-1991').
             artigo: número do artigo (ex.: '25' ou '29-A').
         """
-        return F.historico_artigo(grafo, norma_id, artigo)
+        return F.historico_artigo(atuais()[1], norma_id, artigo)
 
     @srv.tool()
     def relacoes_norma(norma_id: str) -> str:
@@ -64,16 +67,37 @@ def criar_servidor(buscador, grafo=None, k_max: int = 8):
         Args:
             norma_id: identificador da norma (ex.: 'DEC-3048-1999').
         """
-        return F.relacoes_norma(grafo, norma_id)
+        return F.relacoes_norma(atuais()[1], norma_id)
 
     return srv
 
 
-def main() -> None:
-    from . import pipeline
+class DadosRecarregaveis:
+    """Índice + ontologia, relidos do disco quando indice_meta.json muda (ingestão feita por outro processo)."""
 
-    rag, grafo = pipeline.carregar()
-    criar_servidor(rag.buscador, grafo).run()  # stdio
+    def __init__(self, pasta=None):
+        from .config import CFG
+
+        self.meta = (pasta or CFG.dir_indice) / "indice_meta.json"
+        self.marca, self.buscador, self.grafo = None, None, None
+
+    def __call__(self):
+        from . import ingestao, pipeline
+
+        marca = self.meta.stat().st_mtime if self.meta.exists() else None
+        if self.buscador is None:
+            rag, self.grafo = pipeline.carregar()
+            self.buscador = rag.buscador
+        elif marca != self.marca:
+            ingestao.recarregar(self.buscador, self.grafo)
+        self.marca = marca
+        return self.buscador, self.grafo
+
+
+def main() -> None:
+    dados = DadosRecarregaveis()
+    dados()  # carrega já na partida (o 1º pedido do cliente não espera ~10 s)
+    criar_servidor(dados=dados).run()  # stdio
 
 
 if __name__ == "__main__":

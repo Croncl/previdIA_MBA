@@ -70,6 +70,7 @@ class Buscador:
 
         self.chunks, self.cod, self.expansor = chunks, codificador, expansor
         self.pesos_tipo: dict[str, float] = {}  # vazio = sem peso por tipo de norma
+        self.max_por_norma = 0  # 0 = sem limite de trechos da mesma norma no top-k
         t0 = time.time()
         self.vetores = vetores if vetores is not None else codificador.passagens([c.texto_indexado for c in chunks])
         self.t_embed = time.time() - t0
@@ -124,7 +125,16 @@ class Buscador:
                 origem.setdefault(i, {})[nome] = (r, round(s, 4))
         if self.pesos_tipo:  # hierarquia normativa: lei/decreto antes de IN, IN antes de portaria (D-25)
             fusao = {i: v * self.pesos_tipo.get(self.chunks[i].tipo, 1.0) for i, v in fusao.items()}
-        top = sorted(fusao.items(), key=lambda x: -x[1])[:k]
+        ordem = sorted(fusao.items(), key=lambda x: -x[1])
+        if self.max_por_norma:  # diversidade: no máximo N trechos de uma mesma norma; o resto completa no fim
+            cont: dict[str, int] = {}
+            dentro, fora = [], []
+            for i, v in ordem:
+                n = self.chunks[i].norma_id
+                cont[n] = cont.get(n, 0) + 1
+                (dentro if cont[n] <= self.max_por_norma else fora).append((i, v))
+            ordem = dentro + fora
+        top = ordem[:k]
         return [Resultado(self.chunks[i], s, r, origem[i]) for r, (i, s) in enumerate(top, 1)]
 
     def sim_max(self, pergunta: str) -> float:
@@ -142,10 +152,11 @@ class Buscador:
         meta = {"codificador": self.cod.nome, "dim": int(self.vetores.shape[1]), "n_chunks": len(self.chunks),
                 "tipo_indice": "IndexFlatIP", "t_embed_s": round(self.t_embed, 2),
                 "criado_em": time.strftime("%Y-%m-%dT%H:%M:%S")}
-        (pasta / "indice_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
         with open(pasta / "chunks_indexados.jsonl", "w", encoding="utf-8") as f:
             for c in self.chunks:
                 f.write(json.dumps(asdict(c), ensure_ascii=False) + "\n")
+        # por último: outros processos (servidor MCP) recarregam quando este arquivo muda
+        (pasta / "indice_meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
 
     @classmethod
     def carregar(cls, pasta: Path, codificador, expansor=None) -> "Buscador":

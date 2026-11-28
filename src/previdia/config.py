@@ -45,7 +45,9 @@ class Config:
     limiar_abstencao: float = field(default_factory=lambda: float(_env("RAG_LIMIAR", "0.0")))
     # hierarquia normativa na fusão híbrida: "Tipo=peso;Tipo=peso" (vazio = desligado). Ver D-25.
     pesos_tipo_txt: str = field(default_factory=lambda: _env(
-        "RAG_PESOS_TIPO", "Instrução Normativa=0.9;Portaria=0.7;Portaria Conjunta=0.7"))
+        "RAG_PESOS_TIPO", "Instrução Normativa=0.9;Portaria=0.8;Portaria Conjunta=0.8"))
+    # diversidade: no máximo N trechos da mesma norma no top-k (0 = sem limite). Ver D-27.
+    max_por_norma: int = field(default_factory=lambda: int(_env("RAG_MAX_POR_NORMA", "3")))
     # Caminhos
     dir_dados: Path = field(default_factory=lambda: RAIZ / _env("DIR_DADOS", "data"))
     dir_indice: Path = field(default_factory=lambda: RAIZ / _env("DIR_INDICE", "index"))

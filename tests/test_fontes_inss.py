@@ -183,3 +183,15 @@ def test_baixar_dou_por_paginas(tmp_path, monkeypatch):
     assert arq.suffix == ".txt" and pedidas == [17, 18]
     txt = arq.read_text(encoding="utf-8")
     assert "Art. 3º Esta Portaria entra em vigor" in txt and "PORTARIA SDI" not in txt
+
+
+def test_limite_por_norma_abre_espaco_para_outras(chunks):
+    from previdia.embeddings import CodificadorLSA
+    from previdia.indice import Buscador
+
+    b = Buscador(list(chunks), CodificadorLSA())
+    q = chunks[2].texto[:80]
+    b.max_por_norma = 1
+    res = b.buscar(q, 3, expandir=False)
+    assert len(res) == 3  # completa com o resto quando só há uma norma no corpus de teste
+    assert res[0].chunk.chunk_id == Buscador(list(chunks), b.cod, b.vetores).buscar(q, 1, expandir=False)[0].chunk.chunk_id

@@ -1,5 +1,5 @@
 """Interface local (Gradio): Consulta RAG · Agente (conversas salvas) · Ontologia (grafo interativo) · Avaliação ·
-Sobre/Riscos.
+Ingestão (incluir/atualizar normas sem reiniciar) · Sobre/Riscos.
 
 Uso:  python app/gradio_app.py      (http://127.0.0.1:7860)   |   no container: http://localhost:7860
 """
@@ -16,7 +16,7 @@ sys.path.insert(0, str(RAIZ / "src"))
 
 import gradio as gr  # noqa: E402
 
-from previdia import chats, ontologia, pipeline  # noqa: E402
+from previdia import chats, corpus, ingestao, ontologia, pipeline  # noqa: E402
 from previdia.config import CFG  # noqa: E402
 from previdia.llm import LLMLocal  # noqa: E402
 
@@ -193,6 +193,84 @@ def sparql(q):
         return [[f"erro: {e}"]]
 
 
+# ---------------------------------------------------------------- ingestão incremental (sem reiniciar o app)
+TIPOS = ["Lei", "Lei Complementar", "Decreto", "Emenda Constitucional", "Medida Provisória", "Instrução Normativa",
+         "Portaria", "Portaria Conjunta", "Resolução", "Ofício-Circular", "Memorando-Circular", "Nota Técnica"]
+TEMAS = ["beneficios", "assistencial_bpc", "custeio_segurados", "manutencao_beneficios", "processo_administrativo",
+         "regras_transicao", "calculo"]
+ORIGENS = ["Arquivo (PDF, HTML, DOCX, TXT)", "URL", "URL com navegador (página JavaScript, ex.: Portal IN)",
+           "DOU (sistema alternativo da Imprensa Nacional)"]
+
+
+def _cadastradas():
+    try:
+        return {f.norma_id: f for f in corpus.carregar_fontes()}
+    except FileNotFoundError:
+        return {}
+
+
+def _tabela_normas():
+    return [[n["norma_id"], n["rotulo"], n["trechos"]] for n in ingestao.normas_no_indice(RAG_.buscador)]
+
+
+def preencher(nid):
+    f = _cadastradas().get(nid)
+    if not f:
+        return [gr.update()] * 12
+    d = f.dou or {}
+    origem = ORIGENS[3] if f.dou else ORIGENS[2] if f.navegador else ORIGENS[1] if f.url else ORIGENS[0]
+    return [f.norma_id, f.tipo, f.numero, f.ano, f.titulo, f.data, f.tema or [], origem, f.url, d.get("data", ""),
+            ", ".join(map(str, d.get("paginas", []))), d.get("ancora", "")]
+
+
+def _fonte(nid, tipo, numero, ano, titulo, data, tema, origem, url, dou_data, dou_pags, dou_ancora):
+    cad = _cadastradas().get((nid or "").strip().upper())
+    f = ingestao.fonte_de_formulario(
+        nid, tipo or "", numero or "", int(ano or 0), titulo or "", data or "",
+        url=url if origem in ORIGENS[1:3] else "", navegador=origem == ORIGENS[2],
+        dou_data=dou_data if origem == ORIGENS[3] else "", dou_paginas=dou_pags or "", dou_ancora=dou_ancora or "",
+        tema=tema, obs="enviada pela interface" if origem == ORIGENS[0] else "")
+    if cad:  # norma já cadastrada: mantém relações curadas (regulamenta/disciplina) do fontes.toml
+        f.regulamenta, f.disciplina, f.urn = cad.regulamenta, cad.disciplina, cad.urn
+    return f
+
+
+def _executar(acao, arquivo, *campos):
+    origem = campos[7]
+    try:
+        if origem == ORIGENS[0] and not arquivo:
+            raise ValueError("escolha o arquivo")
+        f = _fonte(*campos)
+        if not f.tipo or not f.numero or not f.ano or not f.titulo:
+            raise ValueError("preencha tipo, número, ano e título")
+        arq = Path(arquivo) if origem == ORIGENS[0] and arquivo else None
+        r = ingestao.previa(f, arq) if acao == "previa" else ingestao.ingerir(RAG_.buscador, f, GRAFO, arq)
+    except Exception as e:
+        return f"**Não foi possível:** {e}", "", gr.update()
+    amostra = "\n".join(f"- {x}" for x in r.amostra)
+    return r.markdown(), amostra, (_tabela_normas() if acao != "previa" else gr.update())
+
+
+def previa_norma(arquivo, *campos):
+    return _executar("previa", arquivo, *campos)
+
+
+def ingerir_norma(arquivo, *campos):
+    return _executar("ingerir", arquivo, *campos)
+
+
+def remover_norma(nid):
+    try:
+        return ingestao.remover(RAG_.buscador, nid, GRAFO).markdown(), _tabela_normas()
+    except Exception as e:
+        return f"**Não foi possível:** {e}", gr.update()
+
+
+def recarregar_indice():
+    n = ingestao.recarregar(RAG_.buscador, GRAFO)
+    return f"Índice relido do disco: {n} trechos.", _tabela_normas()
+
+
 NORMAS = sorted({f"{c.rotulo().split(',')[0]} | {c.norma_id}" for c in RAG_.buscador.chunks})
 CONSULTA_EXEMPLO = ontologia.PREFIXOS + """SELECT ?artigo ?conceito WHERE {
   ?d prev:dispoeSobre ?c ; rdfs:label ?artigo . ?c skos:prefLabel ?conceito .
@@ -291,6 +369,47 @@ with gr.Blocks(title="PrevidIA — normativos do INSS", **({} if GR6 else {"them
             rec = json.loads((CFG.dir_resultados / "recuperacao.json").read_text(encoding="utf-8"))
             gr.Dataframe([[r["config"], r["hit@1"], r["hit@5"], r["mrr@10"], r["ndcg@5"]] for r in rec],
                          headers=["configuração", "hit@1", "hit@5", "MRR@10", "nDCG@5"], label="Recuperação")
+
+    with gr.Tab("Ingestão"):
+        gr.Markdown("Inclua ou atualize **uma norma por vez** sem reiniciar: só os trechos dela são processados "
+                    "(~10 s para uma portaria). Uma norma com o mesmo `norma_id` é substituída. Use **Pré-visualizar** "
+                    "para conferir os trechos antes de mudar o índice. Fontes não oficiais (ex.: JusBrasil) devem ser "
+                    "marcadas no título; vigência sempre a confirmar no texto oficial.")
+        with gr.Row():
+            cad = gr.Dropdown([""] + sorted(_cadastradas()), value="", label="Já cadastrada no fontes.toml (preenche)")
+            origem = gr.Radio(ORIGENS, value=ORIGENS[0], label="Origem")
+        with gr.Row():
+            nid = gr.Textbox(label="norma_id", placeholder="PORT-1380-2021")
+            tipo = gr.Dropdown(TIPOS, value="Portaria", label="Tipo", allow_custom_value=True)
+            numero = gr.Textbox(label="Número", placeholder="1.380")
+            ano = gr.Number(label="Ano", precision=0, value=None)
+            data_n = gr.Textbox(label="Data (AAAA-MM-DD)", placeholder="2021-11-16")
+        titulo = gr.Textbox(label="Título", placeholder="Portaria PRES/INSS nº 1.380/2021 - dedução de gastos no BPC")
+        tema = gr.Dropdown(TEMAS, multiselect=True, label="Tema(s)")
+        arquivo = gr.File(label="Arquivo", file_types=list(corpus.EXTENSOES), type="filepath")
+        url = gr.Textbox(label="URL (para as origens URL)")
+        with gr.Row():
+            dou_data = gr.Textbox(label="DOU: data (DD/MM/AAAA)")
+            dou_pags = gr.Textbox(label="DOU: páginas", placeholder="17, 18")
+            dou_ancora = gr.Textbox(label="DOU: âncora (título do ato)", placeholder="PORTARIA PRES/INSS Nº 1.380")
+        with gr.Row():
+            b_previa = gr.Button("Pré-visualizar")
+            b_ingerir = gr.Button("Ingerir no índice", variant="primary")
+        res_ing = gr.Markdown()
+        with gr.Accordion("Primeiros trechos", open=False):
+            amostra_ing = gr.Markdown()
+        gr.Markdown("#### Normas no índice")
+        tab_normas = gr.Dataframe(_tabela_normas(), headers=["norma_id", "norma", "trechos"], wrap=True)
+        with gr.Row():
+            rem_id = gr.Textbox(label="norma_id a remover do índice")
+            b_rem = gr.Button("Remover", variant="stop")
+            b_rec = gr.Button("Recarregar do disco (após scripts/ingerir.py)")
+        campos = [nid, tipo, numero, ano, titulo, data_n, tema, origem, url, dou_data, dou_pags, dou_ancora]
+        cad.change(preencher, cad, campos)
+        b_previa.click(previa_norma, [arquivo] + campos, [res_ing, amostra_ing, tab_normas])
+        b_ingerir.click(ingerir_norma, [arquivo] + campos, [res_ing, amostra_ing, tab_normas])
+        b_rem.click(remover_norma, rem_id, [res_ing, tab_normas])
+        b_rec.click(recarregar_indice, None, [res_ing, tab_normas])
 
     with gr.Tab("Sobre e riscos"):
         gr.Markdown(SOBRE)
