@@ -21,6 +21,24 @@ RAIZ = Path(__file__).resolve().parents[2]
 load_dotenv(RAIZ / ".env")
 
 
+def chaves_faltando(env: Path = RAIZ / ".env", exemplo: Path = RAIZ / ".env.example") -> list[str]:
+    """Chaves do .env.example ausentes no .env (o .env antigo esconde padrões novos: ver DIARIO M10)."""
+    if not env.exists() or not exemplo.exists():
+        return []
+
+    def chaves(p: Path) -> set[str]:
+        return {ln.split("=", 1)[0].strip() for ln in p.read_text(encoding="utf-8").splitlines()
+                if "=" in ln and not ln.lstrip().startswith("#")}
+
+    return sorted(chaves(exemplo) - chaves(env))
+
+
+if _faltam := chaves_faltando():
+    import sys as _sys
+    print(f"aviso: o .env não tem {', '.join(_faltam)} (existem no .env.example); valem os padrões do código. "
+          "Compare os dois arquivos.", file=_sys.stderr)
+
+
 def _env(nome: str, padrao: str) -> str:
     return os.getenv(nome, padrao).strip()
 

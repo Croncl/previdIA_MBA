@@ -223,6 +223,11 @@ def construir(chunks: list[Chunk], fontes: list | None = None) -> Graph:
         for alvo in f.disciplina or []:
             _relacao(g, n, _iri_norma(alvo), "disciplina", f"fontes.toml: {f.norma_id} disciplina {alvo}",
                      "curadoria", 1.0, "data/fontes.toml")
+        if getattr(f, "revogada_por", ""):  # camada histórica: quem revogou esta norma
+            _relacao(g, _iri_norma(f.revogada_por), n, "revoga",
+                     f"fontes.toml: {f.revogada_por} revoga {f.norma_id}"
+                     + (f" (vigência até {f.vigencia_fim})" if getattr(f, "vigencia_fim", "") else ""),
+                     "curadoria", 1.0, "data/fontes.toml")
     for c in chunks:
         n = _garantir_norma(g, c.norma_id, c.tipo, c.numero, c.ano, True)
         alvo = n

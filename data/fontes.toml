@@ -392,3 +392,43 @@ urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2026-03-13;1934"
 url = "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?jornal=515&pagina=121&data=16/03/2026"
 dou = { data = "16/03/2026", paginas = [121], ancora = "PORTARIA PRES/INSS Nº 1.934" }
 tema = ["processo_administrativo"]
+
+# ---- Camada histórica: normas REVOGADAS, só como referência (regra da época do fato; ver src/previdia/vigencia.py)
+# Ficam fora da busca normal; entram quando a pergunta indica época passada ("em 2016", "antes da IN 128") ou com
+# "Incluir normas revogadas" ligado. Toda citação leva o aviso de norma revogada.
+[[norma]]
+norma_id = "IN-77-2015"
+tipo = "Instrução Normativa"
+numero = "77"
+ano = 2015
+data = "2015-01-21"
+titulo = "IN INSS/PRES nº 77/2015 (REVOGADA pela IN 128/2022) - rotinas de reconhecimento de direitos"
+urn = "urn:lex:br:instituto.nacional.seguro.social:instrucao.normativa:2015-01-21;77"
+# DOU Seção 1 nº 15, de 22/01/2015, p. 32-80 (em 2015 o código do jornal no sistema de pesquisa era 1).
+# ATENÇÃO: texto ORIGINAL de 2015; não traz as alterações posteriores (ex.: IN 85/2016, IN 101/2019).
+url = "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?jornal=1&pagina=32&data=22/01/2015"
+dou = { data = "22/01/2015", jornal = 1, paginas = [32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80], ancora = "INSTRUÇÃO NORMATIVA Nº 77, DE 21 DE JANEIRO DE 2015" }
+vigente = false
+revogada_por = "IN-128-2022"
+vigencia_inicio = "2015-01-22"
+vigencia_fim = "2022-03-29"
+obs = "revogada; texto original de 2015 (sem alterações posteriores)"
+tema = ["beneficios", "processo_administrativo", "manutencao_beneficios"]
+
+[[norma]]
+norma_id = "IN-45-2010"
+tipo = "Instrução Normativa"
+numero = "45"
+ano = 2010
+data = "2010-08-06"
+titulo = "IN INSS/PRES nº 45/2010 (REVOGADA pela IN 77/2015) - procedimentos de benefícios"
+urn = "urn:lex:br:instituto.nacional.seguro.social:instrucao.normativa:2010-08-06;45"
+# DOU de 11/08/2010: o sumário dessa edição não abre no sistema alternativo (formato antigo); localizar as páginas
+# ou salvar o PDF em data/normativos/IN-45-2010/originais/ e rodar scripts/ingerir.py IN-45-2010.
+url = ""
+vigente = false
+revogada_por = "IN-77-2015"
+vigencia_inicio = "2010-08-11"
+vigencia_fim = "2015-01-22"
+obs = "revogada; páginas do DOU de 11/08/2010 a localizar"
+tema = ["beneficios", "processo_administrativo"]

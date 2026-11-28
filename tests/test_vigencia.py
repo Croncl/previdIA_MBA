@@ -1,0 +1,104 @@
+"""Camada histórica: normas revogadas ficam no acervo como referência, fora da busca normal."""
+import pytest
+
+from previdia import chunking, corpus, ferramentas, ontologia, vigencia
+from previdia.embeddings import CodificadorLSA
+from previdia.indice import Buscador
+from previdia.rag import RAG
+
+TEXTO = ("Art. 1º O prazo para requerer a revisão administrativa é de dez anos contado do primeiro pagamento.\n"
+         "Art. 2º O requerimento será feito nos canais de atendimento do instituto.\n"
+         "Art. 3º Esta norma entra em vigor na data de sua publicação.\n")
+
+
+def _doc(nid, tipo, numero, ano, texto, **extra):
+    return {"norma_id": nid, "documento_id": f"{nid}__t", "tipo": tipo, "numero": numero, "ano": ano,
+            "titulo": "t", "url": "", "tema": [], "paginas": [{"pagina": 1, "texto": texto}], **extra}
+
+
+@pytest.fixture
+def buscador():
+    nova = _doc("IN-128-2022", "Instrução Normativa", "128", 2022, TEXTO)
+    antiga = _doc("IN-77-2015", "Instrução Normativa", "77", 2015, TEXTO.replace("dez anos", "cinco anos"))
+    fontes = [corpus.Fonte("IN-77-2015", "Instrução Normativa", "77", 2015, "IN 77", vigente=False,
+                           revogada_por="IN-128-2022", vigencia_fim="2022-03-29")]
+    docs = vigencia.aplicar_metadados([nova, antiga], fontes)
+    return Buscador(chunking.gerar_chunks(docs), CodificadorLSA())
+
+
+@pytest.mark.parametrize("pergunta,esperado", [
+    ("Qual era o prazo de revisão em 2016?", True),
+    ("Como era a regra antes da IN 128?", True),
+    ("O que dizia a IN 77 sobre revisão?", True),
+    ("Qual a redação anterior do artigo?", True),
+    ("Qual o prazo de revisão?", False),
+    ("Qual o prazo de revisão em 2024?", False),
+    ("Quantas contribuições para aposentadoria por idade?", False),
+])
+def test_pede_historico(pergunta, esperado):
+    assert vigencia.pede_historico(pergunta) is esperado
+
+
+def test_busca_normal_exclui_revogada_e_historica_inclui(buscador):
+    normal = {r.chunk.norma_id for r in buscador.buscar("prazo para requerer a revisão administrativa", 6)}
+    assert normal == {"IN-128-2022"}
+    hist = {r.chunk.norma_id for r in buscador.buscar("prazo para requerer a revisão administrativa em 2016", 6)}
+    assert "IN-77-2015" in hist
+    forcado = {r.chunk.norma_id for r in buscador.buscar("prazo para requerer a revisão", 6, historico=True)}
+    assert "IN-77-2015" in forcado
+    buscador.incluir_revogadas = True
+    assert "IN-77-2015" in {r.chunk.norma_id for r in buscador.buscar("prazo para requerer a revisão", 6)}
+
+
+def test_citacao_de_revogada_leva_aviso(buscador):
+    rag = RAG(buscador, llm=None)
+    r = rag.responder("revisão administrativa de cinco anos contado do primeiro pagamento", k=3, historico=True)
+    assert [f for f in r.fontes if not f["vigente"]], "o trecho só da IN 77 deveria ser a fonte"
+    assert "norma revogada pela IN 128/2022" in r.texto_final()
+    texto, art = ferramentas.consultar_normas(buscador, "revisão administrativa cinco anos", 4, historico=True)
+    assert "[REVOGADA pela IN-128-2022" in texto
+    assert any(a["vigente"] is False and a["revogada_por"] == "IN-128-2022" for a in art)
+    aviso = vigencia.aviso_revogada({"rotulo": "Instrução Normativa 77/2015, art. 1", "revogada_por": "IN-128-2022",
+                                     "vigencia_fim": "2022-03-29"})
+    assert "revogada pela IN 128/2022 em 2022-03-29" in aviso and "Referência histórica" in aviso
+
+
+def test_ontologia_registra_revogacao_curada(buscador):
+    f = corpus.Fonte("IN-77-2015", "Instrução Normativa", "77", 2015, "IN 77", vigente=False,
+                     revogada_por="IN-128-2022", vigencia_fim="2022-03-29")
+    g = ontologia.construir(buscador.chunks, [f])
+    rel = [r for r in ontologia.relacoes_entre_normas(g) if r["tipo"] == "revoga"]
+    assert any("77" in r["destino"] and "128" in r["origem"] for r in rel)
+
+
+def test_vigente_em():
+    assert vigencia.vigente_em("2015-01-22", "2022-03-29", __import__("datetime").date(2016, 5, 1))
+    assert not vigencia.vigente_em("2015-01-22", "2022-03-29", __import__("datetime").date(2023, 1, 1))
+
+
+def test_bm25_dos_vigentes_nao_muda_com_revogadas_no_acervo():
+    vig = chunking.gerar_chunks([_doc("IN-128-2022", "Instrução Normativa", "128", 2022, TEXTO)])
+    rev = chunking.gerar_chunks(vigencia.aplicar_metadados(
+        [_doc("IN-77-2015", "Instrução Normativa", "77", 2015, TEXTO * 3)],
+        [corpus.Fonte("IN-77-2015", "Instrução Normativa", "77", 2015, "t", vigente=False)]))
+    so = Buscador(vig, CodificadorLSA()).lexical("prazo revisão administrativa", 5)
+    com = Buscador(vig + rev, CodificadorLSA()).lexical("prazo revisão administrativa", 5, so_vigentes=True)
+    assert [(i, round(s, 6)) for i, s in so] == [(i, round(s, 6)) for i, s in com]
+
+
+def test_citar_norma_revogada_pelo_numero_liga_o_historico():
+    nova = _doc("PORT-900-2022", "Portaria", "900", 2022, TEXTO)
+    antiga = _doc("PORT-5-2001", "Portaria", "5", 2001, TEXTO.replace("dez anos", "cinco anos"))
+    docs = vigencia.aplicar_metadados([nova, antiga], [corpus.Fonte("PORT-5-2001", "Portaria", "5", 2001, "t",
+                                                                    vigente=False, revogada_por="PORT-900-2022")])
+    b = Buscador(chunking.gerar_chunks(docs), CodificadorLSA())
+    assert not vigencia.pede_historico("O que diz a Portaria 5 sobre revisão?")  # o regex não conhece a 5...
+    assert "PORT-5-2001" in {r.chunk.norma_id for r in b.buscar("O que diz a Portaria 5 sobre revisão?", 6)}
+    assert "PORT-5-2001" not in {r.chunk.norma_id for r in b.buscar("prazo de revisão administrativa", 6)}
+
+
+def test_aviso_de_chave_faltando_no_env(tmp_path):
+    from previdia.config import chaves_faltando
+    (tmp_path / ".env").write_text("A=1\n# B=2\n", encoding="utf-8")
+    (tmp_path / ".env.example").write_text("A=1\nB=2\nC=3\n", encoding="utf-8")
+    assert chaves_faltando(tmp_path / ".env", tmp_path / ".env.example") == ["B", "C"]

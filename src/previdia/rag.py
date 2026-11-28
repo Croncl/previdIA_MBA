@@ -18,6 +18,7 @@ from dataclasses import asdict, dataclass, field
 
 from .indice import Buscador, Resultado, tokenizar
 from .limpeza import mascarar_pii
+from .vigencia import aviso_revogada
 
 NAO_ENCONTREI = "Não encontrei nos normativos indexados informação suficiente para responder."
 AVISO_VIGENCIA = ("⚠️ Vigência: confirme a redação atual no texto oficial (Planalto/DOU); "
@@ -33,6 +34,7 @@ REGRAS (prioridade máxima):
 3. Liste em trechos_usados os números [n] dos trechos que sustentam a resposta.
 4. NÃO escreva nome de norma nem número de artigo de memória: o sistema anexa a fonte.
 5. Se precisar interpretar, comece a frase com "Interpretação:" (separe do que a norma diz).
+5b. Trecho marcado REVOGADA é regra antiga: só use para a época perguntada e diga que é regra revogada.
 6. Até 5 frases, português claro e objetivo."""
 
 EXEMPLOS_FEW_SHOT = [  # exemplos FICTÍCIOS de formato (não são texto de lei): ensinam o comportamento
@@ -84,6 +86,7 @@ class Resposta:
         if self.fontes:
             partes.append("Fonte(s): " + "; ".join(f["rotulo"] + (f" (pág. {f['pagina']})" if f.get("pagina") and
                                                                   f["pagina"] > 1 else "") for f in self.fontes))
+        partes += [aviso_revogada(f) for f in self.fontes if not f.get("vigente", True)]
         if any(f.get("alterado") for f in self.fontes) or RX_VIGENCIA.search(self.pergunta):
             partes.append(AVISO_VIGENCIA)
         return "\n\n".join(partes)
@@ -112,6 +115,8 @@ def contexto(resultados: list[Resultado], max_car: int = 1400) -> str:
     for i, r in enumerate(resultados, 1):
         c = r.chunk
         cab = f"[{i}] {c.rotulo()}" + (f" | {c.hierarquia}" if c.hierarquia else "")
+        if not getattr(c, "vigente", True):  # o modelo precisa saber que é regra antiga
+            cab += f" | REVOGADA{' pela ' + c.revogada_por if c.revogada_por else ''} (regra da época)"
         blocos.append(f"{cab}\n{c.texto[:max_car]}")
     return "\n\n".join(blocos)
 
@@ -162,7 +167,8 @@ def montar_fontes(resultados: list[Resultado], usados: list[int], resposta: str,
         c = resultados[u - 1].chunk
         fontes.append({"n": u, "rotulo": c.rotulo(), "norma_id": c.norma_id, "artigo": c.artigo,
                        "pagina": c.pagina, "url": c.url, "chunk_id": c.chunk_id, "alterado": bool(c.notas),
-                       "indicado_pelo_modelo": bool(usados)})
+                       "indicado_pelo_modelo": bool(usados), "vigente": getattr(c, "vigente", True),
+                       "revogada_por": getattr(c, "revogada_por", ""), "vigencia_fim": getattr(c, "vigencia_fim", "")})
     return fontes
 
 
@@ -173,13 +179,14 @@ class RAG:
         self.buscador, self.llm, self.k, self.limiar = buscador, llm, k, limiar
         self.estilo, self.few_shot, self.modo_busca = estilo, few_shot, modo_busca
 
-    def responder(self, pergunta: str, k: int | None = None, **opcoes_llm) -> Resposta:
+    def responder(self, pergunta: str, k: int | None = None, historico: bool | None = None,
+                  **opcoes_llm) -> Resposta:
         t0 = time.time()
         p, bloqueio, pii = guardrail_entrada(pergunta)
         if bloqueio:
             return Resposta(pergunta, "", False, bloqueio=bloqueio)
-        res = self.buscador.buscar(p, k or self.k, modo=self.modo_busca)
-        sim = self.buscador.sim_max(p)
+        res = self.buscador.buscar(p, k or self.k, modo=self.modo_busca, historico=historico)
+        sim = self.buscador.sim_max(p, historico)
         t_busca = time.time() - t0
         base = dict(pergunta=pergunta, trechos=[r.para_dict() for r in res], sim_max=round(sim, 4),
                     seg_busca=round(t_busca, 3), pii_mascarada=pii)

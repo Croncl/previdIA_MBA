@@ -79,6 +79,12 @@ class Buscador:
         self.indice.add(self.vetores)
         self.bm25 = BM25Okapi([tokenizar(c.texto_indexado) for c in chunks])
         self._por_artigo: dict[tuple[str, str], list[int]] = {}
+        self._revogados = {i for i, c in enumerate(chunks) if not getattr(c, "vigente", True)}
+        self.incluir_revogadas = False  # True = sempre; False = só quando a pergunta pede (vigencia.pede_historico)
+        # BM25 só dos vigentes: as estatísticas de raridade (IDF) não podem mudar porque há normas revogadas no acervo
+        self._vig_idx = np.array([i for i in range(len(chunks)) if i not in self._revogados], dtype=int)
+        self.bm25_vig = BM25Okapi([tokenizar(chunks[i].texto_indexado) for i in self._vig_idx]) \
+            if self._revogados and len(self._vig_idx) else None
         for i, c in enumerate(chunks):
             if c.artigo:
                 self._por_artigo.setdefault((c.norma_id, c.artigo.upper()), []).append(i)
@@ -89,10 +95,18 @@ class Buscador:
         sims, ids = self.indice.search(vq, min(n, len(self.chunks)))
         return [(int(i), float(s)) for i, s in zip(ids[0], sims[0]) if i >= 0]
 
-    def lexical(self, pergunta: str, n: int) -> list[tuple[int, float]]:
+    def lexical(self, pergunta: str, n: int, so_vigentes: bool = False) -> list[tuple[int, float]]:
+        if so_vigentes and self.bm25_vig is not None:
+            sc = self.bm25_vig.get_scores(tokenizar(pergunta))
+            idx = np.argsort(-sc)[:n]
+            return [(int(self._vig_idx[i]), float(sc[i])) for i in idx if sc[i] > 0]
         sc = self.bm25.get_scores(tokenizar(pergunta))
         idx = np.argsort(-sc)[:n]
         return [(int(i), float(sc[i])) for i in idx if sc[i] > 0]
+
+    def normas_citadas(self, pergunta: str) -> set[str]:
+        """norma_id citados na pergunta ("IN 77", "Lei 8.213", "Portaria 993")."""
+        return referencias(pergunta, self.chunks)[0]
 
     def por_referencia(self, pergunta: str) -> list[tuple[int, float]]:
         normas, art = referencias(pergunta, self.chunks)
@@ -103,16 +117,38 @@ class Buscador:
         return [(i, 1.0) for i in ids[:6]]
 
     # ------------------------------------------------------------ busca
+    def _historico(self, pergunta: str, historico: bool | None) -> bool:
+        if historico is not None:
+            return historico
+        from .vigencia import pede_historico
+        if self.incluir_revogadas or pede_historico(pergunta):
+            return True
+        # pergunta que cita pelo número uma norma revogada do acervo ("o que dizia a IN 77...") é histórica
+        citadas = self.normas_citadas(pergunta) if self._revogados else set()
+        return any(not self.chunks[i].vigente for i in self._revogados if self.chunks[i].norma_id in citadas)
+
     def buscar(self, pergunta: str, k: int = 5, modo: str = "hibrido", n_cand: int = 30,
-               expandir: bool = True) -> list[Resultado]:
+               expandir: bool = True, historico: bool | None = None) -> list[Resultado]:
+        """historico: True inclui normas revogadas, False exclui, None decide pela pergunta (vigencia.py)."""
         consulta = self.expansor(pergunta) if (expandir and self.expansor) else pergunta
+        filtrar = bool(self._revogados) and not self._historico(pergunta, historico)
+        n = n_cand * 3 if filtrar else n_cand  # sobra para o filtro não esvaziar a lista
+
+        def ok(lst):
+            return [x for x in lst if x[0] not in self._revogados][:n_cand] if filtrar else lst
+
         listas: dict[str, list[tuple[int, float]]] = {}
         if modo in ("denso", "hibrido"):
-            listas["denso"] = self.denso(consulta, n_cand)
+            listas["denso"] = ok(self.denso(consulta, n))
         if modo in ("bm25", "hibrido"):
-            listas["bm25"] = self.lexical(consulta, n_cand)
+            listas["bm25"] = self.lexical(consulta, n_cand, so_vigentes=True) if filtrar else \
+                self.lexical(consulta, n_cand)
         if modo == "hibrido":
-            listas["ref"] = self.por_referencia(pergunta)
+            listas["ref"] = ok(self.por_referencia(pergunta))
+            citadas = self.normas_citadas(pergunta)
+            if citadas:  # "Segundo a IN 128, ...": trechos da norma citada ganham uma lista própria na fusão
+                listas["norma"] = ok([x for x in self.denso(consulta, max(n * 10, 300))
+                                      if self.chunks[x[0]].norma_id in citadas])[:n_cand]
         if modo != "hibrido":
             (nome, lst), = listas.items()
             return [Resultado(self.chunks[i], s, r, {nome: (r, round(s, 4))}) for r, (i, s) in
@@ -120,7 +156,7 @@ class Buscador:
         fusao: dict[int, float] = {}
         origem: dict[int, dict] = {}
         for nome, lst in listas.items():
-            peso = 2.0 if nome == "ref" else 1.0  # citação explícita do usuário pesa mais
+            peso = {"ref": 2.0, "norma": 1.5}.get(nome, 1.0)  # citação explícita do usuário pesa mais
             for r, (i, s) in enumerate(lst, 1):
                 fusao[i] = fusao.get(i, 0.0) + peso / (RRF_K + r)
                 origem.setdefault(i, {})[nome] = (r, round(s, 4))
@@ -146,9 +182,12 @@ class Buscador:
         top = ordem[:k]
         return [Resultado(self.chunks[i], s, r, origem[i]) for r, (i, s) in enumerate(top, 1)]
 
-    def sim_max(self, pergunta: str) -> float:
-        """Maior cosseno denso: sinal (fraco) de que o corpus cobre a pergunta. Usado na abstenção."""
-        d = self.denso(pergunta, 1)
+    def sim_max(self, pergunta: str, historico: bool | None = None) -> float:
+        """Maior cosseno denso: sinal (fraco) de que o corpus cobre a pergunta. Usado na abstenção.
+        Segue o mesmo filtro de vigência da busca."""
+        filtrar = bool(self._revogados) and not self._historico(pergunta, historico)
+        d = self.denso(pergunta, 1 + (len(self._revogados) if filtrar else 0))
+        d = [x for x in d if not filtrar or x[0] not in self._revogados]
         return d[0][1] if d else 0.0
 
     # ------------------------------------------------------------ persistência

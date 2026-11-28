@@ -12,6 +12,8 @@ Substitui o desenho "LegIA-INSS / sem Docker" pelo projeto entregue em previdIA_
 - Agente/MCP (28/11, D-12 a D-18): servidor MCP stdio (3 ferramentas do corpus); skills resumir_trecho, resumo da conversa, filtro de prompt; memória com resumo acima de 10 msgs; consulta mínima forçada; guardrail de saída; web (buscar_web/buscar_url) só com SIGILO=publico+AGENTE_WEB=true; MCP Transparência da CGU fora. Gradio: conversas salvas + ontologia interativa (pyvis).
 - Corpus (28/11, D-19 a D-25): 28 normas no fontes.toml. IN 128 consolidada + Livros I–XII (Portarias DIRBEN 990–999, 1.208/2024, Conjunta 94/2024) via Portal IN com Playwright; Portaria Conjunta MDS/INSS 34/2025 (BPC) via PDF do gov.br; Conjunta 33/2025 e PRES 1.919/2026 (republicada 14/01/2026) + alterações 1.930 e 1.934/2026 pelo sistema alternativo do DOU (pesquisa.in.gov.br; o portal principal estava em manutenção). Hierarquia normativa na busca (RAG_PESOS_TIPO). Gabarito: base 0,76 hit@5, completo 0,61.
 - Ingestão incremental (28/11, D-28): aba Ingestão do Gradio + scripts/ingerir.py; uma norma em ~10–17 s sem reiniciar; MCP recarrega sozinho. Busca: peso IN 0,9/Portaria 0,8 + máx. 3 trechos por norma (D-27).
+- Camada histórica (D-33): IN 77/2015 (revogada pela IN 128) como referência, fora da busca normal; entra por intenção histórica/opção; IN 45/2010 cadastrada sem texto (sumário do DOU de 2010 não abre).
+- Busca (D-31/D-32): trecho-sumário de artigo longo + 1 parte por artigo no top-k. Gabarito atual hit@5 0,67; com a revisão sugerida 0,85.
 - SEI: fase 2; começar por metadados via SOAP; DOU/INLABS é a fonte melhor para normas publicadas (docs/SEI_VIABILIDADE.md).
 
 ## Pendências

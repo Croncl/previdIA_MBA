@@ -60,6 +60,9 @@ class Chunk:
     parte: int = 1
     url: str = ""
     tema: list = field(default_factory=list)
+    vigente: bool = True       # False = norma revogada (referência histórica; fora da busca normal)
+    revogada_por: str = ""
+    vigencia_fim: str = ""
 
     def rotulo(self) -> str:
         base = f"{self.tipo} {self.numero}/{self.ano}"
@@ -288,7 +291,9 @@ def _novo_chunk(doc, art, art_id, hier, pag, texto, notas, estrategia, parte) ->
     return Chunk(chunk_id=cid, norma_id=doc["norma_id"], documento_id=doc["documento_id"], tipo=doc["tipo"],
                  numero=doc["numero"], ano=doc["ano"], artigo=art, dispositivo_id=disp, hierarquia=hier,
                  pagina=pag, texto=texto, texto_indexado=f"[{cab}]\n{texto}", notas=notas,
-                 estrategia=estrategia, parte=parte, url=doc.get("url", ""), tema=doc.get("tema", []))
+                 estrategia=estrategia, parte=parte, url=doc.get("url", ""), tema=doc.get("tema", []),
+                 vigente=doc.get("vigente", True), revogada_por=doc.get("revogada_por", ""),
+                 vigencia_fim=doc.get("vigencia_fim", ""))
 
 
 def gerar_chunks(docs: list[dict], estrategia: str = "artigo", **kw) -> list[Chunk]:

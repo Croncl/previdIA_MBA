@@ -42,15 +42,17 @@ SOBRE = f"""
 
 
 # ---------------------------------------------------------------- RAG
-def consultar(pergunta, modelo, k, temperatura, max_tokens, estilo, modo, usar_limiar):
+def consultar(pergunta, modelo, k, temperatura, max_tokens, estilo, modo, usar_limiar, revogadas=False):
     RAG_.llm = LLMLocal(modelo) if ONLINE else None
     RAG_.estilo, RAG_.modo_busca = estilo, modo
     limiar_salvo = RAG_.limiar
     if not usar_limiar:
         RAG_.limiar = 0.0
     try:
-        r = RAG_.responder(pergunta, k=int(k), temperature=float(temperatura), num_predict=int(max_tokens)) \
-            if RAG_.llm else RAG_.responder(pergunta, k=int(k))
+        hist = True if revogadas else None  # None = automático: só se a pergunta indicar época passada
+        r = RAG_.responder(pergunta, k=int(k), historico=hist, temperature=float(temperatura),
+                           num_predict=int(max_tokens)) if RAG_.llm else RAG_.responder(pergunta, k=int(k),
+                                                                                       historico=hist)
     except Exception as e:
         return f"**Erro ao chamar o LLM:** {e}", "", ""
     finally:
@@ -300,10 +302,13 @@ with gr.Blocks(title="PrevidIA — normativos do INSS", **({} if GR6 else {"them
                 estilo = gr.Radio(["json", "texto"], value="json", label="Formato de saída do LLM")
                 modo = gr.Radio(["hibrido", "denso", "bm25"], value="hibrido", label="Recuperação")
                 lim = gr.Checkbox(True, label="Abstenção antecipada pelo limiar calibrado")
+                revog = gr.Checkbox(False, label="Incluir normas revogadas (referência histórica)",
+                                    info="Desligado: entram só se a pergunta indicar época passada (ex.: 'em 2016').")
         with gr.Accordion("Trechos recuperados (evidência)", open=False):
             trechos = gr.Markdown()
-        bt.click(consultar, [pergunta, modelo, k, temp, maxt, estilo, modo, lim], [saida, trechos, metr])
-        pergunta.submit(consultar, [pergunta, modelo, k, temp, maxt, estilo, modo, lim], [saida, trechos, metr])
+        entradas = [pergunta, modelo, k, temp, maxt, estilo, modo, lim, revog]
+        bt.click(consultar, entradas, [saida, trechos, metr])
+        pergunta.submit(consultar, entradas, [saida, trechos, metr])
 
     with gr.Tab("Agente (ferramentas)"):
         gr.Markdown("LangGraph: o modelo decide consultar a base, o histórico de um artigo, as relações de uma "

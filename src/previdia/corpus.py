@@ -42,6 +42,11 @@ class Fonte:
     navegador: bool = False  # página montada por JavaScript (ex.: portalin.inss.gov.br): renderiza com Playwright
     dou: dict | None = None  # {data="07/08/2025", paginas=[17, 18], ancora="PORTARIA ... Nº 33"} (ver baixar_dou)
     obs: str = ""
+    # camada histórica (vigencia.py): norma revogada fica no acervo como referência, fora da busca normal
+    vigente: bool = True
+    revogada_por: str = ""
+    vigencia_inicio: str = ""  # ISO, ex.: "2015-01-22"
+    vigencia_fim: str = ""
 
 
 def carregar_fontes(caminho: Path | None = None) -> list[Fonte]:

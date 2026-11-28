@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from . import chunking, corpus, ontologia
+from . import chunking, corpus, ontologia, vigencia
 from .config import CFG
 from .embeddings import criar_codificador
 from .indice import Buscador
@@ -17,15 +17,16 @@ def construir(estrategia: str = "artigo", emb: str | None = None, docs: list[dic
     docs = docs if docs is not None else corpus.carregar_documentos()
     if not docs:
         raise FileNotFoundError("Nenhum documento em data/normativos/*/documentos. Rode scripts/baixar_corpus.py")
+    try:
+        fontes = corpus.carregar_fontes()
+    except FileNotFoundError:
+        fontes = []
+    vigencia.aplicar_metadados(docs, fontes)
     chunks = chunking.gerar_chunks(docs, estrategia)
     cod = criar_codificador(emb or CFG.emb_modelo)
     buscador = Buscador(chunks, cod, expansor=ontologia.Expansor())
     buscador.pesos_tipo, buscador.max_por_norma, buscador.max_por_artigo = \
         CFG.pesos_tipo, CFG.max_por_norma, CFG.max_por_artigo
-    try:
-        fontes = corpus.carregar_fontes()
-    except FileNotFoundError:
-        fontes = []
     grafo = ontologia.construir(chunks, fontes)
     if salvar:
         chunking.salvar_chunks(chunks, CFG.arq_chunks)

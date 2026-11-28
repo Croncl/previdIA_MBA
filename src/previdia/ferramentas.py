@@ -9,13 +9,23 @@ from __future__ import annotations
 MAX_CAR = 900
 
 
-def consultar_normas(buscador, consulta: str, k: int = 4, max_car: int = MAX_CAR) -> tuple[str, list[dict]]:
-    res = buscador.buscar(consulta, k)
+def _marca(c) -> str:
+    return "" if getattr(c, "vigente", True) else \
+        f" [REVOGADA{' pela ' + c.revogada_por if c.revogada_por else ''}: regra da época]"
+
+
+def consultar_normas(buscador, consulta: str, k: int = 4, max_car: int = MAX_CAR,
+                     historico: bool | None = None) -> tuple[str, list[dict]]:
+    """historico: True inclui normas revogadas; None decide pela consulta (vigencia.pede_historico)."""
+    res = buscador.buscar(consulta, k, historico=historico)
     if not res:
         return "Nenhum trecho encontrado.", []
-    txt = "\n\n".join(f"[{i}] {r.chunk.rotulo()}\n{r.chunk.texto[:max_car]}" for i, r in enumerate(res, 1))
+    txt = "\n\n".join(f"[{i}] {r.chunk.rotulo()}{_marca(r.chunk)}\n{r.chunk.texto[:max_car]}"
+                       for i, r in enumerate(res, 1))
     art = [{"rotulo": r.chunk.rotulo(), "norma_id": r.chunk.norma_id, "artigo": r.chunk.artigo,
-            "texto": r.chunk.texto[:max_car], "alterado": bool(r.chunk.notas), "origem": "corpus"} for r in res]
+            "texto": r.chunk.texto[:max_car], "alterado": bool(r.chunk.notas), "origem": "corpus",
+            "vigente": getattr(r.chunk, "vigente", True), "revogada_por": getattr(r.chunk, "revogada_por", ""),
+            "vigencia_fim": getattr(r.chunk, "vigencia_fim", "")} for r in res]
     return txt, art
 
 

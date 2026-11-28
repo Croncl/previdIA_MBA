@@ -70,3 +70,15 @@ Modelo de bloco:
 - Causa: o Planalto quebra a linha dentro da nota; NOTA_ALTERACAO e RX_NOTA exigiam espaço entre "Redação" e "dada".
 - Correcao: `\s+` nos dois padrões; +1.241 notas reconhecidas (18.223 -> 19.464); sobras 275 -> 8. Ontologia
   196.654 -> 204.851 triplas.
+
+## 2026-11-28 - M10 - .env antigo escondia os padrões novos
+- Sintoma: gabarito em 0,64 depois de ingerir a IN 77, embora nenhum trecho dela entrasse no top-5.
+- Causa: o .env foi criado do .env.example antes da D-32 e mantinha RAG_MAX_POR_NORMA=3 (o .env vence o padrão do
+  código). Não era efeito da IN 77.
+- Correcao: .env recriado do exemplo (sem personalizações do usuário: conferido por diff); config.py avisa quando o
+  .env não tem chaves que existem no .env.example.
+
+## 2026-11-28 - M11 - normas revogadas mudavam o BM25 dos vigentes
+- Causa: o IDF do BM25 era calculado sobre todo o acervo, incluindo os 1.080 trechos da IN 77.
+- Correcao: BM25 separado só dos vigentes para a busca normal (o completo fica para a histórica); teste
+  test_bm25_dos_vigentes_nao_muda_com_revogadas_no_acervo.

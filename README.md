@@ -87,6 +87,18 @@ Republicado por ter saído com incorreções"): use a edição republicada (ex.:
 14/01/2026, não a de 13/01). PDF escaneado: OCR antes (`ocrmypdf`). Em escala, o caminho oficial é o INLABS (XML do
 DOU; ver `docs/SEI_VIABILIDADE.md`).
 
+## Normas revogadas (camada histórica)
+Na previdência vale a norma da data do fato (revisões, processos antigos, direito adquirido), então o acervo pode
+ter normas **revogadas como referência** — hoje a IN 77/2015 (revogada pela IN 128/2022); a IN 45/2010 está
+cadastrada aguardando o texto. No `fontes.toml`: `vigente = false`, `revogada_por`, `vigencia_inicio/fim`.
+* **Busca normal**: só normas vigentes. As revogadas entram quando a pergunta indica época passada ("em 2016",
+  "antes da IN 128", "IN 77", "redação anterior", "direito adquirido"), quando o agente pede `historico=true`, ou
+  com **"Incluir normas revogadas"** ligado na aba Consulta (MCP: parâmetro `historico`).
+* **Citação**: trecho revogado vem marcado `REVOGADA` para o LLM e a resposta leva o aviso
+  "⚠️ … norma revogada pela IN 128/2022 em 2022-03-29. Referência histórica…".
+* **Ontologia**: aresta curada `revoga` (IN 128 → IN 77; IN 77 → IN 45).
+* A IN 77 entra pelo **texto original de 2015** (DOU), sem as alterações posteriores (IN 85/2016, IN 101/2019…).
+
 ## Incluir normas com o sistema rodando (ingestão incremental)
 Não precisa reindexar o corpus: só os trechos da norma nova são processados (~10–17 s por portaria, contra ~9 min
 do `construir_indice`). Uma norma com o mesmo `norma_id` é **substituída** (nova versão).

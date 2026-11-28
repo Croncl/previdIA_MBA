@@ -38,16 +38,18 @@ def criar_servidor(buscador=None, grafo=None, k_max: int = 8, dados=None):
     atuais = dados or (lambda: (buscador, grafo))
 
     @srv.tool()
-    def consultar_normas(consulta: str, k: int = 4) -> dict:
+    def consultar_normas(consulta: str, k: int = 4, historico: bool = False) -> dict:
         """Busca trechos (artigos) nos normativos do INSS: busca híbrida FAISS + BM25 + sinônimos da ontologia.
 
         Args:
             consulta: frase curta com termos técnicos (ex.: 'carência aposentadoria por idade').
             k: número de trechos (1 a 8).
+            historico: true inclui normas revogadas (regra de época passada; vêm marcadas vigente=false).
         Returns:
             'texto' (bloco numerado) e 'trechos' (rotulo, norma_id, artigo, texto, alterado).
         """
-        txt, art = F.consultar_normas(atuais()[0], consulta, min(max(int(k), 1), k_max))
+        txt, art = F.consultar_normas(atuais()[0], consulta, min(max(int(k), 1), k_max),
+                                      historico=True if historico else None)
         return {"texto": txt, "trechos": art}
 
     @srv.tool()

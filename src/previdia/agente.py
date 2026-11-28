@@ -55,6 +55,8 @@ PROMPT_AGENTE = """Você é o PrevidIA, assistente de normativos do INSS. Respon
 - Para QUALQUER pergunta sobre benefícios, requisitos, prazos ou regras: chame consultar_normas antes de responder.
   Se o resultado não responder, reformule com sinônimos e consulte de novo (no máximo 3 vezes).
 - Perguntas sobre vigência, alteração ou revogação de um artigo: use historico_artigo.
+- Pergunta sobre a regra de uma época passada (ex.: "em 2016", "antes da IN 128"): consultar_normas com
+  historico=true; trecho marcado REVOGADA é regra antiga — diga isso na resposta.
 - Perguntas sobre como as normas se relacionam: use relacoes_norma.
 - Pedido de resumo de um trecho ou artigo: consultar_normas e depois resumir_trecho com o texto recuperado.
 - Use SOMENTE o que as ferramentas devolveram NESTE turno. Nunca invente artigo, número, prazo ou data.
@@ -101,10 +103,11 @@ def criar_ferramentas(buscador, grafo=None, k: int = 4, modelo=None, web: bool |
     from langchain_core.tools import tool
 
     @tool(response_format="content_and_artifact")
-    def consultar_normas(consulta: str):
+    def consultar_normas(consulta: str, historico: bool = False):
         """Busca trechos (artigos) nos normativos do INSS e da Previdência: leis, decretos, IN 128, EC 103.
-        Use frases curtas com termos técnicos (ex.: 'carência aposentadoria por idade')."""
-        return F.consultar_normas(buscador, consulta, k)
+        Use frases curtas com termos técnicos (ex.: 'carência aposentadoria por idade').
+        historico=true inclui normas REVOGADAS (ex.: IN 77/2015) para perguntas sobre a regra de uma época passada."""
+        return F.consultar_normas(buscador, consulta, k, historico=True if historico else None)
 
     @tool
     def historico_artigo(norma_id: str, artigo: str) -> str:
@@ -175,6 +178,9 @@ def _fonte(resposta: str, artefatos: list[dict]) -> str:
     melhor = max(artefatos, key=lambda a: len(alvo & set(tokenizar(a["texto"]))))
     if melhor.get("origem") == "web":
         return f"\n\nFonte (web): {melhor['rotulo']}\n\n{AVISO_WEB}"
+    if not melhor.get("vigente", True):
+        from .vigencia import aviso_revogada
+        return f"\n\nFonte: {melhor['rotulo']}\n\n{aviso_revogada(melhor)}"
     aviso = f"\n\n{AVISO_VIGENCIA}" if melhor.get("alterado") else ""
     return f"\n\nFonte: {melhor['rotulo']}{aviso}"
 

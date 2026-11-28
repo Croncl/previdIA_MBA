@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import chunking, corpus, ontologia
+from . import chunking, corpus, ontologia, vigencia
 from .config import CFG
 
 RX_NORMA_ID = re.compile(r"^[A-Z][A-Z0-9]{1,9}(?:-[A-Z0-9]{1,12}){1,3}$")  # LEI-8213-1991, PCONJ-34-2025
@@ -86,6 +86,7 @@ def preparar(fonte: corpus.Fonte, arquivo: Path | None = None, base: Path | None
         raise RuntimeError(f"{fonte.norma_id}: nenhum arquivo (download falhou ou não há original). "
                            f"Envie o arquivo ou salve em {d_orig}")
     docs = [d for d in corpus.carregar_documentos(base) if d["norma_id"] == fonte.norma_id]
+    vigencia.aplicar_metadados(docs, [fonte])
     for d in docs:
         if d.get("alerta"):
             avisos.append(d["alerta"])
