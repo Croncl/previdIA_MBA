@@ -198,3 +198,16 @@ def test_referencia_sem_norma_prefere_lei_e_ordem_estavel():
     b.pesos_tipo = {"Portaria": 0.8}
     ordem = [b.chunks[i].norma_id for i, _ in b.por_referencia("o que diz o art. 2?")]
     assert ordem[0] == "LEI-8213-1991" and ordem == [b.chunks[i].norma_id for i, _ in b.por_referencia("o art. 2?")]
+
+
+def test_sinonimos_nao_abafam_termo_raro_no_bm25():
+    texto = ("Art. 1º O benefício de prestação continuada BPC LOAS é revisto. O benefício de prestação continuada "
+             "BPC LOAS tem regras próprias de revisão.\nArt. 2º A reavaliação pode ser feita por telemedicina.\n"
+             "Art. 3º Esta norma entra em vigor na data de sua publicação.\nArt. 4º Revogam-se as disposições.\n")
+    b = Buscador(chunking.gerar_chunks([_doc("PCONJ-33-2025", "Portaria Conjunta", "33", 2025, texto)]),
+                 CodificadorLSA())
+    sinonimos = "benefício de prestação continuada; BPC; LOAS"  # como o Expansor gera (cada um uma vez)
+    peso_total = b.lexical("reavaliação por telemedicina", 1, extras=sinonimos, peso_extras=1.0)
+    peso_menor = b.lexical("reavaliação por telemedicina", 1, extras=sinonimos)
+    assert b.chunks[peso_total[0][0]].artigo == "1"   # comportamento antigo: os sinônimos dominavam
+    assert b.chunks[peso_menor[0][0]].artigo == "2"   # agora o termo raro decide

@@ -134,3 +134,12 @@ Modelo de bloco:
   não a lei), gatilhos de vigência ("em vigor", "ainda vale"; "vigente" não), notas no contexto do LLM ("Histórico do
   dispositivo"), 12 perguntas propostas (p01-p12) para Livros, BPC, ACP, alteradoras, histórico, revogado e norma sem
   texto. Os ids n01-n08 já eram das não respondíveis (colisão evitada).
+
+## 2026-11-28 - M19 - sinônimos da ontologia abafavam o termo decisivo no BM25
+- Sintoma: p02 ("reavaliação do BPC por telemedicina") com o art. 2º da Portaria Conjunta 33 em 6º; denso o punha em
+  2º, BM25 em 15º.
+- Causa: a expansão SKOS acrescenta "benefício de prestação continuada; BPC; LOAS; amparo assistencial" à consulta do
+  BM25; esses termos, repetidos nos artigos, venciam o termo raro "telemedicina".
+- Correcao: BM25 da pergunta + sinônimos com peso 0,3 (a busca densa continua com a consulta expandida). Gabarito
+  revisado + propostas: hit@1 0,45 -> 0,55, MRR 0,64 -> 0,69, hit@5 igual (0,89); p02 em 1º. No gabarito antigo,
+  hit@5 0,67 -> 0,64 (uma pergunta) e MRR 0,53 -> 0,56. O peso reduz a dominância, não a elimina (teste documenta).

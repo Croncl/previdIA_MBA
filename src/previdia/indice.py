@@ -123,14 +123,17 @@ class Buscador:
         sims, ids = self.indice.search(vq, min(n, len(self.chunks)))
         return [(int(i), float(s)) for i, s in zip(ids[0], sims[0]) if i >= 0]
 
-    def lexical(self, pergunta: str, n: int, so_vigentes: bool = False) -> list[tuple[int, float]]:
-        if so_vigentes and self.bm25_vig is not None:
-            sc = self.bm25_vig.get_scores(tokenizar(pergunta))
-            idx = np.argsort(-sc)[:n]
-            return [(int(self._vig_idx[i]), float(sc[i])) for i in idx if sc[i] > 0]
-        sc = self.bm25.get_scores(tokenizar(pergunta))
+    def lexical(self, pergunta: str, n: int, so_vigentes: bool = False, extras: str = "",
+                peso_extras: float = 0.3) -> list[tuple[int, float]]:
+        """BM25 da pergunta + sinônimos da ontologia com peso menor: os sinônimos (que se repetem muito no corpus)
+        não podem abafar o termo raro que decide ("telemedicina" — DIARIO M19)."""
+        vig = so_vigentes and self.bm25_vig is not None
+        bm = self.bm25_vig if vig else self.bm25
+        sc = bm.get_scores(tokenizar(pergunta))
+        if extras and peso_extras:
+            sc = sc + peso_extras * bm.get_scores(tokenizar(extras))
         idx = np.argsort(-sc)[:n]
-        return [(int(i), float(sc[i])) for i in idx if sc[i] > 0]
+        return [(int(self._vig_idx[i]) if vig else int(i), float(sc[i])) for i in idx if sc[i] > 0]
 
     def normas_citadas(self, pergunta: str) -> set[str]:
         """norma_id citados na pergunta ("IN 77", "Lei 8.213", "Portaria 993")."""
@@ -175,8 +178,8 @@ class Buscador:
         if modo in ("denso", "hibrido"):
             listas["denso"] = ok(self.denso(consulta, n))
         if modo in ("bm25", "hibrido"):
-            listas["bm25"] = self.lexical(consulta, n_cand, so_vigentes=True) if filtrar else \
-                self.lexical(consulta, n_cand)
+            extras = "; ".join(self.expansor.termos(pergunta)) if (expandir and self.expansor) else ""
+            listas["bm25"] = self.lexical(pergunta, n_cand, so_vigentes=filtrar, extras=extras)
         if modo == "hibrido":
             listas["ref"] = ok(self.por_referencia(pergunta))
             citadas = self.normas_citadas(pergunta)
