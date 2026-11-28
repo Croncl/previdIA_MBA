@@ -58,6 +58,17 @@ _TIPO_CITADO = {"lc": "lei complementar", "in": "instrução normativa", "ec": "
                 "nt": "nota técnica", "sv": "súmula vinculante"}
 
 
+APELIDOS = [  # nome usual -> norma_id (só vale se a norma estiver no acervo)
+    # "BPC/LOAS" é o nome do benefício, não citação da lei: só "da LOAS", "na LOAS", "a LOAS"...
+    (re.compile(r"(?<!BPC/)(?<!BPC-)(?<!BPC )\bLOAS\b|lei org[âa]nica da assist[êe]ncia social", re.I), "LEI-8742-1993"),
+    (re.compile(r"\bPBPS\b|lei de benef[íi]cios|plano de benef[íi]cios", re.I), "LEI-8213-1991"),
+    (re.compile(r"\bPCSS\b|lei de custeio|plano de custeio", re.I), "LEI-8212-1991"),
+    (re.compile(r"\bRPS\b|regulamento da previd[êe]ncia", re.I), "DEC-3048-1999"),
+    (re.compile(r"reforma da previd[êe]ncia", re.I), "EC-103-2019"),
+    (re.compile(r"estatuto da pessoa com defici[êe]ncia|\bLBI\b", re.I), "LEI-13146-2015"),
+]
+
+
 def referencias(pergunta: str, chunks: list[Chunk]) -> tuple[set[str], str | None]:
     """Normas e artigo citados explicitamente na pergunta (número + tipo: "Súmula 340" não vira a Lei 340)."""
     por_numero: dict[str, dict[str, str]] = {}
@@ -71,6 +82,9 @@ def referencias(pergunta: str, chunks: list[Chunk]) -> tuple[set[str], str | Non
         citado = sem_acento(_TIPO_CITADO.get(m.group(1).lower(), m.group(1).lower()))
         mesmos = {n for n, t in cands.items() if sem_acento(t.lower()).startswith(citado.split()[0])}
         normas |= mesmos or (set(cands) if len(cands) == 1 else set())
+    if any(rx.search(pergunta) for rx, _ in APELIDOS):
+        no_acervo = {c.norma_id for c in chunks}
+        normas |= {nid for rx, nid in APELIDOS if rx.search(pergunta) and nid in no_acervo}
     m = RX_REF_ART.search(pergunta)
     art = re.sub(r"\s", "", m.group(1)).replace(".", "").upper() if m else None
     return normas, art
@@ -127,6 +141,12 @@ class Buscador:
         if not art:
             return []
         alvo = normas or {c.norma_id for c in self.chunks}
+        # ordem fixa e com sentido jurídico (antes era a de um set: mudava a cada execução — DIARIO M17):
+        # maior hierarquia (peso) primeiro, principal antes de alteradora, vigente antes de revogada
+        info = {c.norma_id: c for c in self.chunks}
+        alvo = sorted(alvo, key=lambda n: (-self.pesos_tipo.get(info[n].tipo, 1.0) if n in info else 0,
+                                           getattr(info.get(n), "papel", "") == "alteradora",
+                                           not getattr(info.get(n), "vigente", True), n))
         ids = [i for n in alvo for i in self._por_artigo.get((n, art), [])]
         return [(i, 1.0) for i in ids[:6]]
 

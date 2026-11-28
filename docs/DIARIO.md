@@ -116,3 +116,21 @@ Modelo de bloco:
   71 ...'"); só a 1ª linha da citação tem aspas, e as demais viravam artigos da própria alteradora.
 - Correcao: em normas `papel = "alteradora"` só valem artigos em sequência (1, 2, 3...); o texto citado fica no
   artigo que o introduz. Teste test_alteradora_nao_cria_artigo_falso_com_texto_citado.
+
+## 2026-11-28 - M17 - métrica de recuperação variava entre execuções
+- Sintoma: o mesmo código dava hit@1 0,36 ou 0,39 (q01 em 1º ou 2º) conforme a execução.
+- Causa: ordem de `set` (muda com PYTHONHASHSEED) em dois pontos: os sinônimos SKOS acrescentados à consulta
+  (Expansor.termos — o texto do embedding mudava) e o "art. N" sem norma citada (por_referencia percorria todas as
+  normas em ordem aleatória). Comparações de hoje na casa de uma pergunta (±0,03) podem ter sido ruído disso.
+- Correcao: ordem fixa (conceitos ordenados; normas por hierarquia, principal antes de alteradora, vigente antes de
+  revogada). Igual em 4 sementes; teste test_referencia_sem_norma_prefere_lei_e_ordem_estavel.
+
+## 2026-11-28 - M18 - lacunas que o gabarito não pegava
+- Sintoma: "O art. 38 da LOAS ainda está em vigor?" trazia o art. 38 da Lei 8.213; "Qual lei incluiu o auxílio-inclusão?"
+  não tinha a resposta no contexto do LLM.
+- Causa: "LOAS" não era reconhecida como Lei 8.742 e "em vigor" não ativava a camada histórica; a lei que incluiu o
+  dispositivo só existe na nota de alteração, que sai do texto.
+- Correcao: apelidos de normas (LOAS, Lei de Benefícios, RPS, Reforma da Previdência...; "BPC/LOAS" é o benefício,
+  não a lei), gatilhos de vigência ("em vigor", "ainda vale"; "vigente" não), notas no contexto do LLM ("Histórico do
+  dispositivo"), 12 perguntas propostas (p01-p12) para Livros, BPC, ACP, alteradoras, histórico, revogado e norma sem
+  texto. Os ids n01-n08 já eram das não respondíveis (colisão evitada).

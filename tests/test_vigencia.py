@@ -167,3 +167,34 @@ def test_infralegal_abaixo_da_lei_e_sem_desconto_quando_citado():
     cs = chunking.gerar_chunks([sum340, l340])
     assert referencias("o que diz a Súmula 340?", cs)[0] == {"SUM-STJ-340-2007"}
     assert referencias("o que diz a Lei 340?", cs)[0] == {"LEI-340-1990"}
+
+
+def test_apelido_de_norma_e_pergunta_de_vigencia():
+    from previdia.indice import referencias
+    cs = chunking.gerar_chunks([_doc("LEI-8742-1993", "Lei", "8.742", 1993, TEXTO),
+                                _doc("LEI-8213-1991", "Lei", "8.213", 1991, TEXTO)])
+    assert referencias("o art. 38 da LOAS ainda está em vigor?", cs) == ({"LEI-8742-1993"}, "38")
+    assert referencias("Quem tem direito ao BPC/LOAS?", cs)[0] == set()
+    assert vigencia.pede_historico("O art. 38 da LOAS ainda está em vigor?")
+    assert vigencia.pede_historico("esse artigo ainda vale?") and not vigencia.pede_historico("qual a carência?")
+    assert not vigencia.pede_historico("qual a regra vigente de carência?")
+
+
+def test_notas_do_dispositivo_vao_para_o_contexto_do_llm():
+    from previdia.rag import contexto
+    texto = "Art. 1º Primeiro.\nArt. 2º Segundo.\nArt. 26-A. Terá direito ao auxílio-inclusão. (Incluído pela Lei nº 14.176, de 2021)\n"
+    cs = chunking.gerar_chunks([_doc("LEI-8742-1993", "Lei", "8.742", 1993, texto)])
+    b = Buscador(cs, CodificadorLSA())
+    ctx = contexto([r for r in b.buscar("auxílio-inclusão", 3, expandir=False) if r.chunk.artigo == "26-A"])
+    assert "Histórico do dispositivo: (Incluído pela Lei nº 14.176, de 2021)" in ctx
+    assert "14.176" not in next(c for c in cs if c.artigo == "26-A").texto_indexado  # fora do embedding
+
+
+def test_referencia_sem_norma_prefere_lei_e_ordem_estavel():
+    lei = _doc("LEI-8213-1991", "Lei", "8.213", 1991, TEXTO)
+    port = _doc("PORT-991-2022", "Portaria", "991", 2022, TEXTO)
+    cs = chunking.gerar_chunks([port, lei])
+    b = Buscador(cs, CodificadorLSA())
+    b.pesos_tipo = {"Portaria": 0.8}
+    ordem = [b.chunks[i].norma_id for i, _ in b.por_referencia("o que diz o art. 2?")]
+    assert ordem[0] == "LEI-8213-1991" and ordem == [b.chunks[i].norma_id for i, _ in b.por_referencia("o art. 2?")]

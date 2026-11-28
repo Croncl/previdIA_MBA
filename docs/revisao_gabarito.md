@@ -635,3 +635,23 @@ Hoje aceita: `IN-128-2022` art. (qualquer) · posição na busca (índice atual)
 
 - [x] restringir artigos esperados a: `IN-128-2022` art. 550, 552 — art. 550: 'será considerada como DER a data de solicitação do correspondente benefício ou serviço'; art. 552: documentação incompleta não impede o requerimento. Hoje aceita QUALQUER artigo da IN 128.
 - [x] revisada
+
+## Perguntas novas propostas
+
+O gabarito original cobre quase só as leis principais (31 de 33 respondíveis). Estas cobrem o que entrou depois
+— Livros, Portarias do BPC, ACPs, normas alteradoras, camada histórica, dispositivo revogado — e uma não
+respondível nova (norma cadastrada sem texto). Conferidas no índice: o artigo esperado existe e contém a
+palavra-chave (no texto ou na nota de alteração). Marque as que entram e rode o script.
+
+- [x] incluir `p01` [recurso] Qual o prazo para o segurado interpor recurso contra decisão do INSS? → esperado: IN-128-2022 art. 580; aceita também DEC-3048-1999 art. 305 · posição hoje: 2
+- [x] incluir `p02` [bpc] A reavaliação biopsicossocial do BPC pode ser feita por telemedicina? → esperado: PCONJ-33-2025 art. 2; aceita também LEI-8742-1993 art. 40-B · posição hoje: 6 — o art. 2º fica em 6º lugar hoje: mede uma fraqueza real da busca
+- [x] incluir `p03` [bpc] O que acontece com o BPC se o beneficiário não agendar a reavaliação biopsicossocial? → esperado: PCONJ-33-2025 art. 9, 10 · posição hoje: 1
+- [x] incluir `p04` [reabilitacao] Quando o Programa de Reabilitação Profissional é considerado concluído? → esperado: PORT-999-2022 art. 49; aceita também DEC-3048-1999 art. 140 · posição hoje: 3
+- [x] incluir `p05` [acp] Qual ação civil pública trata da pensão do soldado da borracha (seringueiro)? → esperado: PCONJ-94-2024 art. (qualquer) · posição hoje: 2 — fraca: ACPs não têm número de artigo, aceita qualquer trecho do Livro XII
+- [x] incluir `p06` [alteracao] Qual lei incluiu o auxílio-inclusão na LOAS? → esperado: LEI-8742-1993 art. 26-A; aceita também LEI-14176-2021 art. 1 · posição hoje: 4 — a resposta (Lei 14.176) está na nota de alteração, que agora vai para o contexto do LLM
+- [x] incluir `p07` [segurado_especial] A partir de 2023, como se comprova a atividade do segurado especial? → esperado: IN-128-2022 art. 117; aceita também LEI-8213-1991 art. 38-B, DEC-3048-1999 art. 19-D · posição hoje: 2
+- [x] incluir `p08` [historico] Em 2016, segundo a IN 77, qual era a data de entrada do requerimento considerada pelo INSS? → esperado: IN-77-2015 art. 669 · posição hoje: 1 — testa a camada histórica (IN 77 revogada, com aviso)
+- [x] incluir `p09` [dispositivo_revogado] O art. 38 da LOAS ainda está em vigor? → esperado: LEI-8742-1993 art. 38 · posição hoje: 1 — testa dispositivo revogado + apelido 'LOAS'
+- [x] incluir `p10` [acumulacao] Quais benefícios podem ser acumulados com o auxílio-acidente? → esperado: IN-128-2022 art. 648; aceita também LEI-8213-1991 art. 86, PORT-994-2022 art. 6 · posição hoje: 1
+- [x] incluir `p11` [contagem_reciproca] O que é a Certidão de Tempo de Contribuição (CTC) emitida pelo INSS? → esperado: IN-128-2022 art. 511; aceita também LEI-8213-1991 art. 96 · posição hoje: 1
+- [x] incluir `p12` [norma_sem_texto] O que diz a IN 45/2010 sobre a carência? → esperado: — (deve se abster) · posição hoje: — — IN 45 cadastrada sem texto: o sistema deve dizer que não encontrou, não responder pela IN 77

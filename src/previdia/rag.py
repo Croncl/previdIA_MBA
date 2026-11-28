@@ -121,7 +121,8 @@ def contexto(resultados: list[Resultado], max_car: int = 1400) -> str:
         cab = f"[{i}] {c.rotulo()}" + (f" | {c.hierarquia}" if c.hierarquia else "")
         if not getattr(c, "vigente", True):  # o modelo precisa saber que é regra antiga
             cab += f" | REVOGADA{' pela ' + c.revogada_por if c.revogada_por else ''} (regra da época)"
-        blocos.append(f"{cab}\n{c.texto[:max_car]}")
+        hist = "; ".join(" ".join(n.split()) for n in dict.fromkeys(c.notas))[:300] if c.notas else ""
+        blocos.append(f"{cab}\n{c.texto[:max_car]}" + (f"\nHistórico do dispositivo: {hist}" if hist else ""))
     return "\n\n".join(blocos)
 
 

@@ -21,7 +21,9 @@ RX_HISTORICO = re.compile(
     r"\bna época\b|\bà época\b|\ba época\b|\bépoca d[oa]\b|\bnaquela época\b|"
     r"\bredação (?:anterior|antiga|original)\b|\bregra antiga\b|\bantes da (?:IN|instrução normativa) 128\b|"
     r"\b(?:IN|instru[çc][ãa]o normativa)\s*(?:n[º°o.]*\s*)?(?:77|45|20|11)\b|"
-    r"\brevogad[ao]s?\b|\bhist[óo]ric[oa]\b|\bdireito adquirido\b|\btempus regit\b",
+    r"\brevogad[ao]s?\b|\brevoga[çc][ãa]o\b|\bhist[óo]ric[oa]\b|\bdireito adquirido\b|\btempus regit\b|"
+    r"\bem vigor\b|\bainda vale\b|\bainda est[áa] valendo\b|\bvig[êe]ncia\b",  # "vigente" fica de fora:
+    # "qual a regra vigente?" pede a regra ATUAL, não a camada histórica
     re.IGNORECASE)
 
 

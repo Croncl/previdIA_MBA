@@ -237,3 +237,17 @@ def test_interpretar_saida_coerencia_e_pensamento():
     assert not enc
     enc, resp, usados, _ = interpretar_saida("<think>raciocínio longo</think>A carência é X [1].", "texto")
     assert enc and "raciocínio" not in resp and usados == [1]
+
+
+def test_aplicar_revisao_inclui_perguntas_propostas():
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location(
+        "rev", Path(__file__).resolve().parents[1] / "scripts/aplicar_revisao_gabarito.py")
+    rev = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rev)
+    _, gerais = rev.ler_revisao("## Perguntas novas propostas\n- [x] incluir `p01` x\n- [ ] incluir `p02` y\n")
+    itens = [{"id": "q01"}, {"id": "n01"}]  # n01 = não respondível já existente: não pode colidir
+    rev.aplicar(itens, {}, gerais)
+    ids = [i["id"] for i in itens]
+    assert "p01" in ids and "p02" not in ids and itens[-1]["origem"] == "proposta_aprovada" and len(ids) == 3

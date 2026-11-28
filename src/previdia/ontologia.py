@@ -388,7 +388,7 @@ class Expansor:
 
     def termos(self, pergunta: str) -> list[str]:
         extras = []
-        for cid in conceitos_do_texto(pergunta):
+        for cid in sorted(conceitos_do_texto(pergunta)):  # ordem fixa: o texto da consulta (e o embedding) não varia
             d = TAXONOMIA[cid]
             extras += [d["pref"], *d["alt"]]
         return list(dict.fromkeys(extras))
