@@ -1,0 +1,47 @@
+"""Atalhos de ponta a ponta usados pelos scripts, pelo notebook e pelo Gradio."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from . import chunking, corpus, ontologia
+from .config import CFG
+from .embeddings import criar_codificador
+from .indice import Buscador
+from .rag import RAG
+
+
+def construir(estrategia: str = "artigo", emb: str | None = None, docs: list[dict] | None = None,
+              pasta_indice: Path | None = None, salvar: bool = True):
+    """documentos JSON -> chunks -> embeddings -> FAISS + BM25 -> ontologia. Devolve (chunks, buscador, grafo)."""
+    docs = docs if docs is not None else corpus.carregar_documentos()
+    if not docs:
+        raise FileNotFoundError("Nenhum documento em data/normativos/*/documentos. Rode scripts/baixar_corpus.py")
+    chunks = chunking.gerar_chunks(docs, estrategia)
+    cod = criar_codificador(emb or CFG.emb_modelo)
+    buscador = Buscador(chunks, cod, expansor=ontologia.Expansor())
+    buscador.pesos_tipo, buscador.max_por_norma = CFG.pesos_tipo, CFG.max_por_norma
+    try:
+        fontes = corpus.carregar_fontes()
+    except FileNotFoundError:
+        fontes = []
+    grafo = ontologia.construir(chunks, fontes)
+    if salvar:
+        chunking.salvar_chunks(chunks, CFG.arq_chunks)
+        buscador.salvar(pasta_indice or CFG.dir_indice)
+        ontologia.salvar(grafo, CFG.arq_ontologia)
+    return chunks, buscador, grafo
+
+
+def carregar(pasta_indice: Path | None = None, llm=None, limiar: float | None = None):
+    """Abre o índice salvo + ontologia. Devolve (rag, grafo)."""
+    pasta = pasta_indice or CFG.dir_indice
+    meta = json.loads((pasta / "indice_meta.json").read_text(encoding="utf-8"))
+    cod = criar_codificador(meta["codificador"])
+    buscador = Buscador.carregar(pasta, cod, expansor=ontologia.Expansor())
+    buscador.pesos_tipo, buscador.max_por_norma = CFG.pesos_tipo, CFG.max_por_norma
+    grafo = ontologia.carregar(CFG.arq_ontologia) if CFG.arq_ontologia.exists() else None
+    calib = CFG.dir_resultados / "limiar.json"
+    if limiar is None:
+        limiar = json.loads(calib.read_text())["limiar"] if calib.exists() else CFG.limiar_abstencao
+    return RAG(buscador, llm, k=CFG.k, limiar=limiar), grafo

@@ -1,0 +1,394 @@
+# Manifesto de FONTES do corpus (o que baixar). O manifesto de PROCESSAMENTO (hash, data) é data/manifesto.json.
+# Fonte oficial preferida: Planalto (texto compilado) para leis/decretos; DOU (in.gov.br) para atos do INSS.
+# Para acrescentar uma norma: copie um bloco [[norma]], ajuste os campos e rode `python scripts/baixar_corpus.py`.
+# Documentos que você já tem (ex.: PDF da IN 128 do legalNLP): coloque em data/normativos/<norma_id>/originais/
+# e deixe url = "" (o script só registra no manifesto).
+#
+# urn = identificador LexML (padrão brasileiro de identificação de normas): urn:lex:br:<autoridade>:<tipo>:<data>;<numero>
+# tema = macrotema da taxonomia (usado na ontologia e na análise de tópicos)
+
+[[norma]]
+norma_id = "LEI-8213-1991"
+tipo = "Lei"
+numero = "8.213"
+ano = 1991
+data = "1991-07-24"
+titulo = "Planos de Benefícios da Previdência Social"
+urn = "urn:lex:br:federal:lei:1991-07-24;8213"
+url = "https://www.planalto.gov.br/ccivil_03/leis/l8213cons.htm"
+tema = ["beneficios", "custeio_segurados"]
+
+[[norma]]
+norma_id = "LEI-8212-1991"
+tipo = "Lei"
+numero = "8.212"
+ano = 1991
+data = "1991-07-24"
+titulo = "Organização da Seguridade Social e Plano de Custeio"
+urn = "urn:lex:br:federal:lei:1991-07-24;8212"
+url = "https://www.planalto.gov.br/ccivil_03/leis/l8212cons.htm"
+tema = ["custeio_segurados"]
+
+[[norma]]
+norma_id = "DEC-3048-1999"
+tipo = "Decreto"
+numero = "3.048"
+ano = 1999
+data = "1999-05-06"
+titulo = "Regulamento da Previdência Social"
+urn = "urn:lex:br:federal:decreto:1999-05-06;3048"
+url = "https://www.planalto.gov.br/ccivil_03/decreto/d3048.htm"
+tema = ["beneficios", "custeio_segurados", "processo_administrativo"]
+regulamenta = ["LEI-8213-1991", "LEI-8212-1991"]
+
+[[norma]]
+norma_id = "EC-103-2019"
+tipo = "Emenda Constitucional"
+numero = "103"
+ano = 2019
+data = "2019-11-12"
+titulo = "Reforma da Previdência"
+urn = "urn:lex:br:federal:emenda.constitucional:2019-11-12;103"
+url = "https://www.planalto.gov.br/ccivil_03/constituicao/emendas/emc/emc103.htm"
+tema = ["beneficios", "regras_transicao"]
+
+[[norma]]
+norma_id = "DEC-10410-2020"
+tipo = "Decreto"
+numero = "10.410"
+ano = 2020
+data = "2020-06-30"
+titulo = "Altera o Regulamento da Previdência Social (adequação à EC 103/2019)"
+urn = "urn:lex:br:federal:decreto:2020-06-30;10410"
+url = "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2020/decreto/d10410.htm"
+tema = ["beneficios", "regras_transicao"]
+
+[[norma]]
+norma_id = "LEI-8742-1993"
+tipo = "Lei"
+numero = "8.742"
+ano = 1993
+data = "1993-12-07"
+titulo = "Lei Orgânica da Assistência Social (LOAS / BPC)"
+urn = "urn:lex:br:federal:lei:1993-12-07;8742"
+url = "https://www.planalto.gov.br/ccivil_03/leis/l8742.htm"
+tema = ["assistencial_bpc"]
+
+[[norma]]
+norma_id = "DEC-6214-2007"
+tipo = "Decreto"
+numero = "6.214"
+ano = 2007
+data = "2007-09-26"
+titulo = "Regulamenta o Benefício de Prestação Continuada"
+urn = "urn:lex:br:federal:decreto:2007-09-26;6214"
+url = "https://www.planalto.gov.br/ccivil_03/_ato2007-2010/2007/decreto/d6214.htm"
+tema = ["assistencial_bpc"]
+regulamenta = ["LEI-8742-1993"]
+
+[[norma]]
+norma_id = "LEI-13846-2019"
+tipo = "Lei"
+numero = "13.846"
+ano = 2019
+data = "2019-06-18"
+titulo = "Programa Especial para Análise de Benefícios com Indícios de Irregularidade"
+urn = "urn:lex:br:federal:lei:2019-06-18;13846"
+url = "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2019/lei/l13846.htm"
+tema = ["processo_administrativo", "manutencao_beneficios"]
+
+[[norma]]
+norma_id = "LEI-13135-2015"
+tipo = "Lei"
+numero = "13.135"
+ano = 2015
+data = "2015-06-17"
+titulo = "Altera regras de pensão por morte e auxílio-doença"
+urn = "urn:lex:br:federal:lei:2015-06-17;13135"
+url = "https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2015/lei/l13135.htm"
+tema = ["beneficios"]
+
+[[norma]]
+norma_id = "LEI-10666-2003"
+tipo = "Lei"
+numero = "10.666"
+ano = 2003
+data = "2003-05-08"
+titulo = "Aposentadoria especial do cooperado; perda da qualidade de segurado"
+urn = "urn:lex:br:federal:lei:2003-05-08;10666"
+url = "https://www.planalto.gov.br/ccivil_03/leis/2003/l10.666.htm"
+tema = ["beneficios"]
+
+[[norma]]
+norma_id = "LEI-9876-1999"
+tipo = "Lei"
+numero = "9.876"
+ano = 1999
+data = "1999-11-26"
+titulo = "Fator previdenciário e cálculo do benefício"
+urn = "urn:lex:br:federal:lei:1999-11-26;9876"
+url = "https://www.planalto.gov.br/ccivil_03/leis/l9876.htm"
+tema = ["beneficios", "calculo"]
+
+[[norma]]
+norma_id = "LC-142-2013"
+tipo = "Lei Complementar"
+numero = "142"
+ano = 2013
+data = "2013-05-08"
+titulo = "Aposentadoria da pessoa com deficiência no RGPS"
+urn = "urn:lex:br:federal:lei.complementar:2013-05-08;142"
+url = "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp142.htm"
+tema = ["beneficios"]
+
+[[norma]]
+norma_id = "IN-128-2022"
+tipo = "Instrução Normativa"
+numero = "128"
+ano = 2022
+data = "2022-03-28"
+titulo = "IN PRES/INSS nº 128/2022 - regras, procedimentos e rotinas de benefícios"
+urn = "urn:lex:br:instituto.nacional.seguro.social:instrucao.normativa:2022-03-28;128"
+# Fonte: Portal IN do INSS (texto CONSOLIDADO, com as alterações até a IN mais recente; redação antiga em <del>,
+# removida na ingestão, e notas "(alterado pela IN nº ...)" viram evidência na ontologia). O portal é Angular:
+# precisa de navegador (pip install playwright && python -m playwright install firefox).
+# O DOU (in.gov.br) devolve 404 para robôs e só tem o texto ORIGINAL de 2022.
+url = "https://portalin.inss.gov.br/in"
+navegador = true
+tema = ["beneficios", "processo_administrativo", "manutencao_beneficios"]
+disciplina = ["LEI-8213-1991", "DEC-3048-1999"]
+
+# ---- Acrescente aqui (sugestões; confirme número e URL no DOU antes de usar) ----
+# Portarias DIRBEN/INSS que complementam a IN 128 (Livros), portarias conjuntas, ofícios-circulares, notas técnicas.
+# Documentos NÃO articulados (notas técnicas, ofícios) são aceitos: o chunking cai para janelas de parágrafos.
+
+# ---- Normas Procedimentais em Matéria de Benefícios (Livros I a XII), complementares à IN 128 ----
+# Portal IN do INSS: texto consolidado pelo próprio INSS (data de atualização no topo de cada página).
+
+[[norma]]
+norma_id = "PORT-990-2022"
+tipo = "Portaria"
+numero = "990"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 990/2022 - Livro I: cadastro, administração e retificação de informações dos segurados e beneficiários"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;990"
+url = "https://portalin.inss.gov.br/portaria990"
+navegador = true
+tema = ["custeio_segurados"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-991-2022"
+tipo = "Portaria"
+numero = "991"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 991/2022 - Livro II: reconhecimento de benefícios do RGPS"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;991"
+url = "https://portalin.inss.gov.br/portaria991"
+navegador = true
+tema = ["beneficios"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-992-2022"
+tipo = "Portaria"
+numero = "992"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 992/2022 - Livro III: manutenção de benefícios e serviços do RGPS"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;992"
+url = "https://portalin.inss.gov.br/portaria992"
+navegador = true
+tema = ["manutencao_beneficios"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-993-2022"
+tipo = "Portaria"
+numero = "993"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 993/2022 - Livro IV: processo administrativo previdenciário"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;993"
+url = "https://portalin.inss.gov.br/portaria993"
+navegador = true
+tema = ["processo_administrativo"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-994-2022"
+tipo = "Portaria"
+numero = "994"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 994/2022 - Livro V: acumulação de benefícios"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;994"
+url = "https://portalin.inss.gov.br/portaria994"
+navegador = true
+tema = ["beneficios", "manutencao_beneficios"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-995-2022"
+tipo = "Portaria"
+numero = "995"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 995/2022 - Livro VI: acordos internacionais"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;995"
+url = "https://portalin.inss.gov.br/portaria995"
+navegador = true
+tema = ["beneficios"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-996-2022"
+tipo = "Portaria"
+numero = "996"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 996/2022 - Livro VII: recursos"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;996"
+url = "https://portalin.inss.gov.br/portaria996"
+navegador = true
+tema = ["processo_administrativo"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-997-2022"
+tipo = "Portaria"
+numero = "997"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 997/2022 - Livro VIII: revisão de benefícios"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;997"
+url = "https://portalin.inss.gov.br/portaria997"
+navegador = true
+tema = ["manutencao_beneficios", "processo_administrativo"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-998-2022"
+tipo = "Portaria"
+numero = "998"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 998/2022 - Livro IX: compensação previdenciária"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;998"
+url = "https://portalin.inss.gov.br/portaria998"
+navegador = true
+tema = ["beneficios"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-999-2022"
+tipo = "Portaria"
+numero = "999"
+ano = 2022
+data = "2022-03-28"
+titulo = "Portaria DIRBEN/INSS nº 999/2022 - Livro X: reabilitação profissional"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2022-03-28;999"
+url = "https://portalin.inss.gov.br/portaria999"
+navegador = true
+tema = ["beneficios"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PORT-1208-2024"
+tipo = "Portaria"
+numero = "1.208"
+ano = 2024
+data = "2024-05-29"
+titulo = "Portaria DIRBEN/INSS nº 1.208/2024 - Livro XI: Serviço Social"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2024-05-29;1208"
+url = "https://portalin.inss.gov.br/portaria1208"
+navegador = true
+tema = ["beneficios", "assistencial_bpc"]
+disciplina = ["IN-128-2022"]
+
+[[norma]]
+norma_id = "PCONJ-94-2024"
+tipo = "Portaria Conjunta"
+numero = "94"
+ano = 2024
+data = "2024-06-03"
+titulo = "Portaria Conjunta DIRBEN/PFE/INSS nº 94/2024 - Livro XII: cumprimento de Ações Civis Públicas"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria.conjunta:2024-06-03;94"
+url = "https://portalin.inss.gov.br/portaria94"
+navegador = true
+tema = ["beneficios", "processo_administrativo"]
+disciplina = ["IN-128-2022"]
+
+# ---- BPC/LOAS: portarias conjuntas ----
+[[norma]]
+norma_id = "PCONJ-34-2025"
+tipo = "Portaria Conjunta"
+numero = "34"
+ano = 2025
+data = "2025-10-09"
+titulo = "Portaria Conjunta MDS/INSS nº 34/2025 - requerimento, concessão, manutenção e revisão do BPC"
+urn = "urn:lex:br:federal:portaria.conjunta:2025-10-09;34"
+# PDF oficial no gov.br/inss (DOU nº 194, de 10/10/2025, Seção 1, p. 58-60). Revogou as Portarias Conjuntas
+# 3/2018, 7/2020, 14/2021, 18/2021 e 28/2024.
+url = "https://www.gov.br/inss/pt-br/centrais-de-conteudo/legislacao/portarias-conjuntas/2025/ptcj34mds-inss.pdf"
+tema = ["assistencial_bpc"]
+disciplina = ["LEI-8742-1993", "DEC-6214-2007"]
+
+[[norma]]
+norma_id = "PCONJ-33-2025"
+tipo = "Portaria Conjunta"
+numero = "33"
+ano = 2025
+data = "2025-08-05"
+titulo = "Portaria Conjunta MDS/MPS/INSS nº 33/2025 - reavaliação bienal biopsicossocial do BPC (art. 21 da LOAS)"
+urn = "urn:lex:br:federal:portaria.conjunta:2025-08-05;33"
+# Texto ORIGINAL do DOU Seção 1 nº 148, de 07/08/2025, p. 17-18, pelo sistema alternativo de pesquisa da Imprensa
+# Nacional (o portal do DOU em in.gov.br estava em manutenção e devolvia 404).
+url = "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?jornal=515&pagina=17&data=07/08/2025"
+dou = { data = "07/08/2025", paginas = [17, 18], ancora = "PORTARIA CONJUNTA MDS/MPS/INSS Nº 33" }
+tema = ["assistencial_bpc"]
+disciplina = ["LEI-8742-1993", "DEC-6214-2007"]
+
+[[norma]]
+norma_id = "PORT-1919-2026"
+tipo = "Portaria"
+numero = "1.919"
+ano = 2026
+data = "2026-01-12"
+titulo = "Portaria PRES/INSS nº 1.919/2026 - fila nacional do Programa de Gerenciamento de Benefícios (PGB)"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2026-01-12;1919"
+# Ato de gestão (fila e produtividade de servidores), não cria nem muda direito do segurado. Publicada no DOU de
+# 13/01/2026 (p. 47) e REPUBLICADA por incorreção no DOU Seção 1 de 14/01/2026, p. 74-75 — é a versão usada aqui.
+# Alterada pelas Portarias PRES/INSS 1.930/2026 e 1.934/2026 (abaixo): este texto NÃO está consolidado.
+url = "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?jornal=515&pagina=74&data=14/01/2026"
+dou = { data = "14/01/2026", paginas = [74, 75], ancora = "PORTARIA PRES/INSS Nº 1.919" }
+obs = "texto original do DOU; ver alterações PORT-1930-2026 e PORT-1934-2026"
+tema = ["processo_administrativo"]
+
+[[norma]]
+norma_id = "PORT-1930-2026"
+tipo = "Portaria"
+numero = "1.930"
+ano = 2026
+data = "2026-03-02"
+titulo = "Portaria PRES/INSS nº 1.930/2026 - altera a Portaria PRES/INSS nº 1.919/2026 (fila nacional do PGB)"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2026-03-02;1930"
+# DOU Seção 1 de 04/03/2026, p. 121 (sistema alternativo de pesquisa da Imprensa Nacional).
+url = "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?jornal=515&pagina=121&data=04/03/2026"
+dou = { data = "04/03/2026", paginas = [121, 122], ancora = "PORTARIA PRES/INSS Nº 1.930" }
+tema = ["processo_administrativo"]
+
+[[norma]]
+norma_id = "PORT-1934-2026"
+tipo = "Portaria"
+numero = "1.934"
+ano = 2026
+data = "2026-03-13"
+titulo = "Portaria PRES/INSS nº 1.934/2026 - altera a Portaria PRES/INSS nº 1.919/2026 (fila nacional do PGB)"
+urn = "urn:lex:br:instituto.nacional.seguro.social:portaria:2026-03-13;1934"
+# DOU Seção 1 de 16/03/2026, p. 121.
+url = "https://pesquisa.in.gov.br/imprensa/jsp/visualiza/index.jsp?jornal=515&pagina=121&data=16/03/2026"
+dou = { data = "16/03/2026", paginas = [121], ancora = "PORTARIA PRES/INSS Nº 1.934" }
+tema = ["processo_administrativo"]

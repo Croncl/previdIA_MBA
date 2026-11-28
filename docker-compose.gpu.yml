@@ -1,0 +1,14 @@
+# Sobreposição para GPU NVIDIA (ex.: RTX 4050 6 GB). Requer NVIDIA Container Toolkit no host.
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d ollama
+# Com 6 GB de VRAM + 16 GB de RAM, o Ollama divide as camadas entre GPU e CPU automaticamente;
+# modelos MoE (gpt-oss:20b, lfm2.5:24b) ficam utilizáveis porque só ~2-4 B parâmetros estão ativos por token.
+services:
+  ollama:
+    mem_limit: 14g
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

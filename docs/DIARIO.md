@@ -7,3 +7,51 @@ Modelo de bloco:
 - Causa: ...
 - Correcao: ...
 ```
+
+## 2026-11-27 - M00 - projeto reescrito como previdia (substitui src/inss_iag)
+- Sintoma: desenho anterior (inss_iag, sem Docker, ciclo/hitl/cenarios) não cobria FAISS, ontologia nem container.
+- Causa: mudança de escopo da atividade (ver PREVIDIA_CONTEXTO_v2.md e docs/DECISOES.md D-01 a D-11).
+- Correcao: pacote src/previdia; o código antigo fica no histórico do Git.
+
+## 2026-11-28 - M01 - app Gradio não subia: theme em launch()
+- Sintoma: `TypeError: Blocks.launch() got an unexpected keyword argument 'theme'` no Gradio 5.
+- Causa: `theme=` no launch() é API do Gradio 6; no 5 vai em gr.Blocks(). requirements aceitava as duas.
+- Correcao: detecta a versão (GR6) e passa theme/Chatbot(type) no lugar certo; requirements `gradio>=5.0,<7`.
+  Testado: HTTP 200 com Gradio 5.50 e 6.32.
+
+## 2026-11-28 - M02 - fonte duplicada na resposta do agente
+- Sintoma: com gpt-oss:20b a resposta trazia "Fonte: ..." escrito pelo modelo + a fonte anexada pelo sistema.
+- Causa: o modelo ignora a regra "não escreva a fonte" do prompt.
+- Correcao: guardrail_saida remove linhas "Fonte:" do modelo (só o sistema cita, D-08); teste
+  test_fonte_escrita_pelo_modelo_e_removida.
+
+## 2026-11-28 - M03 - Livro XII (ACPs) descartado pelo chunking
+- Sintoma: Portaria Conjunta 94/2024 com 69 mil caracteres gerava 22 trechos (25% do texto).
+- Causa: após o último artigo, tudo a partir de um título (Seção/Livro) era cortado; o Livro XII lista ações civis
+  públicas sem "Art.".
+- Correcao: `_blocos_fora_de_artigo` -> trechos `anexo` com hierarquia (exige rótulo ou frase com pontuação). As 120
+  ACPs entram; test_texto_fora_de_artigo_vira_anexo_com_hierarquia.
+
+## 2026-11-28 - M04 - artigo cortado por "Seção III, especialmente..."
+- Sintoma: Lei 8.213 art. 44 sem o § 2º.
+- Causa: a quebra de linha do Planalto deixa "Seção III, especialmente no art. 33" no início da linha e
+  RX_HIERARQUIA tratava como título, encerrando o artigo.
+- Correcao: lookahead no RX_HIERARQUIA (só fim de linha, travessão, parêntese ou palavra em caixa alta depois do
+  numeral); test_frase_quebrada_com_secao_nao_corta_artigo.
+
+## 2026-11-28 - M05 - IN 128 do DOU 404 / Portal IN vazio
+- Sintoma: URL do DOU no fontes.toml dava 404; portalin.inss.gov.br baixava 1,7 KB.
+- Causa: DOU bloqueia robôs (inclusive Firefox headless); o Portal IN é Angular.
+- Correcao: `navegador = true` + `corpus.baixar_renderizado` (Playwright). DOU: download manual.
+
+## 2026-11-28 - M06 - "bloqueio de robôs" do DOU era manutenção
+- Sintoma: toda URL do in.gov.br/web/dou devolvia a mesma página 404 (134 KB), inclusive no Firefox headless.
+- Causa: o portal estava em manutenção (aviso da Imprensa Nacional); não era bloqueio.
+- Correcao: `corpus.baixar_dou` usa o sistema alternativo (pesquisa.in.gov.br): PDF por página + `recortar_ato_dou`.
+  Portaria Conjunta 33/2025 (15 artigos) e Portaria 1.919/2026 baixadas sem intervenção manual.
+
+## 2026-11-28 - M07 - Portaria 1.919/2026 do dia errado
+- Sintoma: o texto de 13/01/2026 diferia do citado pela Portaria 1.930 ("republicada ... em 14 de janeiro").
+- Causa: o ato foi republicado por incorreção; a 1ª busca achou a edição original.
+- Correcao: fontes.toml aponta para a republicação (DOU 14/01/2026, p. 74-75). Diferenças reais: filas do art. 2º,
+  § 3º e art. 4º.

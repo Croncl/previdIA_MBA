@@ -1,0 +1,292 @@
+"""Etapa 5 (chunking): segmentação pela ESTRUTURA NORMATIVA, com fallback para documentos não articulados.
+
+Estratégias (comparadas no notebook, seção 5):
+  "artigo"  (padrão) 1 chunk = 1 artigo (caput + §§ + incisos). Unidade de sentido jurídico e de citação.
+            Artigo longo (> max_car) é dividido nas fronteiras de § / inciso, repetindo o caput como contexto.
+  "janela"  (baseline do template) janelas de tamanho fixo com sobreposição, sem olhar a estrutura.
+  Documento sem "Art." (nota técnica, ofício): janelas de parágrafos (o fallback acontece sozinho).
+
+Cada chunk leva um cabeçalho de contexto ("Lei 8.213/1991 > Capítulo II > Seção V > Art. 25") que entra no
+texto indexado: melhora a busca de perguntas que citam a norma e permite a citação exata pelo sistema.
+"""
+from __future__ import annotations
+
+import json
+import re
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+from .limpeza import mascarar_pii, normalizar, separar_notas
+
+MAX_CAR = 1600   # ~400 tokens: cabe na janela de 512 tokens do e5 com folga para o cabeçalho
+MIN_CAR = 40       # janelas/preâmbulo
+MIN_CAR_ART = 12   # artigos curtos existem ("Art. 26. Independe de carência.")
+MIN_CAR_ANEXO = 40  # texto sob um título/seção que não é artigo (ex.: lista de ACPs do Livro XII do INSS)
+
+# "Art. 25.", "Art. 41-A.", "Art. 1º", "Art. 2o", "Art. 1.000." — só no início da linha e SEM aspas antes
+# (texto entre aspas é redação nova de OUTRA norma, ex.: EC 103 reescrevendo a Constituição)
+RX_ARTIGO = re.compile(r"^Art\.?\s*(\d{1,4}(?:\.\d{3})?)\s*(?:[ºo°])?\s*(-\s?[A-Z]{1,2})?\s*[\.\-–—]?\s*", re.M)
+# Cabeçalho de divisão: "CAPÍTULO II", "Subseção IV-A", "Seção Única", "LIVRO I - DOS ...", "Seção III (Redação...)".
+# O lookahead recusa linha que é continuação de frase quebrada ("Seção III, especialmente no art. 33 desta Lei"),
+# que antes cortava o artigo no meio.
+RX_HIERARQUIA = re.compile(r"^(T[ÍI]TULO|CAP[ÍI]TULO|Se[çc][ãa]o|SE[ÇC][ÃA]O|Subse[çc][ãa]o|SUBSE[ÇC][ÃA]O|LIVRO)\s+"
+                           r"([IVXLCDM]+(?:-[A-Z])?|[ÚU]NIC[OA]|[ÚUúu]nic[oa])"
+                           r"(?=\s*$|\s*[-–—:(]|\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{2,}).*$", re.M)
+# PDF: "CAPÍTULO I\nDAS ETAPAS DO BPC Art. 2º Constituem..." -> artigo colado no nome do capítulo (caixa alta)
+RX_ART_COLADO = re.compile(r"(?<=[A-ZÁÉÍÓÚÂÊÔÃÕÇ]{3}) +(?=Art\.\s*\d)")
+RX_RUIDO_ANEXO = re.compile(r"^\s*(?:[.\s]+|P[áa]gina \d+ de \d+|[A-ZÁÉÍÓÚÂÊÔÃÕÇ ,]{10,})\s*$")
+# texto corrido de verdade: rótulo ("Assunto: ...") ou frase terminada em pontuação. Título de divisão quebrado em
+# várias linhas ("Das\nAposentadorias por Tempo de Contribuição\ndo Segurado com\nDeficiência") não tem nenhum dos dois.
+RX_TEXTO_CORRIDO = re.compile(r"^[^\W\d][\w ]{1,30}:\s+\S|[.;:]\s*$", re.M)
+RX_SUBDIVISAO = re.compile(r"^(?:§\s*\d+|Par[áa]grafo [úu]nico|[IVXLCDM]+\s*[-–—])", re.M)
+
+
+@dataclass
+class Chunk:
+    chunk_id: str
+    norma_id: str
+    documento_id: str
+    tipo: str
+    numero: str
+    ano: int
+    artigo: str | None
+    dispositivo_id: str | None
+    hierarquia: str
+    pagina: int | None
+    texto: str                 # texto limpo exibido ao usuário (sem notas de alteração)
+    texto_indexado: str        # cabeçalho + texto: o que vira embedding e entra no BM25
+    notas: list = field(default_factory=list)  # "(Redação dada pela Lei nº ...)" -> evidência p/ ontologia
+    estrategia: str = "artigo"
+    parte: int = 1
+    url: str = ""
+    tema: list = field(default_factory=list)
+
+    def rotulo(self) -> str:
+        base = f"{self.tipo} {self.numero}/{self.ano}"
+        return f"{base}, art. {self.artigo}" if self.artigo else base
+
+
+def nome_norma(doc: dict) -> str:
+    return f"{doc['tipo']} {doc['numero']}/{doc['ano']}"
+
+
+def _numero_artigo(m: re.Match) -> str:
+    """'1.000' -> '1000'; '41' + '- A' -> '41-A'."""
+    return m.group(1).replace(".", "") + (m.group(2) or "").replace(" ", "")
+
+
+def _texto_com_paginas(doc: dict) -> tuple[str, list[tuple[int, int]]]:
+    """Concatena as páginas e guarda (offset_inicial, pagina) para recuperar a página de cada chunk."""
+    partes, mapa, pos = [], [], 0
+    for p in doc["paginas"]:
+        t = RX_ART_COLADO.sub("\n", normalizar(p["texto"]))
+        mapa.append((pos, p["pagina"]))
+        partes.append(t)
+        pos += len(t) + 2
+    return "\n\n".join(partes), mapa
+
+
+def _pagina(offset: int, mapa) -> int | None:
+    pag = None
+    for ini, p in mapa:
+        if ini <= offset:
+            pag = p
+        else:
+            break
+    return pag
+
+
+def _hierarquia_ate(texto: str, offset: int) -> str:
+    """Último Título/Capítulo/Seção antes do artigo (mantém só o nível mais recente de cada tipo)."""
+    niveis: dict[str, str] = {}
+    ordem = ["LIVRO", "TITULO", "CAPITULO", "SECAO", "SUBSECAO"]
+    for m in RX_HIERARQUIA.finditer(texto, 0, offset):
+        chave = (m.group(1).upper().replace("Í", "I").replace("Ç", "C").replace("Ã", "A"))
+        chave = "SUBSECAO" if chave.startswith("SUBSE") else "SECAO" if chave.startswith("SE") else chave
+        resto = texto[m.end(): m.end() + 200].lstrip("\n").split("\n", 1)[0].strip()
+        nome = resto.capitalize() if resto and not resto.startswith("Art") and len(resto) < 120 else ""
+        niveis[chave] = f"{m.group(1).capitalize()} {m.group(2)}" + (f" ({nome})" if nome else "")
+        for inferior in ordem[ordem.index(chave) + 1:]:  # abrir um capítulo zera a seção anterior
+            niveis.pop(inferior, None)
+    return " > ".join(niveis[k] for k in ordem if k in niveis)
+
+
+def _dividir_longo(texto: str, max_car: int) -> list[str]:
+    """Divide nas fronteiras de § / inciso; repete o caput (1ª linha) como contexto em cada parte."""
+    if len(texto) <= max_car:
+        return [texto]
+    cortes = [m.start() for m in RX_SUBDIVISAO.finditer(texto)] + [len(texto)]
+    caput = texto[: cortes[0]].strip() if cortes[0] > 0 else texto.split("\n", 1)[0]
+    partes, atual = [], caput
+    for a, b in zip(cortes, cortes[1:]):
+        bloco = texto[a:b].strip()
+        if len(atual) + len(bloco) + 1 > max_car and atual != caput:
+            partes.append(atual)
+            atual = caput[:300] + " (...)\n" + bloco
+        else:
+            atual = f"{atual}\n{bloco}"
+    partes.append(atual)
+    # bloco isolado ainda maior que o limite: corte por tamanho
+    final = []
+    for p in partes:
+        final += [p[i:i + max_car] for i in range(0, len(p), max_car)] if len(p) > max_car * 1.5 else [p]
+    return final
+
+
+def _blocos_fora_de_artigo(texto: str, ini: int, fim: int) -> list[tuple[int, str]]:
+    """Trechos entre um título/capítulo/seção e o próximo artigo que têm conteúdo próprio (não só o cabeçalho e o
+    nome da divisão). Ex.: Livro XII das Normas Procedimentais (ACPs, sem "Art."), anexos em texto corrido.
+    Devolve [(offset do cabeçalho, texto do bloco)]."""
+    trecho = texto[ini:fim]
+    cabs = list(RX_HIERARQUIA.finditer(trecho))
+    saida = []
+    for c, prox in zip(cabs, cabs[1:] + [None]):
+        bloco = trecho[c.start(): prox.start() if prox else len(trecho)].strip()
+        # descarta cabeçalho ("Seção I") + nome da divisão, notas de alteração, linhas de pontos do Planalto,
+        # "Página 2 de 17" e cabeçalho em caixa alta do PDF; sobra só texto corrido de verdade
+        corpo = separar_notas("\n".join(bloco.split("\n")[2:]))[0]
+        corpo = "\n".join(ln for ln in corpo.split("\n") if not RX_RUIDO_ANEXO.match(ln))
+        if len(corpo.strip()) >= MIN_CAR_ANEXO and RX_TEXTO_CORRIDO.search(corpo):
+            saida.append((ini + c.start(), bloco))
+    return saida
+
+
+def _janelas_paragrafos(texto: str, max_car: int) -> list[str]:
+    pedacos, atual = [], ""
+    for par in (x for x in texto.split("\n") if x.strip()):
+        if len(atual) + len(par) + 1 > max_car and atual:
+            pedacos.append(atual)
+            atual = par
+        else:
+            atual = f"{atual}\n{par}".strip()
+    if atual:
+        pedacos.append(atual)
+    return [p[i:i + max_car] for p in pedacos for i in range(0, len(p), max_car)]
+
+
+def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
+    texto, mapa = _texto_com_paginas(doc)
+    marcas = [m for m in RX_ARTIGO.finditer(texto)
+              if m.start() == 0 or texto[m.start() - 1] == "\n"]
+    if len(marcas) < 3:  # não é articulado: fallback
+        return chunks_por_janela(doc, estrategia="paragrafos")
+    saida: list[Chunk] = []
+    preambulo = texto[: marcas[0].start()]
+    h = RX_HIERARQUIA.search(preambulo)
+    fora = _blocos_fora_de_artigo(texto, h.start(), marcas[0].start()) if h else []
+    preambulo = (preambulo[: h.start()] if h else preambulo).strip()
+    if len(preambulo) > MIN_CAR:
+        saida += chunks_por_janela({**doc, "paginas": [{"pagina": 1, "texto": preambulo}]}, estrategia="ementa")
+    vistos: dict[str, int] = {}
+    n_anexo = 0
+
+    def anexos(blocos):
+        nonlocal n_anexo
+        for pos, bloco in blocos:
+            hier = _hierarquia_ate(texto, pos + len(bloco.split("\n", 1)[0]))
+            limpo, notas = separar_notas(bloco)
+            for parte in _janelas_paragrafos(limpo, max_car):
+                if len(parte) >= MIN_CAR:
+                    n_anexo += 1
+                    saida.append(_novo_chunk(doc, None, None, hier, _pagina(pos, mapa), parte, notas, "anexo",
+                                             n_anexo))
+
+    anexos(fora)
+    for m, prox in zip(marcas, marcas[1:] + [None]):
+        fim = prox.start() if prox else len(texto)
+        bruto = texto[m.start(): fim]
+        h = RX_HIERARQUIA.search(bruto)  # título/capítulo/seção seguinte não pertence ao artigo
+        fora = _blocos_fora_de_artigo(texto, m.start() + h.start(), fim) if h else []
+        bruto = (bruto[: h.start()] if h else bruto).strip()
+        art = _numero_artigo(m)
+        vistos[art] = vistos.get(art, 0) + 1
+        # artigo repetido no mesmo documento = redação citada de outra norma ou anexo: sufixo para não colidir
+        art_id = art if vistos[art] == 1 else f"{art}~{vistos[art]}"
+        limpo, notas = separar_notas(bruto)
+        if any("revogad" in n.lower() for n in notas) and len(limpo) < MIN_CAR:
+            limpo = f"{limpo} (dispositivo revogado)"  # mantém o artigo: a revogação é informação útil
+        elif len(limpo) < MIN_CAR_ART:
+            anexos(fora)
+            continue
+        hier = _hierarquia_ate(texto, m.start())
+        pag = _pagina(m.start(), mapa)
+        for i, parte in enumerate(_dividir_longo(limpo, max_car), 1):
+            saida.append(_novo_chunk(doc, art, art_id, hier, pag, parte, notas, "artigo", i))
+        anexos(fora)
+    return saida
+
+
+def chunks_por_janela(doc: dict, max_car: int = 1000, sobreposicao: int = 200,
+                      estrategia: str = "janela") -> list[Chunk]:
+    """Janela fixa (baseline) ou por parágrafos (documentos não articulados)."""
+    saida = []
+    for p in doc["paginas"]:
+        t = normalizar(p["texto"])
+        if not t:
+            continue
+        if estrategia == "janela":
+            pedacos = [t[i:i + max_car] for i in range(0, len(t), max_car - sobreposicao)]
+        else:
+            pars, pedacos, atual = [x for x in t.split("\n") if x.strip()], [], ""
+            for par in pars:
+                if len(atual) + len(par) > max_car and atual:
+                    pedacos.append(atual)
+                    atual = atual[-sobreposicao:] + "\n" + par  # sobreposição pequena entre janelas
+                else:
+                    atual = f"{atual}\n{par}".strip()
+            if atual:
+                pedacos.append(atual)
+        for i, ped in enumerate(pedacos, 1):
+            limpo, notas = separar_notas(ped)
+            if len(limpo) >= MIN_CAR:
+                saida.append(_novo_chunk(doc, None, None, "", p["pagina"], limpo, notas, estrategia, i))
+    return saida
+
+
+def _novo_chunk(doc, art, art_id, hier, pag, texto, notas, estrategia, parte) -> Chunk:
+    texto, _ = mascarar_pii(texto)
+    disp = f"{doc['norma_id']}#art{art_id}" if art_id else None
+    cid = f"{disp or doc['documento_id']}#p{pag or 0}#{estrategia}{parte}"
+    cab = " > ".join(x for x in [nome_norma(doc) + f" ({doc['titulo']})", hier,
+                                 f"Art. {art}" if art else ""] if x)
+    return Chunk(chunk_id=cid, norma_id=doc["norma_id"], documento_id=doc["documento_id"], tipo=doc["tipo"],
+                 numero=doc["numero"], ano=doc["ano"], artigo=art, dispositivo_id=disp, hierarquia=hier,
+                 pagina=pag, texto=texto, texto_indexado=f"[{cab}]\n{texto}", notas=notas,
+                 estrategia=estrategia, parte=parte, url=doc.get("url", ""), tema=doc.get("tema", []))
+
+
+def gerar_chunks(docs: list[dict], estrategia: str = "artigo", **kw) -> list[Chunk]:
+    f = chunks_por_artigo if estrategia == "artigo" else chunks_por_janela
+    saida = []
+    for d in docs:
+        saida += f(d, **kw)
+    # ids únicos (o mesmo artigo pode aparecer em 2 documentos da mesma norma)
+    vistos: dict[str, int] = {}
+    for c in saida:
+        vistos[c.chunk_id] = vistos.get(c.chunk_id, 0) + 1
+        if vistos[c.chunk_id] > 1:
+            c.chunk_id += f"~{vistos[c.chunk_id]}"
+    return saida
+
+
+def salvar_chunks(chunks: list[Chunk], caminho: Path) -> None:
+    import csv
+
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    with open(caminho, "w", encoding="utf-8") as f:
+        for c in chunks:
+            f.write(json.dumps(asdict(c), ensure_ascii=False) + "\n")
+    meta = caminho.with_name("chunks_meta.csv")
+    campos = ["chunk_id", "norma_id", "documento_id", "tipo", "numero", "ano", "artigo", "dispositivo_id",
+              "hierarquia", "pagina", "estrategia", "parte", "n_caracteres", "n_notas", "url"]
+    with open(meta, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=campos)
+        w.writeheader()
+        for c in chunks:
+            d = asdict(c)
+            w.writerow({k: d.get(k) for k in campos} | {"n_caracteres": len(c.texto), "n_notas": len(c.notas)})
+
+
+def carregar_chunks(caminho: Path) -> list[Chunk]:
+    with open(caminho, encoding="utf-8") as f:
+        return [Chunk(**json.loads(ln)) for ln in f if ln.strip()]
