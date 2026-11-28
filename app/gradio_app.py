@@ -200,7 +200,7 @@ def sparql(q):
 TIPOS = ["Lei", "Lei Complementar", "Decreto", "Emenda Constitucional", "Medida Provisória", "Decreto-Lei",
          "Instrução Normativa", "Resolução", "Portaria", "Portaria Conjunta", "Nota Técnica", "Ofício-Circular",
          "Memorando-Circular", "Despacho", "Súmula Vinculante", "Súmula", "Enunciado", "Parecer", "Tema",
-         "ADI", "ADC", "ADPF", "ACP"]
+         "ADI", "ADC", "ADPF", "ACP", "Guia", "Perguntas e Respostas", "Manual"]
 TEMAS = ["beneficios", "assistencial_bpc", "custeio_segurados", "manutencao_beneficios", "processo_administrativo",
          "regras_transicao", "calculo"]
 ORIGENS = ["Arquivo (PDF, HTML, DOCX, TXT)", "URL", "URL com navegador (página JavaScript, ex.: Portal IN)",

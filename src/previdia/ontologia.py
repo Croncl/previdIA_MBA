@@ -36,6 +36,8 @@ CLASSE_TIPO = {
     "Despacho": "AtoInterno",
     # fontes interpretativas (fora da pirâmide normativa; ver FORCA_VINCULANTE)
     "Súmula Vinculante": "Sumula", "Súmula": "Sumula", "Enunciado": "Sumula", "Parecer": "Parecer",
+    # material orientativo (não é ato normativo nem fonte interpretativa: explica e orienta; a regra está na norma)
+    "Guia": "MaterialOrientativo", "Perguntas e Respostas": "MaterialOrientativo", "Manual": "MaterialOrientativo",
     "Tema": "Precedente", "ADI": "DecisaoControleConcentrado", "ADC": "DecisaoControleConcentrado",
     "ADPF": "DecisaoControleConcentrado", "ADO": "DecisaoControleConcentrado", "ACP": "DecisaoJudicial",
 }
@@ -45,7 +47,7 @@ SIGLA_TIPO = {"lei complementar": "LC", "lei": "LEI", "decreto": "DEC", "medida 
               "resolução": "RES", "nota técnica": "NT", "ofício-circular": "OFC", "memorando-circular": "MEMC",
               "despacho": "DESP", "súmula vinculante": "SV", "súmula": "SUM", "enunciado": "ENUN",
               "parecer": "PAR", "tema": "TEMA", "adi": "ADI", "adc": "ADC", "adpf": "ADPF", "ado": "ADO",
-              "acp": "ACP"}
+              "acp": "ACP", "guia": "GUIA", "perguntas e respostas": "FAQ", "manual": "MAN"}
 
 # Taxonomia SKOS de benefícios e conceitos. pref = nome vigente; alt = sinônimos e nomes anteriores à EC 103.
 TAXONOMIA = {
@@ -120,7 +122,8 @@ CANON = {"lei": "Lei", "lei complementar": "Lei Complementar", "decreto": "Decre
          "oficio-circular": "Ofício-Circular", "memorando-circular": "Memorando-Circular", "despacho": "Despacho",
          "súmula vinculante": "Súmula Vinculante", "sumula vinculante": "Súmula Vinculante", "súmula": "Súmula",
          "sumula": "Súmula", "enunciado": "Enunciado", "parecer": "Parecer", "tema": "Tema", "adi": "ADI",
-         "adc": "ADC", "adpf": "ADPF", "ado": "ADO", "acp": "ACP"}
+         "adc": "ADC", "adpf": "ADPF", "ado": "ADO", "acp": "ACP", "guia": "Guia",
+         "perguntas e respostas": "Perguntas e Respostas", "manual": "Manual"}
 
 
 def canon(tipo: str) -> str:
@@ -161,8 +164,12 @@ def esquema(g: Graph) -> None:
         g.add((PREV[p], RDFS.range, PREV[r]))
     g.add((PREV.Relacao, RDFS.comment, Literal("Relação n-ária com proveniência: origem, destino, tipo, "
                                                "evidência literal, método e confiança.", lang="pt")))
-    for c in ("AtoInterno", "Sumula", "Parecer", "Precedente", "DecisaoControleConcentrado", "DecisaoJudicial"):
+    for c in ("AtoInterno", "Sumula", "Parecer", "Precedente", "DecisaoControleConcentrado", "DecisaoJudicial",
+              "MaterialOrientativo"):
         g.add((PREV[c], RDF.type, OWL.Class))
+    g.add((PREV.MaterialOrientativo, RDFS.comment, Literal(
+        "Guias, manuais e perguntas e respostas: explicam e orientam, não são norma; fora da hierarquia normativa. "
+        "Na citação, a regra deve vir do artigo da norma.", lang="pt")))
     g.add((PREV.FonteInterpretativa, RDF.type, OWL.Class))
     for c in ("Sumula", "Parecer", "Precedente", "DecisaoControleConcentrado", "DecisaoJudicial"):
         g.add((PREV[c], RDFS.subClassOf, PREV.FonteInterpretativa))

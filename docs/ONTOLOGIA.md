@@ -47,6 +47,10 @@ tipo na literatura: LRI-Core (ontologia nuclear jurídica) e as ontologias de pr
 | Decisão em ACP | cumprimento pelo INSS nos limites da decisão | decisão judicial (Livro XII) |
 | Súmula não vinculante (STJ, TNU, TRFs); súmula da AGU | persuasiva; a da AGU vincula a advocacia pública federal | CPC, art. 927, IV; LC 73/1993, art. 43 |
 
+**Material orientativo** (`prev:MaterialOrientativo`: guias, manuais, perguntas e respostas): não é ato normativo
+nem fonte interpretativa — explica e orienta, fora da hierarquia; peso 0,5 na busca; registrar data/versão (envelhece
+rápido). A regra citada deve vir do artigo da norma que o material menciona.
+
 As notas "(Vide ADI 2110)", "(Vide ADPF 662)" do Planalto criam o nó da decisão (`prev:DecisaoControleConcentrado`)
 com a relação **`examina`** (decisão → dispositivo examinado pelo STF), com força vinculante e fundamento.
 
