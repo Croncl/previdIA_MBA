@@ -102,3 +102,15 @@ def test_aviso_de_chave_faltando_no_env(tmp_path):
     (tmp_path / ".env").write_text("A=1\n# B=2\n", encoding="utf-8")
     (tmp_path / ".env.example").write_text("A=1\nB=2\nC=3\n", encoding="utf-8")
     assert chaves_faltando(tmp_path / ".env", tmp_path / ".env.example") == ["B", "C"]
+
+
+def test_dispositivo_revogado_fica_na_camada_historica():
+    texto = ("Art. 1º Primeiro artigo vigente da norma de teste.\nArt. 2º Segundo artigo vigente.\n"
+             "Art. 3º Terceiro.\nArt. 4º.\n(Revogado pela Lei nº 1.234, de 2001)\nArt. 5º Quinto vigente.\n")
+    cs = chunking.gerar_chunks([_doc("LEI-9-2000", "Lei", "9", 2000, texto)])
+    a4 = next(c for c in cs if c.artigo == "4")
+    assert a4.vigente is False and "revogado" in a4.texto
+    b = Buscador(cs, CodificadorLSA())
+    assert "4" not in {r.chunk.artigo for r in b.buscar("artigo quarto", 6)}
+    assert "4" in {r.chunk.artigo for r in b.buscar("o art. 4 foi revogado?", 6)}
+    assert "dispositivo revogado" in vigencia.aviso_revogada({"rotulo": "Lei 9/2000, art. 4"})

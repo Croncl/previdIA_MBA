@@ -314,3 +314,47 @@ def test_documento_de_extrator_antigo_e_reprocessado(tmp_path):
     r = corpus.ingerir_fonte(f, baixar_se_faltar=False, base=base)
     assert r[0]["status"] == "processado"
     assert "velho" not in json.loads(doc.read_text(encoding="utf-8"))["paginas"][0]["texto"]
+
+
+def test_artigo_inteiro_riscado_mantem_rotulo_e_a_nota_nao_gruda_no_anterior(tmp_path):
+    arq = tmp_path / "lei.htm"
+    arq.write_text("""<html><body>
+<p>Art. 1º Primeiro artigo vigente.</p><p>Art. 2º Segundo artigo vigente.</p>
+<p>Art. 28. Constitui receita do Fundo o que a lei define.</p>
+<p><span style="text-decoration:line-through">Art. 28-A. Constitui receita do Fundo o produto da alienação de bens.</span>
+<a>(Revogado pela Lei nº 13.813, de 2019)</a></p>
+<p>Art. 29. Os recursos serão automaticamente repassados.</p>
+</body></html>""", encoding="utf-8")
+    pags, _ = corpus.extrair_html(arq)
+    assert "alienação" not in pags[0]["texto"] and "Art. 28-A." in pags[0]["texto"]
+    cs = chunking.gerar_chunks([_doc(pags[0]["texto"])])
+    por_art = {c.artigo: c for c in cs}
+    assert "28-A" in por_art and "revogado" in por_art["28-A"].texto
+    assert any("Revogado" in n for n in por_art["28-A"].notas)
+    assert not any("Revogado" in n for n in por_art["28"].notas)
+
+
+def test_artigo_revogado_e_recriado_fica_so_a_versao_nova(tmp_path):
+    arq = tmp_path / "lei.htm"
+    arq.write_text("""<html><body><p>Art. 1º Primeiro.</p><p>Art. 2º Segundo artigo.</p><p>Art. 30. Trinta vigente.</p>
+<p><strike>Art. 31. Todos os salários-de-contribuição serão ajustados.</strike> (Revogado pela Lei nº 8.880, de 1994)</p>
+<p>Art. 31. O valor mensal do auxílio-acidente integra o salário-de-contribuição.</p></body></html>""",
+                   encoding="utf-8")
+    pags, _ = corpus.extrair_html(arq)
+    cs = chunking.gerar_chunks([_doc(pags[0]["texto"])])
+    a31 = [c for c in cs if c.artigo == "31"]
+    assert len(a31) == 1 and "auxílio-acidente" in a31[0].texto and a31[0].dispositivo_id.endswith("#art31")
+
+
+def test_varias_redacoes_riscadas_viram_um_so_revogado(tmp_path):
+    arq = tmp_path / "lei.htm"
+    arq.write_text("""<html><body><p>Art. 1º Primeiro.</p><p>Art. 2º Segundo artigo.</p><p>Art. 37. Trinta e sete vigente.</p>
+<p><strike>Art. 38. Redação de 1993 da idade.</strike></p>
+<p><strike>Art. 38. Redação de 1998 da idade.</strike> (Revogado pela Lei nº 12.435, de 2011)</p>
+<p>Art. 39. Trinta e nove vigente.</p></body></html>""", encoding="utf-8")
+    pags, _ = corpus.extrair_html(arq)
+    cs = chunking.gerar_chunks([_doc(pags[0]["texto"])])
+    a38 = [c for c in cs if c.artigo == "38"]
+    assert len(a38) == 1 and a38[0].dispositivo_id.endswith("#art38") and "revogado" in a38[0].texto
+    assert any("12.435" in n for n in a38[0].notas)
+    assert not any("Revogado" in n for c in cs if c.artigo == "37" for n in c.notas)

@@ -82,3 +82,17 @@ Modelo de bloco:
 - Causa: o IDF do BM25 era calculado sobre todo o acervo, incluindo os 1.080 trechos da IN 77.
 - Correcao: BM25 separado só dos vigentes para a busca normal (o completo fica para a histórica); teste
   test_bm25_dos_vigentes_nao_muda_com_revogadas_no_acervo.
+
+## 2026-11-28 - M12 - redação revogada no corpus como se valesse
+- Sintoma: o art. 20 da LOAS tinha o § 3º novo (Lei 14.176/2021) E o antigo ("Considera-se incapaz ... inferior a 1/4").
+- Causa: o Planalto marca texto revogado também com `<span style="text-decoration: line-through">`; o extrator só
+  removia `<strike>/<s>/<del>`. 259 ocorrências (Lei 8.212: 95, 8.213: 79, Dec 3.048: 46, LOAS: 24...).
+- Correcao: extrair_html remove elementos com line-through; EXTRATOR_VERSAO força reprocessar o que foi extraído antes.
+  Conferido com a Câmara: os dispositivos que só a Câmara lista são os revogados.
+
+## 2026-11-28 - M13 - nota de revogação no artigo errado
+- Sintoma: "(Revogado pela Lei nº 13.813, de 2019)" do art. 28-A aparecia como nota do art. 28 (idem 38 -> 37).
+- Causa: com o artigo inteiro riscado removido, o rótulo sumia junto e a nota ficava no fim do artigo anterior.
+- Correcao: D-35. Três armadilhas no caminho, cada uma com teste: redação antiga seguida da nova (mesmo rótulo, não
+  manter); artigo revogado e recriado (art. 31 da Lei 8.213); várias redações riscadas em sequência (art. 38 da LOAS,
+  art. 41 da Lei 8.213) — o contador de duplicatas só pode contar o trecho que de fato entra.

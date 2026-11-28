@@ -87,6 +87,11 @@ Republicado por ter saído com incorreções"): use a edição republicada (ex.:
 14/01/2026, não a de 13/01). PDF escaneado: OCR antes (`ocrmypdf`). Em escala, o caminho oficial é o INLABS (XML do
 DOU; ver `docs/SEI_VIABILIDADE.md`).
 
+## Conferência com a Câmara (legislação correlata)
+`python scripts/conferir_camara.py LEI-8742-1993 <URL "norma atualizada" do LegIn>` compara, dispositivo a
+dispositivo, o texto do acervo (Planalto) com a compilação da Câmara e lista as normas que alteraram a lei e ainda
+não estão no acervo. É conferência: divergência = conferir no Planalto/DOU; o acervo continua vindo do Planalto.
+
 ## Normas revogadas (camada histórica)
 Na previdência vale a norma da data do fato (revisões, processos antigos, direito adquirido), então o acervo pode
 ter normas **revogadas como referência** — hoje a IN 77/2015 (revogada pela IN 128/2022); a IN 45/2010 está

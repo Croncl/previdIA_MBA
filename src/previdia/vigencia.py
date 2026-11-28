@@ -41,6 +41,8 @@ def aviso_revogada(fonte: dict) -> str:
     por = fonte.get("revogada_por")
     fim = fonte.get("vigencia_fim")
     quando = f" em {fim}" if fim else ""
+    if not por and ", art." in fonte.get("rotulo", ""):  # norma vigente, só o dispositivo revogado
+        return f"⚠️ {fonte['rotulo']}: dispositivo revogado (a nota de revogação está no texto oficial)."
     return (f"⚠️ {fonte.get('rotulo', '')}: norma revogada{' pela ' + rotulo_norma(por) if por else ''}{quando}. "
             "Referência histórica (regra da época do fato); para casos atuais use a norma vigente.")
 

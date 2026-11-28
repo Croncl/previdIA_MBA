@@ -167,6 +167,13 @@ def _janelas_paragrafos(texto: str, max_car: int) -> list[str]:
     return [p[i:i + max_car] for p in pedacos for i in range(0, len(p), max_car)]
 
 
+def _so_rotulo(resto: str) -> bool:
+    """Depois do "Art. N" só sobram notas, pontuação ou rótulos de parágrafo/inciso vazios?"""
+    t = separar_notas(resto)[0]
+    t = re.sub(r"§\s*\d+\s*[ºo°]?(?:-[A-Z])?|Par[áa]grafo [úu]nico|\b[IVXLCDM]+\s*[-–—]|\(dispositivo revogado\)", " ", t)
+    return len(re.findall(r"[^\W\d_]{3,}", t)) == 0
+
+
 def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
     texto, mapa = _texto_com_paginas(doc)
     marcas = [m for m in RX_ARTIGO.finditer(texto)
@@ -182,6 +189,13 @@ def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
         saida += chunks_por_janela({**doc, "paginas": [{"pagina": 1, "texto": preambulo}]}, estrategia="ementa")
     vistos: dict[str, int] = {}
     n_anexo = 0
+    # artigo que aparece mais de uma vez: a ocorrência que é só o rótulo (texto riscado removido, "Art. 41.") é
+    # descartada em favor da que tem texto — evita "41" vazio e o vigente virar "41~2" (DIARIO M13)
+    com_texto: set[str] = set()   # números de artigo com ao menos uma ocorrência com texto
+    for m, prox in zip(marcas, marcas[1:] + [None]):
+        if not _so_rotulo(texto[m.end(): prox.start() if prox else len(texto)]):
+            com_texto.add(_numero_artigo(m))
+    ja_vazio: set[str] = set()     # já emitido um "(dispositivo revogado)" deste número
 
     def anexos(blocos):
         nonlocal n_anexo
@@ -202,20 +216,31 @@ def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
         fora = _blocos_fora_de_artigo(texto, m.start() + h.start(), fim) if h else []
         bruto = (bruto[: h.start()] if h else bruto).strip()
         art = _numero_artigo(m)
-        vistos[art] = vistos.get(art, 0) + 1
-        # artigo repetido no mesmo documento = redação citada de outra norma ou anexo: sufixo para não colidir
-        art_id = art if vistos[art] == 1 else f"{art}~{vistos[art]}"
+        vazio = _so_rotulo(bruto[m.end() - m.start():])
+        if vazio and (art in com_texto or art in ja_vazio):  # há versão com texto (ou já marcado): descarta
+            anexos(fora)
+            continue
         limpo, notas = separar_notas(bruto)
         if any("revogad" in n.lower() for n in notas) and len(limpo) < MIN_CAR:
             limpo = f"{limpo} (dispositivo revogado)"  # mantém o artigo: a revogação é informação útil
         elif len(limpo) < MIN_CAR_ART:
             anexos(fora)
             continue
+        if vazio:
+            ja_vazio.add(art)  # só agora: a 1ª ocorrência vazia pode ter sido descartada por não ter a nota
+        # contado só quando o trecho entra (ocorrência descartada não pode empurrar o artigo para "N~2")
+        vistos[art] = vistos.get(art, 0) + 1
+        # artigo repetido no mesmo documento = redação citada de outra norma ou anexo: sufixo para não colidir
+        art_id = art if vistos[art] == 1 else f"{art}~{vistos[art]}"
         hier = _hierarquia_ate(texto, m.start())
         pag = _pagina(m.start(), mapa)
         partes = _dividir_longo(limpo, max_car)
+        n0 = len(saida)
         for i, parte in enumerate(partes, 1):
             saida.append(_novo_chunk(doc, art, art_id, hier, pag, parte, notas, "artigo", i))
+        if limpo.endswith("(dispositivo revogado)"):  # dispositivo revogado = texto não vigente: camada histórica
+            for c in saida[n0:]:
+                c.vigente = False
         if len(partes) > 1 and (resumo := sumario_artigo(limpo, max_car)):
             saida.append(_novo_chunk(doc, art, art_id, hier, pag, resumo, [], "sumario", 1))
         anexos(fora)

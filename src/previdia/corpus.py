@@ -24,8 +24,13 @@ from .config import CFG
 
 # Sobe quando a extração muda: documento extraído por versão anterior é reprocessado mesmo com o original igual.
 # 2 = texto riscado por estilo CSS (text-decoration: line-through) também é removido (DIARIO M12).
-EXTRATOR_VERSAO = 2
+# 3 = dispositivo inteiro riscado mantém o rótulo ("Art. 20-A."), para a nota de revogação não grudar no anterior
+#     (exceto se o mesmo dispositivo for recriado logo depois, ex.: art. 31 da Lei 8.213).
+EXTRATOR_VERSAO = 3
 RX_RISCADO_CSS = re.compile(r"line-through", re.IGNORECASE)
+# só rótulo de ARTIGO: parágrafo riscado sai inteiro (a nota dele fica no próprio artigo, que é o certo)
+RX_ROTULO_RISCADO = re.compile(r"^\s*(Art\.?\s*\d+(?:\.\d{3})?\s*[ºo°]?(?:\s*-\s*[A-Z]{1,2})?\s*\.?)")
+RX_DEPOIS_REVOGADO = re.compile(r"^[\s).,;:]*\(?\s*(?:Revogad|Vetad|VETAD|Exclu[íi]d|Suprimid)", re.IGNORECASE)
 UA = "Mozilla/5.0 (X11; Linux x86_64) previdIA-MBA/1.0 (pesquisa academica; contato no README)"
 EXTENSOES = (".htm", ".html", ".pdf", ".txt", ".docx", ".md")
 
@@ -228,6 +233,35 @@ def _decodificar_html(bruto: bytes) -> str:
     return bruto.decode("latin-1", errors="replace")
 
 
+def _texto_depois(tag, n: int = 80) -> str:
+    """Primeiros caracteres de texto DEPOIS do elemento (fora dele), para ver se vem uma nota "(Revogado ...)"."""
+    partes = []
+    for el in tag.next_elements:
+        if not isinstance(el, str) or any(p is tag for p in el.parents) or _riscado(el):
+            continue  # pula o próprio elemento e outros pedaços riscados (o Planalto risca em várias tags)
+        partes.append(el)
+        if sum(map(len, partes)) > n:
+            break
+    return " ".join("".join(partes).split())
+
+
+def _so_rotulo(r: str) -> str:
+    return re.sub(r"[\s.ºo°]", "", r)
+
+
+def _recriado(rotulo: str, depois: str) -> bool:
+    """Depois da nota "(Revogado ...)" vem de novo o mesmo rótulo? Então o dispositivo foi recriado com outro texto
+    (ex.: art. 31 da Lei 8.213, revogado em 1994 e reinserido em 1997): o pedaço riscado sai inteiro."""
+    resto = re.sub(r"^[\s).,;:]*\([^()]*\)", "", depois, count=1).strip()
+    m = RX_ROTULO_RISCADO.match(resto)
+    return bool(m) and _so_rotulo(m.group(1)) == _so_rotulo(rotulo)
+
+
+def _riscado(el) -> bool:
+    return any(p.name in ("strike", "s", "del") or RX_RISCADO_CSS.search(p.get("style") or "")
+               for p in el.parents if getattr(p, "name", None))
+
+
 def extrair_html(caminho: Path) -> tuple[list[dict], dict]:
     from bs4 import BeautifulSoup
 
@@ -238,8 +272,16 @@ def extrair_html(caminho: Path) -> tuple[list[dict], dict]:
     riscados = soup.find_all(["strike", "s", "del"]) + soup.find_all(style=RX_RISCADO_CSS)
     n_riscados = 0
     for tag in riscados:
-        if not tag.decomposed:  # um riscado pode estar dentro de outro já removido
-            n_riscados += 1
+        if tag.decomposed:  # um riscado pode estar dentro de outro já removido
+            continue
+        n_riscados += 1
+        m = RX_ROTULO_RISCADO.match(" ".join(tag.get_text(" ").split()))
+        # dispositivo inteiro REVOGADO (vem seguido da nota "(Revogado pela ...)"): fica o rótulo, para a nota se
+        # ligar a ele e não ao dispositivo anterior. Redação antiga seguida da nova (mesmo rótulo): sai tudo.
+        depois = _texto_depois(tag, 300)
+        if m and RX_DEPOIS_REVOGADO.match(depois) and not _recriado(m.group(1), depois):
+            tag.replace_with(m.group(1).strip() + " ")
+        else:
             tag.decompose()
     # DOU: o ato fica em div.texto-dou; Planalto: corpo inteiro
     alvo = soup.select_one("div.texto-dou") or soup.body or soup
