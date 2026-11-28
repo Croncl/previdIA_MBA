@@ -53,8 +53,13 @@ if __name__ == "__main__":
         llm = LLMLocal(mod)
         if not llm.disponivel():
             sys.exit(f"Ollama fora do ar em {llm.url}")
+        if livres := llm.descarregar_todos():  # um modelo por vez na memória
+            print(f"(descarregados antes de {mod}: {', '.join(livres)})", flush=True)
+        if aviso := llm.proteger_memoria():
+            print(f"AVISO: {aviso}", flush=True)
         rag.llm, rag.limiar = llm, t
         m, linhas = av.avaliar_geracao(rag, itens, mod)
+        llm.descarregar()
         ok, falhas = av.aprovar(m)
         m["aprovado"], m["falhas"] = ok, falhas
         resumos.append(m)
@@ -64,7 +69,8 @@ if __name__ == "__main__":
                                                              indent=1), encoding="utf-8")
         av.grafico_matriz(m, img / f"matriz_{safe}.png")
         print(f"{mod}: acerto {m['acerto_geral']:.0%} | abstenção {m['abstencao_correta']:.0%} | "
-              f"citação {m['citacao_correta']:.0%} | mediana {m['mediana_s']} s | {'APROVADO' if ok else falhas}")
+              f"citação {m['citacao_correta']:.0%} | mediana {m['mediana_s']} s | {'APROVADO' if ok else falhas}"
+              + (" | (CPU por memória)" if llm.opcoes.get("num_gpu") == 0 else ""), flush=True)
     av.grafico_causas(resumos, img / "causas.png")
     if len(resumos) > 1:
         av.grafico_modelos(resumos, img / "modelos.png")

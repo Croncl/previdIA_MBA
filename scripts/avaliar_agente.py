@@ -48,6 +48,13 @@ def verificar(c: dict, resposta: str, trace: list, estado_msgs: list) -> dict:
 
 
 def avaliar(modelo: str, cenarios: list[dict], rag, grafo_rdf) -> dict:
+    from previdia.llm import LLMLocal
+    guarda = LLMLocal(modelo)
+    guarda.descarregar_todos()
+    if aviso := guarda.proteger_memoria():
+        print(f"AVISO: {aviso} — no agente (API OpenAI do Ollama) não há como forçar CPU; pulando", flush=True)
+        return {"modelo": modelo, "cenarios": len(cenarios), "passaram": 0, "verificacoes_ok": "pulado",
+                "mediana_s": 0, "linhas": [], "pulado": aviso}
     llm = agente.criar_modelo(modelo, CFG.llm_url)
     ferramentas = agente.criar_ferramentas(rag.buscador, grafo_rdf, modelo=llm, web=False)
     grafo = agente.criar_grafo(llm, ferramentas, max_msgs=CFG.agente_max_msgs)

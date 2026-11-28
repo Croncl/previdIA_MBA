@@ -143,3 +143,15 @@ Modelo de bloco:
 - Correcao: BM25 da pergunta + sinônimos com peso 0,3 (a busca densa continua com a consulta expandida). Gabarito
   revisado + propostas: hit@1 0,45 -> 0,55, MRR 0,64 -> 0,69, hit@5 igual (0,89); p02 em 1º. No gabarito antigo,
   hit@5 0,67 -> 0,64 (uma pergunta) e MRR 0,53 -> 0,56. O peso reduz a dominância, não a elimina (teste documenta).
+
+## 2026-11-28 - M20 - OOM killer fechou o navegador e o editor durante o benchmark
+- Sintoma: janelas fechadas às 13:43 ("falha de kernel"); a sessão do assistente (dentro do VSCodium) caiu junto e
+  o benchmark parou depois do gpt-oss:20b.
+- Causa: falta de memória, não kernel. GPU integrada fixa os pesos na RAM (GTT): Qwen3.6 (23 GB) carregando numa
+  instância temporária + ~15 GB de uso normal (desktop, navegador, editor) esgotaram os 41 GB. Com GPU, o Ollama do
+  sistema ainda passou a usar contexto padrão de 32k (phi3:mini ocupando 15 GB em vez de 4). Na CPU, sem mmap, o
+  Ollama também carrega tudo em memória anônima (disponível caiu a 5 GB).
+- Correcao: LLMLocal.proteger_memoria — se tamanho + folga (MARGEM_MEMORIA_GB, padrão 10) não cabe na memória
+  disponível, roda na CPU com use_mmap (pesos recuperáveis: mínimo de 16 GB disponíveis no teste); o benchmark
+  descarrega os modelos entre um e outro; nunca duas instâncias do Ollama usando a GPU; vigia de memória durante
+  rodadas longas. Recomendado no serviço: OLLAMA_CONTEXT_LENGTH=8192 e OLLAMA_MAX_LOADED_MODELS=1.

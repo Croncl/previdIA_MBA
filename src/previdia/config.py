@@ -53,6 +53,8 @@ class Config:
     llm_temperatura: float = field(default_factory=lambda: float(_env("LLM_TEMPERATURE", "0.1")))
     llm_max_tokens: int = field(default_factory=lambda: int(_env("LLM_MAX_TOKENS", "400")))
     llm_pensar: bool = field(default_factory=lambda: _env("LLM_PENSAR", "false").lower() == "true")
+    # folga mínima de RAM ao carregar um modelo (GPU integrada fixa os pesos na RAM): sem folga, roda na CPU
+    margem_memoria_gb: float = field(default_factory=lambda: float(_env("MARGEM_MEMORIA_GB", "10")))
     sigilo: str = field(default_factory=lambda: _env("SIGILO", "sigiloso"))
     # Agente
     agente_web: bool = field(default_factory=lambda: _env("AGENTE_WEB", "false").lower() == "true")

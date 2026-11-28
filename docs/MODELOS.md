@@ -59,3 +59,9 @@ Recomendado: **Vulkan** (empata no total, gera mais rápido, não depende de fin
 `sudo systemctl edit ollama` → `[Service]` + `Environment="OLLAMA_VULKAN=1"` + `Environment="OLLAMA_IGPU_ENABLE=1"`,
 `sudo systemctl restart ollama`; conferir com `ollama ps` ("100% GPU"). No container: `docker-compose.amd.yml`.
 Cuidado ao medir: repetir o mesmo prompt reaproveita o cache do Ollama e infla a velocidade de leitura do prompt.
+
+**Memória com GPU integrada (importante):** a iGPU não tem memória própria; o modelo "na GPU" fica fixado na RAM e
+não pode ser liberado. Regra prática com 41 GB: tamanho do modelo + ~15 GB de uso normal + folga ≤ 41 GB. Modelos
+grandes (ex.: Qwen3.6-35B-A3B, 23 GB) devem rodar na CPU com `use_mmap` (o benchmark faz isso sozinho,
+`MARGEM_MEMORIA_GB`). No serviço, acrescente também `Environment="OLLAMA_CONTEXT_LENGTH=8192"` e
+`Environment="OLLAMA_MAX_LOADED_MODELS=1"` (com GPU o contexto padrão sobe para 32k e o phi3:mini passa a ocupar 15 GB).

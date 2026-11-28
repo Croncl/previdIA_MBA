@@ -36,6 +36,17 @@ class Geracao:
     bruto: dict = field(default_factory=dict, repr=False)
 
 
+def memoria_disponivel_gb() -> float:
+    """MemAvailable do Linux, em GB (0 se não der para ler)."""
+    try:
+        for ln in open("/proc/meminfo", encoding="utf-8"):
+            if ln.startswith("MemAvailable:"):
+                return int(ln.split()[1]) / 1e6
+    except OSError:
+        pass
+    return 0.0
+
+
 class LLMLocal:
     def __init__(self, modelo: str | None = None, url: str | None = None, **opcoes):
         validar_sigilo(CFG)
@@ -50,6 +61,48 @@ class LLMLocal:
             return requests.get(f"{self.url}/api/version", timeout=3).ok
         except requests.RequestException:
             return False
+
+    # ---------------------------------------------------------------- memória (GPU integrada: a RAM é a VRAM)
+    def carregados(self) -> list[str]:
+        try:
+            r = requests.get(f"{self.url}/api/ps", timeout=10)
+            return [m["name"] for m in r.json().get("models", [])] if r.ok else []
+        except requests.RequestException:
+            return []
+
+    def descarregar(self, modelo: str | None = None) -> None:
+        """Tira o modelo da memória agora (keep_alive=0)."""
+        try:
+            requests.post(f"{self.url}/api/generate", json={"model": modelo or self.modelo, "keep_alive": 0},
+                          timeout=60)
+        except requests.RequestException:
+            pass
+
+    def descarregar_todos(self) -> list[str]:
+        nomes = self.carregados()
+        for n in nomes:
+            self.descarregar(n)
+        return nomes
+
+    def tamanho_gb(self) -> float:
+        try:
+            return next((m["gb"] for m in self.modelos() if m["nome"] == self.modelo), 0.0)
+        except requests.RequestException:
+            return 0.0
+
+    def proteger_memoria(self, margem_gb: float | None = None) -> str:
+        """GPU integrada fixa os pesos na RAM (GTT, não recuperável): se o modelo não couber com folga na memória
+        disponível, roda na CPU (pesos mapeados do disco, recuperáveis) em vez de deixar o OOM killer fechar
+        janelas (DIARIO M20). Devolve o aviso (vazio = coube)."""
+        margem = CFG.margem_memoria_gb if margem_gb is None else margem_gb
+        disp, tam = memoria_disponivel_gb(), self.tamanho_gb()
+        if tam and disp and tam + margem > disp:
+            # CPU + mmap: os pesos ficam como cache do arquivo (recuperável). Só num_gpu=0 NÃO basta: o Ollama
+            # carregava tudo em memória anônima e a disponível caiu a 5 GB; com use_mmap ficou em 16 GB (M20).
+            self.opcoes.update(num_gpu=0, use_mmap=True)
+            return (f"{self.modelo}: {tam:.1f} GB + folga de {margem:.0f} GB > {disp:.1f} GB disponíveis -> "
+                    "roda na CPU com mmap (pesos recuperáveis) para não esgotar a memória")
+        return ""
 
     def modelos(self) -> list[dict]:
         r = requests.get(f"{self.url}/api/tags", timeout=10)

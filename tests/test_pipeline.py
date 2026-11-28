@@ -251,3 +251,14 @@ def test_aplicar_revisao_inclui_perguntas_propostas():
     rev.aplicar(itens, {}, gerais)
     ids = [i["id"] for i in itens]
     assert "p01" in ids and "p02" not in ids and itens[-1]["origem"] == "proposta_aprovada" and len(ids) == 3
+
+
+def test_protecao_de_memoria_manda_para_cpu_com_mmap(monkeypatch):
+    from previdia import llm as L
+    m = L.LLMLocal("grande:35b")
+    monkeypatch.setattr(m, "tamanho_gb", lambda: 23.3)
+    monkeypatch.setattr(L, "memoria_disponivel_gb", lambda: 28.0)
+    assert m.proteger_memoria(10) and m.opcoes["num_gpu"] == 0 and m.opcoes["use_mmap"] is True
+    p = L.LLMLocal("pequeno:2b")
+    monkeypatch.setattr(p, "tamanho_gb", lambda: 2.2)
+    assert p.proteger_memoria(10) == "" and "num_gpu" not in p.opcoes
