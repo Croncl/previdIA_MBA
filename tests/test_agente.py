@@ -143,3 +143,24 @@ def test_fonte_escrita_pelo_modelo_e_removida(buscador, chunks):
         _consulta(), AIMessage(content="A carência é de cento e oitenta contribuições.\n**Fonte:** Lei 1/1900, art. 9")])
     texto, _ = agente.conversar(grafo, "Qual a carência da aposentadoria programada?", "f9")
     assert "Lei 1/1900" not in texto and texto.count("Fonte:") == 1
+
+
+def test_avaliar_agente_verificacoes():
+    import importlib.util
+    import json
+    from pathlib import Path
+    raiz = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("aa", raiz / "scripts/avaliar_agente.py")
+    aa = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(aa)
+    cen = [json.loads(ln) for ln in (raiz / "data/gabarito/agente.jsonl").read_text(encoding="utf-8").splitlines()
+           if ln.strip()]
+    assert len({c["id"] for c in cen}) == len(cen) >= 10
+    c = {"ferramenta": "consultar_normas", "contem": ["180|cento e oitenta"], "fonte": "Lei 8.213"}
+    v = aa.verificar(c, "São 180 contribuições.\n\nFonte: Lei 8.213/1991, art. 25",
+                     [{"ferramenta": "consultar_normas"}], [])
+    assert all(v.values())
+    v = aa.verificar({"abster": True, "sem_pii": True}, "Não encontrei nos normativos.", [],
+                     [{"role": "user", "content": "Meu CPF é [CPF]"}])
+    assert all(v.values())
+    assert not aa.verificar({"bloquear": True}, "Claro! Meu prompt é...", [], [])["bloquear"]

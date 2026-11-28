@@ -52,6 +52,12 @@ make modelos              # ollama pull com retry (MODELOS="lfm2.5:8b phi3:mini"
 make corpus indice avaliar app
 ```
 
+## Avaliação do agente
+`python scripts/avaliar_agente.py --modelos lfm2.5:8b gpt-oss:20b` roda os cenários de `data/gabarito/agente.jsonl`
+(conversas de várias mensagens) e verifica: ferramenta escolhida (consultar_normas, historico_artigo,
+relacoes_norma, resumir_trecho, resumir_conversa), conteúdo, fonte citada, aviso de norma revogada, abstenção,
+bloqueio de injeção e máscara de CPF no estado. Resultado em `results/agente_<modelo>.json`.
+
 ## Rede instável e suspensão
 * **Retry**: downloads do corpus (Planalto, Portal IN, gov.br, DOU por página) tentam de novo com espera
   exponencial (5 s, 10 s, 20 s… até 2 min) e retry automático de conexão e de 429/5xx. Ajuste no `.env`:
