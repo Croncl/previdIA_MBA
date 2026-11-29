@@ -1,5 +1,6 @@
-"""Interface local (Gradio): Consulta RAG · Agente (conversas salvas) · Ontologia (grafo interativo) · Avaliação ·
-Ingestão (incluir/atualizar normas sem reiniciar) · Sobre/Riscos.
+"""Interface local (Gradio). Aba principal "Perguntar": um chat só (o agente com o modelo padrão), com um quadro de
+detalhes (fontes citadas, ferramentas usadas, trechos e tempo). "Avançado (equipe)": Consulta RAG com parâmetros ·
+Agente (teste de modelos) · Ontologia (grafo interativo) · Avaliação · Ingestão · Sobre/Riscos.
 
 Uso:  python app/gradio_app.py      (http://127.0.0.1:7860)   |   no container: http://localhost:7860
 """
@@ -276,6 +277,61 @@ def recarregar_indice():
     return f"Índice relido do disco: {n} trechos.", _tabela_normas()
 
 
+# ---------------------------------------------------------------- interface única (usuário final)
+def _detalhes(d: dict, modelo: str) -> str:
+    """Quadro "Detalhes": fontes citadas, ferramentas chamadas, trechos usados e tempo."""
+    nomes = {"consultar_normas": "busca nos normativos", "historico_artigo": "histórico do artigo",
+             "relacoes_norma": "relações entre normas (ontologia)", "resumir_trecho": "resumo de trecho",
+             "resumir_conversa": "resumo da conversa", "buscar_web": "busca na web", "buscar_url": "leitura de página"}
+    ln = [f"**Tempo:** {d['segundos']} s · **Modelo:** `{modelo}`"]
+    if d["citadas"]:
+        ln.append("**Fontes citadas:** " + "; ".join(d["citadas"]))
+    if d["ferramentas"]:
+        ln.append("**Ferramentas usadas:**")
+        for c in d["ferramentas"]:
+            args = ", ".join(f"{k}={v!r}" for k, v in (c.get("args") or {}).items())
+            ok = "" if c.get("status") in ("success", "?", None) else f" ⚠️ {c['status']}"
+            ln.append(f"- {nomes.get(c['ferramenta'], c['ferramenta'])} (`{c['ferramenta']}`{': ' + args if args else ''}){ok}")
+    else:
+        ln.append("**Ferramentas usadas:** nenhuma (resposta direta)")
+    if d["trechos"]:
+        ln.append(f"**Trechos consultados ({len(d['trechos'])}):**")
+        for t in d["trechos"][:8]:
+            marca = "" if t.get("vigente", True) else " — ⚠️ revogado"
+            prev = html.escape(" ".join((t.get("texto") or "").split())[:220])
+            ln.append(f"- **{t['rotulo']}**{marca}: {prev}…")
+    return "\n".join(ln)
+
+
+def perguntar(msg, hist, estado):
+    """Chat único: o agente com o modelo padrão (a busca nos normativos é uma das ferramentas dele)."""
+    from previdia import agente
+    hist = chats.normalizar(hist)
+    if not (msg or "").strip():
+        return hist, gr.update(), estado, gr.update()
+    if not ONLINE:
+        return hist + [{"role": "user", "content": msg},
+                       {"role": "assistant", "content": "O servidor de modelos (Ollama) está fora do ar."}], \
+            gr.update(), estado, gr.update()
+    if not estado or not estado.get("grafo"):
+        estado = _sessao(CFG.llm_modelo, hist, (estado or {}).get("resumo", ""), (estado or {}).get("chat_id"))
+    estado["chat_id"] = estado.get("chat_id") or chats.novo_id()
+    try:
+        d = agente.conversar_detalhado(estado["grafo"], msg, estado["thread"])
+    except Exception as e:
+        return hist + [{"role": "user", "content": msg},
+                       {"role": "assistant", "content": f"Não consegui responder agora ({type(e).__name__}). "
+                                                        "Tente de novo em instantes."}], \
+            f"Erro: `{e}`", estado, gr.update()
+    exp = agente.exportar(estado["grafo"], estado["thread"])
+    estado["resumo"] = exp["resumo"]
+    pergunta = next((m["content"] for m in reversed(exp["mensagens"]) if m["role"] == "user"), msg)  # mascarada
+    hist += [{"role": "user", "content": pergunta}, {"role": "assistant", "content": d["resposta"]}]
+    _salvar(hist, estado)
+    return hist, _detalhes(d, estado.get("modelo", CFG.llm_modelo)), estado, \
+        gr.update(choices=_opcoes_chats(), value=estado["chat_id"])
+
+
 NORMAS = sorted({f"{c.rotulo().split(',')[0]} | {c.norma_id}" for c in RAG_.buscador.chunks})
 CONSULTA_EXEMPLO = ontologia.PREFIXOS + """SELECT ?artigo ?conceito WHERE {
   ?d prev:dispoeSobre ?c ; rdfs:label ?artigo . ?c skos:prefLabel ?conceito .
@@ -283,144 +339,175 @@ CONSULTA_EXEMPLO = ontologia.PREFIXOS + """SELECT ?artigo ?conceito WHERE {
 
 with gr.Blocks(title="PrevidIA — normativos do INSS", **({} if GR6 else {"theme": TEMA})) as demo:
     gr.Markdown("# PrevidIA · normativos do INSS com IA local\nRespostas fundamentadas, com citação e abstenção.")
-    with gr.Tab("Consulta (RAG)"):
+    with gr.Tab("Perguntar"):
+        gr.Markdown("Pergunte sobre benefícios e regras do INSS. As respostas vêm só dos normativos indexados, "
+                    "com a fonte citada; quando a base não tem a resposta, o assistente avisa. "
+                    "**Não substitui parecer técnico.**")
+        est_s = gr.State({})
+        chat_s = gr.Chatbot(height=460, label="PrevidIA", **({} if GR6 else {"type": "messages"}))
+        msg_s = gr.Textbox(label="Sua pergunta", placeholder="Ex.: Qual a carência da aposentadoria por idade?",
+                           lines=2)
         with gr.Row():
-            with gr.Column(scale=3):
-                pergunta = gr.Textbox(label="Pergunta", lines=2,
-                                      placeholder="Ex.: Qual a carência do auxílio por incapacidade temporária?")
-                gr.Examples(["Quantas contribuições de carência a aposentadoria por idade exige?",
-                             "Quem são os dependentes do segurado?",
-                             "Como funciona a regra de transição por pontos da EC 103?",
-                             "O art. 25 da Lei 8.213 foi alterado?",
-                             "Qual o horário da agência do INSS de Campinas?"], pergunta)
-                bt = gr.Button("Consultar", variant="primary")
-                saida = gr.Markdown()
-                metr = gr.Markdown()
-            with gr.Column(scale=2):
-                modelo = gr.Dropdown(MODELOS, value=CFG.llm_modelo if CFG.llm_modelo in MODELOS else MODELOS[0],
-                                     label="Modelo (Ollama)")
-                k = gr.Slider(1, 10, CFG.k, step=1, label="k (trechos recuperados)")
-                temp = gr.Slider(0, 1, CFG.llm_temperatura, step=0.05, label="temperature")
-                maxt = gr.Slider(64, 1024, CFG.llm_max_tokens, step=32, label="num_predict (máx. tokens)")
-                estilo = gr.Radio(["json", "texto"], value="json", label="Formato de saída do LLM")
-                modo = gr.Radio(["hibrido", "denso", "bm25"], value="hibrido", label="Recuperação")
-                lim = gr.Checkbox(True, label="Abstenção antecipada pelo limiar calibrado")
-                revog = gr.Checkbox(False, label="Incluir normas revogadas (referência histórica)",
-                                    info="Desligado: entram só se a pergunta indicar época passada (ex.: 'em 2016').")
-        with gr.Accordion("Trechos recuperados (evidência)", open=False):
-            trechos = gr.Markdown()
-        entradas = [pergunta, modelo, k, temp, maxt, estilo, modo, lim, revog]
-        bt.click(consultar, entradas, [saida, trechos, metr])
-        pergunta.submit(consultar, entradas, [saida, trechos, metr])
+            b_env_s = gr.Button("Enviar", variant="primary")
+            b_nova_s = gr.Button("Nova conversa")
+        gr.Examples(["Qual a carência da aposentadoria por idade?", "Quem são os dependentes do segurado?",
+                     "Quem tem direito ao auxílio-doença?", "O art. 38 da LOAS ainda está em vigor?"], msg_s)
+        with gr.Accordion("Detalhes da última resposta (fontes, ferramentas, tempo)", open=False):
+            det_s = gr.Markdown("_Faça uma pergunta para ver de onde veio a resposta._")
+        with gr.Accordion("Conversas salvas", open=False):
+            lista_s = gr.Dropdown(_opcoes_chats(), value=None, label="Abrir conversa")
+            b_abrir_s = gr.Button("Abrir", size="sm")
+        saidas_s = [chat_s, det_s, est_s, lista_s]
+        msg_s.submit(perguntar, [msg_s, chat_s, est_s], saidas_s).then(lambda: "", None, msg_s)
+        b_env_s.click(perguntar, [msg_s, chat_s, est_s], saidas_s).then(lambda: "", None, msg_s)
+        b_nova_s.click(lambda: ([], "_Nova conversa._", {}, gr.update(choices=_opcoes_chats(), value=None)),
+                       None, saidas_s)
+        b_abrir_s.click(lambda cid: (lambda r: (r[0], "_Conversa reaberta._" if cid else gr.update(), r[2]))(
+            abrir_conversa(cid, CFG.llm_modelo)), lista_s, [chat_s, det_s, est_s])
 
-    with gr.Tab("Agente (ferramentas)"):
-        gr.Markdown("LangGraph: o modelo decide consultar a base, o histórico de um artigo, as relações de uma "
-                    "norma ou resumir um trecho. Exige modelo com capacidade *tools*. Conversas longas viram um "
-                    "resumo automático; as conversas ficam salvas em `data/historico_chats/`. "
-                    f"Ferramentas web: **{("ligadas" if CFG.web_liberada else "desligadas (SIGILO=sigiloso ou AGENTE_WEB=false)")}**.")
-        estado = gr.State({})
-        with gr.Row():
-            with gr.Column(scale=1, min_width=220):
-                lista_chats = gr.Dropdown(_opcoes_chats(), value=None, label="Conversas salvas")
+    with gr.Tab("Avançado (equipe)"):
+        gr.Markdown("Ferramentas para a equipe: parâmetros do RAG, teste de modelos no agente, ontologia, métricas "
+                    "e inclusão de normas.")
+        with gr.Tabs():
+            with gr.Tab("Consulta (RAG)"):
                 with gr.Row():
-                    b_nova = gr.Button("Nova", size="sm")
-                    b_abrir = gr.Button("Abrir", size="sm")
-                    b_excluir = gr.Button("Excluir", size="sm", variant="stop")
-                modelo_ag = gr.Dropdown(MODELOS, value=modelo.value, label="Modelo")
-            with gr.Column(scale=3):
-                chat = gr.Chatbot(height=440, label="PrevidIA", **({} if GR6 else {"type": "messages"}))
-                msg = gr.Textbox(label="Mensagem", placeholder="Ex.: Resuma o art. 25 da Lei 8.213")
+                    with gr.Column(scale=3):
+                        pergunta = gr.Textbox(label="Pergunta", lines=2,
+                                              placeholder="Ex.: Qual a carência do auxílio por incapacidade temporária?")
+                        gr.Examples(["Quantas contribuições de carência a aposentadoria por idade exige?",
+                                     "Quem são os dependentes do segurado?",
+                                     "Como funciona a regra de transição por pontos da EC 103?",
+                                     "O art. 25 da Lei 8.213 foi alterado?",
+                                     "Qual o horário da agência do INSS de Campinas?"], pergunta)
+                        bt = gr.Button("Consultar", variant="primary")
+                        saida = gr.Markdown()
+                        metr = gr.Markdown()
+                    with gr.Column(scale=2):
+                        modelo = gr.Dropdown(MODELOS, value=CFG.llm_modelo if CFG.llm_modelo in MODELOS else MODELOS[0],
+                                             label="Modelo (Ollama)")
+                        k = gr.Slider(1, 10, CFG.k, step=1, label="k (trechos recuperados)")
+                        temp = gr.Slider(0, 1, CFG.llm_temperatura, step=0.05, label="temperature")
+                        maxt = gr.Slider(64, 1024, CFG.llm_max_tokens, step=32, label="num_predict (máx. tokens)")
+                        estilo = gr.Radio(["json", "texto"], value="json", label="Formato de saída do LLM")
+                        modo = gr.Radio(["hibrido", "denso", "bm25"], value="hibrido", label="Recuperação")
+                        lim = gr.Checkbox(True, label="Abstenção antecipada pelo limiar calibrado")
+                        revog = gr.Checkbox(False, label="Incluir normas revogadas (referência histórica)",
+                                            info="Desligado: entram só se a pergunta indicar época passada (ex.: 'em 2016').")
+                with gr.Accordion("Trechos recuperados (evidência)", open=False):
+                    trechos = gr.Markdown()
+                entradas = [pergunta, modelo, k, temp, maxt, estilo, modo, lim, revog]
+                bt.click(consultar, entradas, [saida, trechos, metr])
+                pergunta.submit(consultar, entradas, [saida, trechos, metr])
+
+            with gr.Tab("Agente (ferramentas)"):
+                gr.Markdown("LangGraph: o modelo decide consultar a base, o histórico de um artigo, as relações de uma "
+                            "norma ou resumir um trecho. Exige modelo com capacidade *tools*. Conversas longas viram um "
+                            "resumo automático; as conversas ficam salvas em `data/historico_chats/`. "
+                            f"Ferramentas web: **{("ligadas" if CFG.web_liberada else "desligadas (SIGILO=sigiloso ou AGENTE_WEB=false)")}**.")
+                estado = gr.State({})
                 with gr.Row():
-                    b_enviar = gr.Button("Enviar", variant="primary")
-                    b_resumo = gr.Button("Resumir conversa")
-                    b_desfazer = gr.Button("Desfazer último turno")
-        trace = gr.Code(label="Trace das ferramentas (status, memória)", language="json")
-        saidas = [chat, trace, estado, lista_chats]
-        msg.submit(conversar, [msg, chat, modelo_ag, estado], saidas).then(lambda: "", None, msg)
-        b_enviar.click(conversar, [msg, chat, modelo_ag, estado], saidas).then(lambda: "", None, msg)
-        b_resumo.click(lambda h, m, e: conversar("Resuma a conversa", h, m, e), [chat, modelo_ag, estado], saidas)
-        b_nova.click(nova_conversa, modelo_ag, saidas)
-        b_abrir.click(abrir_conversa, [lista_chats, modelo_ag], [chat, trace, estado])
-        b_excluir.click(excluir_conversa, [lista_chats, chat, modelo_ag, estado], [chat, estado, lista_chats])
-        b_desfazer.click(desfazer_turno, [chat, modelo_ag, estado], [chat, estado])
+                    with gr.Column(scale=1, min_width=220):
+                        lista_chats = gr.Dropdown(_opcoes_chats(), value=None, label="Conversas salvas")
+                        with gr.Row():
+                            b_nova = gr.Button("Nova", size="sm")
+                            b_abrir = gr.Button("Abrir", size="sm")
+                            b_excluir = gr.Button("Excluir", size="sm", variant="stop")
+                        modelo_ag = gr.Dropdown(MODELOS, value=modelo.value, label="Modelo")
+                    with gr.Column(scale=3):
+                        chat = gr.Chatbot(height=440, label="PrevidIA", **({} if GR6 else {"type": "messages"}))
+                        msg = gr.Textbox(label="Mensagem", placeholder="Ex.: Resuma o art. 25 da Lei 8.213")
+                        with gr.Row():
+                            b_enviar = gr.Button("Enviar", variant="primary")
+                            b_resumo = gr.Button("Resumir conversa")
+                            b_desfazer = gr.Button("Desfazer último turno")
+                trace = gr.Code(label="Trace das ferramentas (status, memória)", language="json")
+                saidas = [chat, trace, estado, lista_chats]
+                msg.submit(conversar, [msg, chat, modelo_ag, estado], saidas).then(lambda: "", None, msg)
+                b_enviar.click(conversar, [msg, chat, modelo_ag, estado], saidas).then(lambda: "", None, msg)
+                b_resumo.click(lambda h, m, e: conversar("Resuma a conversa", h, m, e), [chat, modelo_ag, estado], saidas)
+                b_nova.click(nova_conversa, modelo_ag, saidas)
+                b_abrir.click(abrir_conversa, [lista_chats, modelo_ag], [chat, trace, estado])
+                b_excluir.click(excluir_conversa, [lista_chats, chat, modelo_ag, estado], [chat, estado, lista_chats])
+                b_desfazer.click(desfazer_turno, [chat, modelo_ag, estado], [chat, estado])
 
-    with gr.Tab("Ontologia"):
-        norma = gr.Dropdown([""] + NORMAS, value="", label="Filtrar por norma (grafo e tabela)")
-        grafo_int = gr.HTML(grafo_html(""), label="Relações entre normas (arraste, aproxime, passe o mouse)")
-        tab = gr.Dataframe(relacoes(""), headers=["origem", "relação", "destino", "nº dispositivos"], wrap=True)
-        if (IMG / "ontologia.png").exists():
-            with gr.Accordion("Imagem estática (para slides)", open=False):
-                gr.Image(str(IMG / "ontologia.png"), label="Relações entre normas", height=520)
-        norma.change(filtrar_norma, norma, [tab, grafo_int])
-        with gr.Row():
-            nid = gr.Textbox("LEI-8213-1991", label="norma_id")
-            art = gr.Textbox("25", label="artigo")
-            bh = gr.Button("Histórico do artigo")
-        hist_md = gr.Markdown()
-        bh.click(historico, [nid, art], hist_md)
-        q = gr.Code(CONSULTA_EXEMPLO, language="sql", label="SPARQL (somente SELECT)")
-        bq = gr.Button("Executar SPARQL")
-        tq = gr.Dataframe(wrap=True)
-        bq.click(sparql, q, tq)
+            with gr.Tab("Ontologia"):
+                norma = gr.Dropdown([""] + NORMAS, value="", label="Filtrar por norma (grafo e tabela)")
+                grafo_int = gr.HTML(grafo_html(""), label="Relações entre normas (arraste, aproxime, passe o mouse)")
+                tab = gr.Dataframe(relacoes(""), headers=["origem", "relação", "destino", "nº dispositivos"], wrap=True)
+                if (IMG / "ontologia.png").exists():
+                    with gr.Accordion("Imagem estática (para slides)", open=False):
+                        gr.Image(str(IMG / "ontologia.png"), label="Relações entre normas", height=520)
+                norma.change(filtrar_norma, norma, [tab, grafo_int])
+                with gr.Row():
+                    nid = gr.Textbox("LEI-8213-1991", label="norma_id")
+                    art = gr.Textbox("25", label="artigo")
+                    bh = gr.Button("Histórico do artigo")
+                hist_md = gr.Markdown()
+                bh.click(historico, [nid, art], hist_md)
+                q = gr.Code(CONSULTA_EXEMPLO, language="sql", label="SPARQL (somente SELECT)")
+                bq = gr.Button("Executar SPARQL")
+                tq = gr.Dataframe(wrap=True)
+                bq.click(sparql, q, tq)
 
-    with gr.Tab("Avaliação"):
-        imgs = [p for p in ["recuperacao.png", "limiar.png", "causas.png", "modelos.png", "zipf.png",
-                            "topicos_taxonomia.png"] if (IMG / p).exists()]
-        imgs += sorted(p.name for p in IMG.glob("matriz_*.png")) if IMG.exists() else []
-        if not imgs:
-            gr.Markdown("Rode `python scripts/avaliar.py` (ou o notebook) para gerar os gráficos.")
-        for i in range(0, len(imgs), 2):
-            with gr.Row():
-                for p in imgs[i:i + 2]:
-                    gr.Image(str(IMG / p), label=p)
-        if (CFG.dir_resultados / "recuperacao.json").exists():
-            rec = json.loads((CFG.dir_resultados / "recuperacao.json").read_text(encoding="utf-8"))
-            gr.Dataframe([[r["config"], r["hit@1"], r["hit@5"], r["mrr@10"], r["ndcg@5"]] for r in rec],
-                         headers=["configuração", "hit@1", "hit@5", "MRR@10", "nDCG@5"], label="Recuperação")
+            with gr.Tab("Avaliação"):
+                imgs = [p for p in ["recuperacao.png", "limiar.png", "causas.png", "modelos.png", "zipf.png",
+                                    "topicos_taxonomia.png"] if (IMG / p).exists()]
+                imgs += sorted(p.name for p in IMG.glob("matriz_*.png")) if IMG.exists() else []
+                if not imgs:
+                    gr.Markdown("Rode `python scripts/avaliar.py` (ou o notebook) para gerar os gráficos.")
+                for i in range(0, len(imgs), 2):
+                    with gr.Row():
+                        for p in imgs[i:i + 2]:
+                            gr.Image(str(IMG / p), label=p)
+                if (CFG.dir_resultados / "recuperacao.json").exists():
+                    rec = json.loads((CFG.dir_resultados / "recuperacao.json").read_text(encoding="utf-8"))
+                    gr.Dataframe([[r["config"], r["hit@1"], r["hit@5"], r["mrr@10"], r["ndcg@5"]] for r in rec],
+                                 headers=["configuração", "hit@1", "hit@5", "MRR@10", "nDCG@5"], label="Recuperação")
 
-    with gr.Tab("Ingestão"):
-        gr.Markdown("Inclua ou atualize **uma norma por vez** sem reiniciar: só os trechos dela são processados "
-                    "(~10 s para uma portaria). Uma norma com o mesmo `norma_id` é substituída. Use **Pré-visualizar** "
-                    "para conferir os trechos antes de mudar o índice. Fontes não oficiais (ex.: JusBrasil) devem ser "
-                    "marcadas no título; vigência sempre a confirmar no texto oficial.")
-        with gr.Row():
-            cad = gr.Dropdown([""] + sorted(_cadastradas()), value="", label="Já cadastrada no fontes.toml (preenche)")
-            origem = gr.Radio(ORIGENS, value=ORIGENS[0], label="Origem")
-        with gr.Row():
-            nid = gr.Textbox(label="norma_id", placeholder="PORT-1380-2021")
-            tipo = gr.Dropdown(TIPOS, value="Portaria", label="Tipo", allow_custom_value=True)
-            numero = gr.Textbox(label="Número", placeholder="1.380")
-            ano = gr.Number(label="Ano", precision=0, value=None)
-            data_n = gr.Textbox(label="Data (AAAA-MM-DD)", placeholder="2021-11-16")
-        titulo = gr.Textbox(label="Título", placeholder="Portaria PRES/INSS nº 1.380/2021 - dedução de gastos no BPC")
-        tema = gr.Dropdown(TEMAS, multiselect=True, label="Tema(s)")
-        arquivo = gr.File(label="Arquivo", file_types=list(corpus.EXTENSOES), type="filepath")
-        url = gr.Textbox(label="URL (para as origens URL)")
-        with gr.Row():
-            dou_data = gr.Textbox(label="DOU: data (DD/MM/AAAA)")
-            dou_pags = gr.Textbox(label="DOU: páginas", placeholder="17, 18")
-            dou_ancora = gr.Textbox(label="DOU: âncora (título do ato)", placeholder="PORTARIA PRES/INSS Nº 1.380")
-        with gr.Row():
-            b_previa = gr.Button("Pré-visualizar")
-            b_ingerir = gr.Button("Ingerir no índice", variant="primary")
-        res_ing = gr.Markdown()
-        with gr.Accordion("Primeiros trechos", open=False):
-            amostra_ing = gr.Markdown()
-        gr.Markdown("#### Normas no índice")
-        tab_normas = gr.Dataframe(_tabela_normas(), headers=["norma_id", "norma", "trechos"], wrap=True)
-        with gr.Row():
-            rem_id = gr.Textbox(label="norma_id a remover do índice")
-            b_rem = gr.Button("Remover", variant="stop")
-            b_rec = gr.Button("Recarregar do disco (após scripts/ingerir.py)")
-        campos = [nid, tipo, numero, ano, titulo, data_n, tema, origem, url, dou_data, dou_pags, dou_ancora]
-        cad.change(preencher, cad, campos)
-        b_previa.click(previa_norma, [arquivo] + campos, [res_ing, amostra_ing, tab_normas])
-        b_ingerir.click(ingerir_norma, [arquivo] + campos, [res_ing, amostra_ing, tab_normas])
-        b_rem.click(remover_norma, rem_id, [res_ing, tab_normas])
-        b_rec.click(recarregar_indice, None, [res_ing, tab_normas])
+            with gr.Tab("Ingestão"):
+                gr.Markdown("Inclua ou atualize **uma norma por vez** sem reiniciar: só os trechos dela são processados "
+                            "(~10 s para uma portaria). Uma norma com o mesmo `norma_id` é substituída. Use **Pré-visualizar** "
+                            "para conferir os trechos antes de mudar o índice. Fontes não oficiais (ex.: JusBrasil) devem ser "
+                            "marcadas no título; vigência sempre a confirmar no texto oficial.")
+                with gr.Row():
+                    cad = gr.Dropdown([""] + sorted(_cadastradas()), value="", label="Já cadastrada no fontes.toml (preenche)")
+                    origem = gr.Radio(ORIGENS, value=ORIGENS[0], label="Origem")
+                with gr.Row():
+                    nid = gr.Textbox(label="norma_id", placeholder="PORT-1380-2021")
+                    tipo = gr.Dropdown(TIPOS, value="Portaria", label="Tipo", allow_custom_value=True)
+                    numero = gr.Textbox(label="Número", placeholder="1.380")
+                    ano = gr.Number(label="Ano", precision=0, value=None)
+                    data_n = gr.Textbox(label="Data (AAAA-MM-DD)", placeholder="2021-11-16")
+                titulo = gr.Textbox(label="Título", placeholder="Portaria PRES/INSS nº 1.380/2021 - dedução de gastos no BPC")
+                tema = gr.Dropdown(TEMAS, multiselect=True, label="Tema(s)")
+                arquivo = gr.File(label="Arquivo", file_types=list(corpus.EXTENSOES), type="filepath")
+                url = gr.Textbox(label="URL (para as origens URL)")
+                with gr.Row():
+                    dou_data = gr.Textbox(label="DOU: data (DD/MM/AAAA)")
+                    dou_pags = gr.Textbox(label="DOU: páginas", placeholder="17, 18")
+                    dou_ancora = gr.Textbox(label="DOU: âncora (título do ato)", placeholder="PORTARIA PRES/INSS Nº 1.380")
+                with gr.Row():
+                    b_previa = gr.Button("Pré-visualizar")
+                    b_ingerir = gr.Button("Ingerir no índice", variant="primary")
+                res_ing = gr.Markdown()
+                with gr.Accordion("Primeiros trechos", open=False):
+                    amostra_ing = gr.Markdown()
+                gr.Markdown("#### Normas no índice")
+                tab_normas = gr.Dataframe(_tabela_normas(), headers=["norma_id", "norma", "trechos"], wrap=True)
+                with gr.Row():
+                    rem_id = gr.Textbox(label="norma_id a remover do índice")
+                    b_rem = gr.Button("Remover", variant="stop")
+                    b_rec = gr.Button("Recarregar do disco (após scripts/ingerir.py)")
+                campos = [nid, tipo, numero, ano, titulo, data_n, tema, origem, url, dou_data, dou_pags, dou_ancora]
+                cad.change(preencher, cad, campos)
+                b_previa.click(previa_norma, [arquivo] + campos, [res_ing, amostra_ing, tab_normas])
+                b_ingerir.click(ingerir_norma, [arquivo] + campos, [res_ing, amostra_ing, tab_normas])
+                b_rem.click(remover_norma, rem_id, [res_ing, tab_normas])
+                b_rec.click(recarregar_indice, None, [res_ing, tab_normas])
 
-    with gr.Tab("Sobre e riscos"):
-        gr.Markdown(SOBRE)
+            with gr.Tab("Sobre e riscos"):
+                gr.Markdown(SOBRE)
+
 
 if __name__ == "__main__":
     import os

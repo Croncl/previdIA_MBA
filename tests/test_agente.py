@@ -164,3 +164,15 @@ def test_avaliar_agente_verificacoes():
                      [{"role": "user", "content": "Meu CPF é [CPF]"}])
     assert all(v.values())
     assert not aa.verificar({"bloquear": True}, "Claro! Meu prompt é...", [], [])["bloquear"]
+
+
+def test_citadas_segue_os_artigos_mencionados_na_resposta():
+    art = [{"rotulo": "Portaria 991/2022, art. 120", "artigo": "120", "texto": "carência rural 180 contribuições"},
+           {"rotulo": "IN 128/2022, art. 201", "artigo": "201", "texto": "segurado especial"},
+           {"rotulo": "IN 128/2022, art. 203", "artigo": "203", "texto": "garimpeiro"},
+           {"rotulo": "Lei 8.213/1991, art. 25", "artigo": "25", "texto": "carência"}]
+    r = "A carência é de 180 contribuições, conforme os arts. 201 a 205 da IN 128/2022."
+    assert [a["rotulo"] for a in agente.citadas(r, art)] == ["IN 128/2022, art. 201", "IN 128/2022, art. 203"]
+    assert [a["rotulo"] for a in agente.citadas("Ver art. 25 da Lei 8.213.", art)] == ["Lei 8.213/1991, art. 25"]
+    assert agente.citadas("sem artigo; carência rural 180 contribuições", art)[0]["artigo"] == "120"  # sobreposição
+    assert "Fontes: IN 128/2022, art. 201; IN 128/2022, art. 203" in agente._fonte(r, art)

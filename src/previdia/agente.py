@@ -37,6 +37,7 @@ try:  # dependências opcionais (modo agente)
         resumo: str
         truncada: bool
         ferramentas: list
+        artefatos: list
 except ImportError:  # pragma: no cover
     Estado = None
 
@@ -171,11 +172,43 @@ def criar_modelo(modelo: str, url: str, temperatura: float = 0.1, max_tokens: in
                       temperature=temperatura, max_tokens=max_tokens, timeout=300)
 
 
+RX_ART_CITADO = re.compile(r"\barts?\.?\s*(\d+[º°]?(?:-[A-Z])?)(?:\s*(?:a|e|,)\s*(\d+[º°]?(?:-[A-Z])?))?",
+                           re.IGNORECASE)
+
+
+def citadas(resposta: str, artefatos: list[dict], max_n: int = 3) -> list[dict]:
+    """Trechos que a resposta cita: artigos mencionados no texto ("art. 25", "arts. 201 a 205"), na ordem da
+    busca; sem menção, o de maior sobreposição de palavras. Antes só o de maior sobreposição entrava, e a fonte
+    podia divergir do artigo citado na resposta."""
+    if not artefatos:
+        return []
+    nums = set()
+    for m in RX_ART_CITADO.finditer(resposta or ""):
+        a, b = (x.rstrip("º°").upper() if x else None for x in m.groups())
+        nums.add(a)
+        if b and a.isdigit() and b.isdigit() and 0 < int(b) - int(a) <= 20 and " a " in m.group(0).lower():
+            nums.update(str(n) for n in range(int(a), int(b) + 1))
+        elif b:
+            nums.add(b)
+    escolhidos, vistos = [], set()
+    for a in artefatos:
+        if str(a.get("artigo") or "").upper() in nums and a["rotulo"] not in vistos:
+            vistos.add(a["rotulo"])
+            escolhidos.append(a)
+    if escolhidos:
+        return escolhidos[:max_n]
+    alvo = set(tokenizar(resposta))
+    return [max(artefatos, key=lambda a: len(alvo & set(tokenizar(a["texto"]))))]
+
+
 def _fonte(resposta: str, artefatos: list[dict]) -> str:
     if not artefatos:
         return ""
-    alvo = set(tokenizar(resposta))
-    melhor = max(artefatos, key=lambda a: len(alvo & set(tokenizar(a["texto"]))))
+    fontes = citadas(resposta, artefatos)
+    melhor = fontes[0]
+    if len(fontes) > 1 and all(f.get("origem") != "web" and f.get("vigente", True) for f in fontes):
+        aviso = f"\n\n{AVISO_VIGENCIA}" if any(f.get("alterado") for f in fontes) else ""
+        return "\n\nFontes: " + "; ".join(f["rotulo"] for f in fontes) + aviso
     if melhor.get("origem") == "web":
         return f"\n\nFonte (web): {melhor['rotulo']}\n\n{AVISO_WEB}"
     if not melhor.get("vigente", True):
@@ -251,9 +284,10 @@ def criar_grafo(modelo, ferramentas: list, checkpointer=None, max_msgs: int = MA
         msgs = e["messages"]
         hist = formatar(msgs[:inicio_turno(msgs)])
         if not hist and not e.get("resumo"):
-            return {"messages": [AIMessage("Ainda não há conversa para resumir.")]}
+            return {"messages": [AIMessage("Ainda não há conversa para resumir.")], "artefatos": []}
         r = _texto(modelo.invoke(PROMPT_RESUMIR_CONVERSA.format(resumo=bloco_resumo(e), historico=hist)))
-        return {"messages": [AIMessage(guardrail_saida(r))], "ferramentas": [{"ferramenta": "resumir_conversa"}]}
+        return {"messages": [AIMessage(guardrail_saida(r))], "ferramentas": [{"ferramenta": "resumir_conversa"}],
+                "artefatos": []}
 
     def responder(e):
         msgs = e["messages"]
@@ -281,7 +315,8 @@ def criar_grafo(modelo, ferramentas: list, checkpointer=None, max_msgs: int = MA
         chamadas = [{"ferramenta": c["name"], "args": c["args"], "status": status.get(c["id"], "?")}
                     for m in turno if isinstance(m, AIMessage) for c in m.tool_calls]
         if e.get("bloqueado"):
-            return {"messages": [AIMessage(f"Não posso processar: {e['bloqueado']}.")], "ferramentas": chamadas}
+            return {"messages": [AIMessage(f"Não posso processar: {e['bloqueado']}.")], "ferramentas": chamadas,
+                    "artefatos": []}
         ult = msgs[-1]
         meta = getattr(ult, "response_metadata", None) or {}
         truncada = meta.get("finish_reason") == "length"
@@ -292,7 +327,7 @@ def criar_grafo(modelo, ferramentas: list, checkpointer=None, max_msgs: int = MA
         if truncada:
             texto += "\n\n⚠️ Resposta cortada pelo limite de tokens (aumente num_predict)."
         return {"messages": [AIMessage(content=texto, id=ult.id, response_metadata=meta)],
-                "ferramentas": chamadas, "truncada": truncada}
+                "ferramentas": chamadas, "truncada": truncada, "artefatos": artef}
 
     g = StateGraph(Estado)
     g.add_node("entrada", entrada)
@@ -333,6 +368,20 @@ def conversar(grafo, texto: str, thread_id: str) -> tuple[str, list[dict]]:
     if out.get("resumo"):
         trace.append({"memoria": "histórico antigo resumido", "resumo": out["resumo"][:300]})
     return str(msgs[-1].content), trace
+
+
+def conversar_detalhado(grafo, texto: str, thread_id: str) -> dict:
+    """Para a interface única: resposta + detalhes do turno (ferramentas chamadas, trechos usados, fontes citadas,
+    tempo)."""
+    import time
+
+    t0 = time.time()
+    resposta, trace = conversar(grafo, texto, thread_id)
+    st = grafo.get_state(_cfg(thread_id)).values
+    artef = st.get("artefatos") or []
+    return {"resposta": resposta, "segundos": round(time.time() - t0, 1), "trace": trace,
+            "ferramentas": [c for c in trace if "ferramenta" in c], "trechos": artef,
+            "citadas": [a["rotulo"] for a in citadas(resposta, artef)] if artef else []}
 
 
 def exportar(grafo, thread_id: str) -> dict:
