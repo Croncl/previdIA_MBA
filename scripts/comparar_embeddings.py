@@ -15,6 +15,7 @@ import gc
 import json
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -25,18 +26,37 @@ from previdia import avaliacao as av  # noqa: E402
 from previdia import ontologia, pipeline  # noqa: E402
 from previdia.config import CFG  # noqa: E402
 from previdia.corpus import ErroPermanente, com_retry, sessao_http  # noqa: E402
-from previdia.embeddings import CodificadorST  # noqa: E402
+from previdia.embeddings import CodificadorOllama, CodificadorST  # noqa: E402
 from previdia.indice import Buscador  # noqa: E402
 
-CANDIDATOS = ["intfloat/multilingual-e5-small", "intfloat/multilingual-e5-base",
-              "intfloat/multilingual-e5-large-instruct", "BAAI/bge-m3", "Qwen/Qwen3-Embedding-0.6B",
-              "google/embeddinggemma-300m"]
+# "ollama:" = servido pelo Ollama (download rápido, GPU); os demais pelo Hugging Face
+CANDIDATOS = ["intfloat/multilingual-e5-small", "ollama:bge-m3", "ollama:qwen3-embedding:0.6b",
+              "ollama:embeddinggemma", "intfloat/multilingual-e5-base", "intfloat/multilingual-e5-large-instruct"]
 CONJUNTOS = {"gabarito": "perguntas.jsonl", "propostas": "perguntas_propostas.jsonl",
              "dirben": "perguntas_propostas_dirben.jsonl"}
 
 
-PULAR = ("onnx/", "openvino/", ".onnx", ".h5", ".msgpack", ".ot", "flax_model", "tf_model", "rust_model",
+PULAR = (".eval_results", "onnx/", "openvino/", ".onnx", ".h5", ".msgpack", ".ot", "flax_model", "tf_model", "rust_model",
          "coreml/", ".gitattributes", "README", ".md", ".png", ".jpg")
+
+
+def _faixa(http, url: str, alvo: Path, i: int, de: int, ate: int) -> None:
+    """Baixa os bytes [de, ate] em <alvo>.parcial<i>, retomando do que já existe."""
+    p = alvo.with_name(f"{alvo.name}.parcial{i}")
+    feito = p.stat().st_size if p.exists() else 0
+    if de + feito > ate:
+        return
+    with http.get(url, headers={"Range": f"bytes={de + feito}-{ate}"}, stream=True, timeout=(20, 60)) as r:
+        if r.status_code in (401, 403):
+            raise ErroPermanente(f"HTTP {r.status_code} (aceite a licença no HF)")
+        r.raise_for_status()
+        if r.status_code != 206 and de + feito > 0:
+            raise ErroPermanente("servidor sem suporte a Range")
+        with open(p, "ab" if r.status_code == 206 else "wb") as f:
+            for bloco in r.iter_content(1 << 20):
+                f.write(bloco)
+    if p.stat().st_size < ate - de + 1:
+        raise IOError(f"faixa {i} incompleta: {p.stat().st_size}/{ate - de + 1}")
 
 
 def baixar_modelo(repo: str) -> Path:
@@ -66,28 +86,23 @@ def baixar_modelo(repo: str) -> Path:
         if alvo.exists() and alvo.stat().st_size == tam:
             continue
         alvo.parent.mkdir(parents=True, exist_ok=True)
-        parcial = alvo.with_name(alvo.name + ".parcial")
-
-        def um_pedaco():
-            feito = parcial.stat().st_size if parcial.exists() else 0
-            if feito >= tam > 0:
-                return
-            cab = {"Range": f"bytes={feito}-"} if feito else {}
-            with http.get(f"https://huggingface.co/{repo}/resolve/main/{a['path']}", headers=cab, stream=True,
-                          timeout=(20, 60)) as resp:
-                if resp.status_code in (401, 403):
-                    raise ErroPermanente(f"{repo}: HTTP {resp.status_code} (aceite a licença no HF)")
-                resp.raise_for_status()
-                modo = "ab" if feito and resp.status_code == 206 else "wb"
-                with open(parcial, modo) as f:
-                    for bloco in resp.iter_content(1 << 20):
-                        f.write(bloco)
-            if parcial.stat().st_size < tam:
-                raise IOError(f"incompleto: {parcial.stat().st_size}/{tam}")
-
+        if tam <= 0:
+            alvo.touch()
+            continue
         print(f"   {a['path']} ({tam / 1e6:.0f} MB)", flush=True)
-        com_retry(um_pedaco, descricao=a["path"], tentativas=40, espera=10, teto=300)
-        parcial.rename(alvo)
+        url = f"https://huggingface.co/{repo}/resolve/main/{a['path']}"
+        # CDN lenta por conexão (~20 KB/s daqui): arquivo grande em 8 faixas paralelas, cada uma com retomada
+        n = 8 if tam > 50e6 else 1
+        faixas = [(i, i * tam // n, (i + 1) * tam // n - 1) for i in range(n)]
+        with ThreadPoolExecutor(n) as ex:
+            list(ex.map(lambda f: com_retry(lambda: _faixa(http, url, alvo, *f), descricao=f"{a['path']}#{f[0]}",
+                                            tentativas=60, espera=10, teto=300), faixas))
+        with open(alvo.with_name(alvo.name + ".junto"), "wb") as saida:
+            for i, _, _ in faixas:
+                p = alvo.with_name(f"{alvo.name}.parcial{i}")
+                saida.write(p.read_bytes())
+                p.unlink()
+        alvo.with_name(alvo.name + ".junto").rename(alvo)
     ok.touch()
     return dest
 
@@ -107,7 +122,17 @@ def vetores(cod, chunks, cache: Path):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--modelos", nargs="*", default=CANDIDATOS)
+    ap.add_argument("--so-baixar", action="store_true", help="só baixa os modelos do HF (rede, sem CPU)")
     a = ap.parse_args()
+    if a.so_baixar:
+        for mod in a.modelos:
+            if not mod.startswith("ollama:"):
+                print(f"== {mod}", flush=True)
+                try:
+                    print("  ", baixar_modelo(mod), flush=True)
+                except Exception as e:
+                    print(f"   falhou: {e}", flush=True)
+        sys.exit(0)
     rag, _ = pipeline.carregar(limiar=0.0)
     chunks = rag.buscador.chunks
     conjuntos = {}
@@ -123,8 +148,11 @@ if __name__ == "__main__":
     for mod in a.modelos:
         print(f"== {mod} {time.strftime('%H:%M')}", flush=True)
         try:
-            cod = CodificadorST(str(baixar_modelo(mod)))
-            cod.nome = mod
+            if mod.startswith("ollama:"):
+                cod = CodificadorOllama(mod)
+            else:
+                cod = CodificadorST(str(baixar_modelo(mod)))
+                cod.nome = mod
         except Exception as e:  # modelo restrito (aceite de licença no HF), sem rede...
             print(f"   não carregou: {e.__class__.__name__}: {str(e)[:200]}", flush=True)
             continue
@@ -143,6 +171,8 @@ if __name__ == "__main__":
                 r["metricas"][f"{cj}/{rot}"] = {k: m[k] for k in ("n", "hit@1", "hit@5", "mrr@10")}
         resultados[mod] = r
         saida.write_text(json.dumps(resultados, ensure_ascii=False, indent=1), encoding="utf-8")
+        if isinstance(cod, CodificadorOllama):  # libera a memória da GPU integrada para o próximo
+            cod.http.post(f"{cod.url}/api/generate", json={"model": cod.modelo, "keep_alive": 0}, timeout=60)
         del b, cod, v
         gc.collect()
     print(f"\n{'modelo':42s} {'dim':>5s} {'idx s':>7s} {'ms/q':>6s}  " +

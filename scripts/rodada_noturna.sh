@@ -8,8 +8,9 @@
 # Vigia de temperatura (k10temp/Tctl, a mesma pastilha da GPU integrada): a cada 30 s grava
 # results/noite/temperatura.csv; a TEMP_MAX °C (padrão 90) pausa os testes (SIGSTOP) até cair a TEMP_RETOMA
 # (padrão 80). Pausas ficam no log (a latência medida daquela pergunta inclui a pausa).
-# Variáveis: MODELOS_LLM (padrão "gemma4:12b qwen3.5:9b"), PENSAR (padrão "qwen3.5:9b"), EMB (padrão: os
-# candidatos de scripts/comparar_embeddings.py), ESPERA_DOWNLOAD_H (padrão 4).
+# Variáveis: MODELOS_LLM (padrão "gemma4:12b qwen3.5:9b"), PENSAR (padrão "qwen3.5:9b"), EMB_OLLAMA e EMB_HF
+# (embeddings: os do Ollama baixam rápido e vão primeiro; os do HF baixam em paralelo a noite toda e são medidos
+# no fim), ESPERA_DOWNLOAD_H (padrão 4), FIM_HF (hora limite para o download do HF, padrão 08:00).
 set -u
 cd "$(dirname "$0")/.."
 if [ -z "${PREVIDIA_NOITE:-}" ] && command -v systemd-inhibit >/dev/null; then
@@ -52,8 +53,16 @@ etapa() {  # etapa <nome> <comando...>
 }
 
 log "rodada noturna | LLM: $MODELOS_LLM | raciocínio: $PENSAR | sensores: ${CPU:-?} ${GPU:-?}"
+EMB_OLLAMA=${EMB_OLLAMA:-"bge-m3 qwen3-embedding:0.6b embeddinggemma"}
+EMB_HF=${EMB_HF:-"intfloat/multilingual-e5-base"}
 # shellcheck disable=SC2086
-etapa "comparação de embeddings" $PY scripts/comparar_embeddings.py ${EMB:-}
+$PY scripts/comparar_embeddings.py --so-baixar --modelos $EMB_HF > "$DIR/download_hf.log" 2>&1 &
+DL_HF=$!
+# shellcheck disable=SC2086
+etapa "download dos embeddings do Ollama" scripts/baixar_modelos.sh $EMB_OLLAMA
+# shellcheck disable=SC2086
+etapa "comparação de embeddings (Ollama)" $PY scripts/comparar_embeddings.py --modelos \
+    intfloat/multilingual-e5-small $(printf 'ollama:%s ' $EMB_OLLAMA)
 
 faltam() { for m in $MODELOS_LLM $PENSAR; do ollama list | awk '{print $1}' | grep -qx "$m" || echo "$m"; done; }
 limite=$(( $(date +%s) + ${ESPERA_DOWNLOAD_H:-4} * 3600 ))
@@ -71,6 +80,15 @@ log "modelos presentes: ${LLM:-nenhum} | com raciocínio: ${PEN:-nenhum}"
 [ -n "$PEN" ] && etapa "geração com raciocínio" $PY scripts/avaliar.py --modelos $PEN --pensar
 # shellcheck disable=SC2086
 [ -n "$LLM" ] && etapa "agente (cenários)" $PY scripts/avaliar_agente.py --modelos $LLM
+
+fim_hf=$(date -d "${FIM_HF:-08:00}" +%s); [ "$fim_hf" -lt "$(date +%s)" ] && fim_hf=$((fim_hf + 86400))
+while kill -0 $DL_HF 2>/dev/null && [ "$(date +%s)" -lt "$fim_hf" ]; do sleep 60; done
+if kill -0 $DL_HF 2>/dev/null; then
+    kill $DL_HF; log "download do HF não terminou até ${FIM_HF:-08:00}: fica para outra rodada (é retomado)"
+else
+    # shellcheck disable=SC2086
+    etapa "comparação de embeddings (HF)" $PY scripts/comparar_embeddings.py --modelos $EMB_HF
+fi
 
 etapa "gráficos e resumo" $PY - <<'EOF'
 import json, sys

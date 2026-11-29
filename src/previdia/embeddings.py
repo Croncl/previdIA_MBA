@@ -66,6 +66,53 @@ class CodificadorST(Codificador):
         return self._cod([texto], "query")[0].astype("float32")
 
 
+class CodificadorOllama(Codificador):
+    """Embedding servido pelo Ollama (/api/embed; GPU via Vulkan se o serviço tiver). Nome: "ollama:<modelo>".
+    O Ollama não aplica prompts de tarefa: vão no texto, conforme o cartão de cada modelo:
+      - qwen3-embedding: "Instruct: <tarefa>\\nQuery:<pergunta>"; documento puro;
+      - embeddinggemma: "task: search result | query: " / "title: none | text: ";
+      - bge-m3 e outros: texto puro.
+    num_ctx 512 (mesmo corte dos sentence-transformers). Pesos em GGUF (F16/Q8): comparar com a versão HF
+    tem essa diferença."""
+
+    def __init__(self, nome: str, url: str | None = None, max_tokens: int = 512):
+        import requests
+
+        from .config import CFG
+
+        self.nome, self.modelo = nome, nome.split(":", 1)[1]
+        self.url = (url or CFG.llm_url).rstrip("/").removesuffix("/v1")
+        self.http, self.max_tokens = requests.Session(), max_tokens
+        m = self.modelo.lower()
+        self.familia = "qwen3" if "qwen3-embedding" in m else "gemma" if "embeddinggemma" in m else "puro"
+        self.dim = len(self.consulta("teste"))
+
+    def _embed(self, textos):
+        r = self.http.post(f"{self.url}/api/embed", json={"model": self.modelo, "input": textos, "truncate": True,
+                                                         "options": {"num_ctx": self.max_tokens},
+                                                         "keep_alive": "10m"}, timeout=600)
+        r.raise_for_status()
+        v = np.asarray(r.json()["embeddings"], dtype="float32")
+        return v / (np.linalg.norm(v, axis=1, keepdims=True) + 1e-12)
+
+    def passagens(self, textos, lote=32):
+        if self.familia == "gemma":
+            textos = [f"title: none | text: {t}" for t in textos]
+        partes = []
+        for i in range(0, len(textos), lote):
+            partes.append(self._embed(textos[i:i + lote]))
+            if len(textos) > 200 and (i // lote) % 20 == 0:
+                print(f"   {i}/{len(textos)}", flush=True)
+        return np.vstack(partes)
+
+    def consulta(self, texto):
+        if self.familia == "qwen3":
+            texto = f"Instruct: {CodificadorST.INSTRUCAO}\nQuery:{texto}"
+        elif self.familia == "gemma":
+            texto = f"task: search result | query: {texto}"
+        return self._embed([texto])[0]
+
+
 class CodificadorLSA(Codificador):
     """TF-IDF (palavras + bigramas) reduzido por SVD. Precisa de fit no corpus."""
 
@@ -101,6 +148,8 @@ class CodificadorLSA(Codificador):
 def criar_codificador(nome: str) -> Codificador:
     if nome.lower() in ("lsa", "tfidf", "lsa-tfidf-svd"):
         return CodificadorLSA()
+    if nome.startswith("ollama:"):
+        return CodificadorOllama(nome)
     try:
         return CodificadorST(nome)
     except Exception as e:  # sem internet na 1ª execução, modelo inexistente...
