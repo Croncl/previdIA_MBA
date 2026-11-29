@@ -31,10 +31,10 @@ flowchart LR
 cp .env.example .env
 docker compose build app
 docker compose up -d ollama
-docker compose --profile setup run --rm modelos          # baixa bge-m3 gemma4:12b qwen3.5:9b phi3:mini
+docker compose --profile setup run --rm modelos          # baixa bge-m3 gemma4:12b qwen3.5:9b-mtp-q8_0 qwen3.5:4b phi3:mini
 docker compose run --rm app python scripts/baixar_corpus.py
 docker compose run --rm app python scripts/construir_indice.py
-docker compose run --rm app python scripts/avaliar.py --modelos gemma4:12b qwen3.5:9b phi3:mini
+docker compose run --rm app python scripts/avaliar.py --modelos gemma4:12b qwen3.5:9b-mtp-q8_0 qwen3.5:4b phi3:mini
 docker compose up -d app                                 # http://localhost:7860
 docker compose --profile notebook up -d notebook         # http://localhost:8888  (token: previdia)
 ```
@@ -53,7 +53,7 @@ make corpus indice avaliar app
 ```
 
 ## Avaliação do agente
-`python scripts/avaliar_agente.py --modelos gemma4:12b qwen3.5:9b` roda os cenários de `data/gabarito/agente.jsonl`
+`python scripts/avaliar_agente.py --modelos gemma4:12b qwen3.5:9b-mtp-q8_0` roda os cenários de `data/gabarito/agente.jsonl`
 (conversas de várias mensagens) e verifica: ferramenta escolhida (consultar_normas, historico_artigo,
 relacoes_norma, resumir_trecho, resumir_conversa), conteúdo, fonte citada, aviso de norma revogada, abstenção,
 bloqueio de injeção e máscara de CPF no estado. Resultado em `results/agente_<modelo>.json`.

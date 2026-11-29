@@ -1,6 +1,6 @@
 """Triagem dos modelos instalados no Ollama (regra do LegIA0ff: só segue quem tem 'tools').
 
-Uso:  python scripts/verificar_modelos.py [--baixar bge-m3 gemma4:12b qwen3.5:9b phi3:mini]
+Uso:  python scripts/verificar_modelos.py [--baixar bge-m3 gemma4:12b qwen3.5:9b-mtp-q8_0 qwen3.5:4b phi3:mini]
 Mostra parâmetros, quantização, contexto, se é MoE (nº de especialistas) e uma medição curta de velocidade.
 """
 import argparse

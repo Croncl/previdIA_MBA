@@ -174,8 +174,11 @@ Escolha: **$modelo_escolhido**. Nove modelos foram medidos com o mesmo índice, 
 - O desempate veio do agente: o `gemma4:12b` passou nos 10 cenários de várias mensagens (23/23 verificações),
   contra 7/10 do `qwen3.5:9b`. O `gpt-oss:20b` também fez 10/10, mas acerta menos no RAG (59 %) e é mais lento no
   agente (40 s contra 28 s). Usar um só modelo para o RAG e o agente também evita trocar modelos na memória.
-- Latência mediana de 15 s por resposta na GPU integrada. O `qwen3.5:9b` (11 s) fica como reserva; o Qwen3.8-27B
-  (47 s) não compensa.
+- Latência mediana de 15 s por resposta na GPU integrada; o Qwen3.8-27B (47 s) não compensa.
+- Uma segunda rodada, no gabarito ampliado (71 perguntas, 62 respondíveis) e com nota ponderada (acerto pesa 70 %,
+  velocidade 30 %), confirmou o `gemma4:12b` como padrão (maior acurácia entre os rápidos: 55 %, agente 10/10) e
+  trocou a reserva pelo `qwen3.5:9b-mtp-q8_0` (58 % no RAG, 11 s). O `qwen3.5:4b` (6,5 s, agente 9/10) fica como
+  opção leve. Os demais foram removidos por serem mais lentos sem acertar mais (D-48, docs/MODELOS.md).
 - O raciocínio ligado foi descartado: o `qwen3.5:9b` caiu para 20 % de acerto em 151 s, porque o raciocínio consome
   o limite de tokens antes da resposta.
 - Nenhum modelo atingiu a meta (acerto ≥ 80 %, citação ≥ 85 %). Dos 15 erros do escolhido, 7 vêm da recuperação

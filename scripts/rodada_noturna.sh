@@ -5,7 +5,7 @@
 # Trava de suspensão e vigia de temperatura: scripts/com_vigia.sh. Bloquear a tela é seguro; encerrar a sessão
 # também (o Ollama é serviço do sistema e o script roda desacoplado), mas a tela de login de alguns ambientes tem
 # suspensão própria — prefira bloquear.
-# Variáveis: MODELOS_LLM (padrão "gemma4:12b qwen3.5:9b"), PENSAR (padrão "qwen3.5:9b"), EMB_OLLAMA e EMB_HF
+# Variáveis: MODELOS_LLM (padrão "gemma4:12b qwen3.5:9b-mtp-q8_0"), PENSAR (padrão "qwen3.5:9b-mtp-q8_0"), EMB_OLLAMA e EMB_HF
 # (embeddings: os do Ollama baixam rápido e vão primeiro; os do HF baixam em paralelo a noite toda e são medidos
 # no fim), ESPERA_DOWNLOAD_H (padrão 4), FIM_HF (hora limite para o download do HF, padrão 08:00).
 set -u
@@ -15,8 +15,8 @@ if [ -z "${PREVIDIA_VIGIA:-}" ]; then
 fi
 PY=.venv/bin/python
 DIR=results/noite; mkdir -p "$DIR"
-MODELOS_LLM=${MODELOS_LLM:-"gemma4:12b qwen3.5:9b"}
-PENSAR=${PENSAR:-"qwen3.5:9b"}
+MODELOS_LLM=${MODELOS_LLM:-"gemma4:12b qwen3.5:9b-mtp-q8_0"}
+PENSAR=${PENSAR:-"qwen3.5:9b-mtp-q8_0"}
 export HF_HUB_DISABLE_XET=1 PYTHONUNBUFFERED=1
 log() { echo "== $(date '+%F %T') $*"; }
 

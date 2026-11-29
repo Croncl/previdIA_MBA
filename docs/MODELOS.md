@@ -12,7 +12,7 @@ roteador ativa só alguns especialistas por token, então um MoE de 8 B com ~1,5
 um modelo de 1,5 B, com a qualidade de um modelo maior. Ressalva: **a RAM precisa conter todos os parâmetros**.
 Por isso "maior" não é automaticamente melhor em 16 GB: o MoE de 20 B ocupa ~14 GB e deixa a máquina sem folga.
 
-## Resultado do benchmark (29/11/2026, índice com bge-m3)
+## Primeiro benchmark (29/11/2026, índice com bge-m3, 41 perguntas)
 Gabarito de 41 perguntas (33 respondíveis, 8 sem resposta), GPU integrada Radeon 780M via Vulkan, sem raciocínio.
 Abstenção correta 100 % e JSON válido 100 % em todos. Agente: 10 cenários de várias mensagens
 (`scripts/avaliar_agente.py`).
@@ -37,13 +37,38 @@ e derrubou os fracos (phi3:mini 56 % → 46 %, citação 70 % → 56 %): com tre
 Diferença de uma pergunta = 3 p.p.: os três primeiros estão empatados no RAG; o agente desempata (gemma4:12b e
 gpt-oss:20b com 10/10; o gemma acerta mais no RAG e é mais rápido no agente).
 
+## Rodada de seleção (29/11/2026, gabarito ampliado, D-48)
+71 perguntas (62 respondíveis: gabarito + propostas + DIRBEN, sem duplicatas), citação aceita também nas fontes
+alternativas (`aceitos`), mais os 10 cenários do agente. Nota = 0,70 × acurácia + 0,30 × velocidade, com
+acurácia = 0,75 × acerto RAG + 0,25 × agente e velocidade = min(1, 10 s / mediana) (`scripts/ranking_modelos.py`).
+Rodada sob o vigia de temperatura (pausas a 90 °C), então as medianas incluem algum atraso térmico.
+
+| # | Modelo | Nota | Acerto RAG | Citação | Agente | Mediana | Situação |
+|---|---|---|---|---|---|---|---|
+| 1 | `qwen3.5:4b` | **0,716** | 49 % | 61 % | 9/10 | **6,5 s** | mantido: leve e rápido (3,3 GB) |
+| 2 | `qwen3.5:9b-mtp-q8_0` | 0,704 | **58 %** | 68 % | 7/10 | 10,8 s | **reserva** (maior acerto no RAG) |
+| 3 | `qwen3.5:9b` | 0,672 | 52 % | 63 % | 7/10 | 10,9 s | removido: o MTP Q8 acerta mais no mesmo tempo |
+| 4 | `gemma4:12b` | 0,666 | 55 % | 64 % | **10/10** | 14,8 s | **padrão** (maior acurácia entre os rápidos) |
+| 5 | `qwen3.5:9b-q8_0` | 0,655 | 55 % | 67 % | 9/10 | 14,4 s | removido: o MTP Q8 é mais rápido e acerta mais |
+| 6 | `gemma4:12b-it-q8_0` | 0,571 | 56 % | 66 % | 10/10 | 29,8 s | removido: 2x mais lento por +1 p.p. |
+| 7 | `gpt-oss:20b` | 0,508 | 49 % | 60 % | 8/10 | 27,5 s | removido |
+| 8 | `Qwen3.8-27B` (UD-Q4_K_XL) | 0,460 | 54 % | **75 %** | 8/10 | 77,6 s | removido: 5x mais lento |
+
+Leitura: com 62 respondíveis, uma pergunta vale ~1,6 p.p.; os quatro primeiros estão a 3-6 perguntas um do outro.
+O gabarito ampliado é mais difícil que o de 41 (as propostas e a DIRBEN cobrem normas menos citadas), por isso
+todos caíram 5-10 p.p. A escolha segue o pedido de "acerto pesa mais que velocidade" e o uso real (a interface
+conversa pelo agente): o `gemma4:12b` continua padrão por ter a maior acurácia (0,662) e 10/10 no agente; o
+`qwen3.5:9b-mtp-q8_0` (predição de vários tokens, Q8) vira reserva por ter o maior acerto no RAG com 11 s; o
+`qwen3.5:4b` fica como opção leve (máquinas com pouca memória ou respostas rápidas), 1º na nota ponderada.
+
 ## Perfis
 | Perfil | Tag | Arquitetura | Memória (Q4) | Uso |
 |---|---|---|---|---|
 | CPU 16 GB — **padrão** | `gemma4:12b` | denso 12 B, tools, thinking | ~8 GB | gerador e agente (D-46) |
-| CPU 16 GB — reserva | `qwen3.5:9b` | denso 9,7 B, tools, thinking | ~6,6 GB | RAG mais rápido; raciocínio desligado |
+| CPU 16 GB — reserva | `qwen3.5:9b-mtp-q8_0` | denso 9,7 B, Q8 + MTP, tools | ~12 GB | maior acerto no RAG (D-48) |
+| CPU 8 GB — leve | `qwen3.5:4b` | denso 4 B, tools | ~3,3 GB | o mais rápido; 9/10 no agente (D-48) |
 | Referência da disciplina | `phi3:mini` | denso 3,8 B | ~2,3 GB | comparação obrigatória (justifica a troca) |
-| GPU 6 GB + RAM 16 GB | `gpt-oss:20b` | MoE 21 B / 3,6 B ativos (MXFP4), tools | ~14 GB | o "20B": só com offload para a GPU |
+| GPU 6 GB + RAM 16 GB | `gpt-oss:20b` | MoE 21 B / 3,6 B ativos (MXFP4), tools | ~14 GB | o "20B": só com offload para a GPU; removido desta máquina (D-48) |
 | Embedding | `bge-m3` | encoder XLM-R large, 568 M | ~1,2 GB | busca densa (D-44) |
 
 Notas:

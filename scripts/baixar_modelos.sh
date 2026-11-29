@@ -8,7 +8,7 @@ cd "$(dirname "$0")/.."
 if [ -z "${PREVIDIA_ACORDADO:-}" ]; then
     PREVIDIA_ACORDADO=1 exec scripts/manter_acordado.sh "$0" "$@"
 fi
-MODELOS=("$@"); [ ${#MODELOS[@]} -gt 0 ] || MODELOS=(bge-m3 gemma4:12b qwen3.5:9b phi3:mini)
+MODELOS=("$@"); [ ${#MODELOS[@]} -gt 0 ] || MODELOS=(bge-m3 gemma4:12b qwen3.5:9b-mtp-q8_0 qwen3.5:4b phi3:mini)
 TENTATIVAS=${TENTATIVAS:-8}; ESPERA=${ESPERA:-15}
 falhou=()
 for m in "${MODELOS[@]}"; do
