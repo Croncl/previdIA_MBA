@@ -391,3 +391,14 @@ def test_perguntas_e_respostas_um_trecho_por_questao():
     assert [c.artigo for c in cs] == ["1", "2"] and all(c.estrategia == "pergunta_resposta" for c in cs)
     assert cs[0].rotulo() == "Perguntas e Respostas – PensaoMorte (2023), questão 1"
     assert cs[0].dispositivo_id is None and "artigo 16" in cs[0].texto and len({c.chunk_id for c in cs}) == 2
+
+
+def test_perguntas_e_respostas_fora_do_grafo():
+    texto = ("QUESTÃO 1 – Como se comprova a união estável?\n"
+             "RESPOSTA DIRBEN (2023-06) – Conforme a Lei nº 8.213, de 1991, por início de prova material.\n")
+    doc = {**_doc(texto), "norma_id": "FAQ-PENSAOMORTE-2023", "documento_id": "FAQ-PENSAOMORTE-2023__t",
+           "tipo": "Perguntas e Respostas", "numero": "PensaoMorte", "ano": 2023}
+    cs = chunking.gerar_chunks([doc])
+    g = ontologia.construir(cs)
+    rotulos = {str(r["origem"]) for r in ontologia.relacoes_entre_normas(g)}
+    assert cs and not any("FAQ" in str(s) for s in g.subjects()) and not rotulos

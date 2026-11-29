@@ -20,6 +20,7 @@ Abstenção correta 100 % e JSON válido 100 % em todos. Agente: 10 cenários de
 | Modelo | Acerto | Citação | Mediana | Agente | Situação |
 |---|---|---|---|---|---|
 | **`gemma4:12b`** | **63 %** | 70 % | 15 s | **10/10** (23/23, 28 s) | **padrão** (D-46) |
+| `gemma4:12b-it-qat` | 63 % | 70 % | 21 s | 10/10 (23/23, 44 s) | mesmas perguntas certas e erradas do padrão, mais lento: não entrou na seleção |
 | `qwen3.5:9b` | 63 % | **74 %** | 11 s | 7/10 (19/23, 29 s) | reserva: mais rápido no RAG |
 | `hf.co/unsloth/Qwen3.8-27B` | 63 % | 73 % | 47 s | — | mesmo acerto, 4x mais lento |
 | `gpt-oss:20b` | 59 % | 69 % | 9 s | **10/10** (23/23, 40 s) | perfil GPU; 2º no agente |

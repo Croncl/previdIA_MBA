@@ -284,11 +284,19 @@ def conceitos_do_texto(texto: str) -> set[str]:
     return achados
 
 
+def orientativo(tipo: str) -> bool:
+    """Guias, manuais e perguntas e respostas: embasam a resposta na busca, mas não são norma."""
+    return CLASSE_TIPO.get(canon(tipo or "")) == "MaterialOrientativo"
+
+
 def construir(chunks: list[Chunk], fontes: list | None = None) -> Graph:
+    """Grafo dos normativos. Material orientativo fica de fora (nem nó, nem aresta): só entra no índice de busca."""
     g = Graph()
     esquema(g)
     taxonomia(g)
-    for f in fontes or []:  # relações curadas (metadado da fonte): confiança 1.0
+    fontes = [f for f in fontes or [] if not orientativo(f.tipo)]
+    chunks = [c for c in chunks if not orientativo(c.tipo)]
+    for f in fontes:  # relações curadas (metadado da fonte): confiança 1.0
         n = _garantir_norma(g, f.norma_id, f.tipo, f.numero, f.ano, True, f.titulo, f.urn)
         for alvo in f.regulamenta or []:
             _relacao(g, n, _iri_norma(alvo), "regulamenta", f"fontes.toml: {f.norma_id} regulamenta {alvo}",
