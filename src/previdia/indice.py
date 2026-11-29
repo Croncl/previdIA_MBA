@@ -117,6 +117,18 @@ class Buscador:
             if c.artigo:
                 self._por_artigo.setdefault((c.norma_id, c.artigo.upper()), []).append(i)
 
+    def normas_da_orientacao(self, chunk: Chunk, maximo: int = 3) -> list[Chunk]:
+        """Artigos de norma citados no texto de um material orientativo (D-50): a fonte é a norma, não a orientação.
+        Um trecho por artigo (o primeiro, que tem o caput); só o que está no acervo."""
+        from .orientativo import citacoes
+
+        saida = []
+        for nid, art in citacoes(chunk.texto):
+            ids = self._por_artigo.get((nid, art))
+            if ids:
+                saida.append(self.chunks[ids[0]])
+        return saida[:maximo]
+
     # ------------------------------------------------------------ listas de candidatos
     def denso(self, pergunta: str, n: int) -> list[tuple[int, float]]:
         vq = self.cod.consulta(pergunta).reshape(1, -1).astype("float32")

@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from previdia import corpus, ingestao  # noqa: E402
 from previdia.config import CFG  # noqa: E402
+from previdia.orientativo import citacoes  # noqa: E402
 
 RX_QUESTAO = re.compile(r"(?m)^\s*(?:QUEST[ÃA]O\s*(\d+)\s*[–-]|Pergunta\s*(\d+)\s*$)")
 RX_RESP_DATADA = re.compile(r"RESPOSTA\s+[A-Z/]+\s*\(([A-ZÇ]+)/(\d{4})\)\s*[–-]\s*")
@@ -30,40 +31,9 @@ RX_RESP_LINHA = re.compile(r"(?m)^\s*Resposta\s*:?\s*$")  # ACT: "Resposta" sozi
 RX_RODAPE = re.compile(r"(?m)^\s*(?:\d{1,3}|Perguntas e Respostas[^\n]{0,80}|CGRD/DIRBEN[^\n]{0,40}|Atualização:[^\n]{0,40})\s*$")
 MESES = {"JANEIRO": 1, "FEVEREIRO": 2, "MARÇO": 3, "MARCO": 3, "ABRIL": 4, "MAIO": 5, "JUNHO": 6, "JULHO": 7,
          "AGOSTO": 8, "SETEMBRO": 9, "SET": 9, "OUTUBRO": 10, "NOVEMBRO": 11, "DEZEMBRO": 12}
-# norma citada na resposta -> norma_id do acervo
-NORMAS = [
-    (r"Instru[çc][ãa]o Normativa(?: PRES/INSS)?\s*n?[º°o.]*\s*128|IN\s*(?:PRES/INSS\s*)?(?:n[º°o.]*\s*)?128", "IN-128-2022"),
-    (r"Instru[çc][ãa]o Normativa(?: INSS/PRES)?\s*n?[º°o.]*\s*77|IN\s*(?:n[º°o.]*\s*)?77", "IN-77-2015"),
-    (r"\bRPS\b|Regulamento da Previd[êe]ncia Social|Decreto\s*n?[º°o.]*\s*3\.?048", "DEC-3048-1999"),
-    (r"Lei\s*n?[º°o.]*\s*8\.?213|Lei de Benef[íi]cios", "LEI-8213-1991"),
-    (r"Lei\s*n?[º°o.]*\s*8\.?212", "LEI-8212-1991"),
-    (r"Lei\s*n?[º°o.]*\s*8\.?742|\bLOAS\b", "LEI-8742-1993"),
-    (r"Emenda Constitucional\s*n?[º°o.]*\s*103|\bEC\s*(?:n[º°o.]*\s*)?103", "EC-103-2019"),
-    (r"Lei Complementar\s*n?[º°o.]*\s*142|\bLC\s*(?:n[º°o.]*\s*)?142", "LC-142-2013"),
-    (r"Decreto\s*n?[º°o.]*\s*6\.?214", "DEC-6214-2007"),
-]
-for _n in ("990", "991", "992", "993", "994", "995", "996", "997", "998", "999"):
-    NORMAS.append((rf"Portaria\s*(?:DIRBEN/INSS\s*)?n?[º°o.]*\s*{_n}", f"PORT-{_n}-2022"))
-RX_NORMAS = [(re.compile(p, re.I), nid) for p, nid in NORMAS]
 # pergunta sobre fluxo de trabalho/sistema (não sobre regra): fica de fora do corpus e do gabarito (D-41)
 RX_OPERACIONAL = re.compile(r"\b(?:sub)?tarefas?\b|pontua[çc][ãa]o|ctrl|\bdespacho\b|\bGET\b|\bSIBE\b|\bPrisma\b|"
                             r"\bCadprev\b|\bSUIBE\b|\bpontos\b", re.I)
-RX_ART = re.compile(r"\bart(?:igo)?s?\.?\s*(\d{1,4}(?:\.\d{3})?(?:\s*-\s*[A-Z]{1,2})?)", re.I)
-
-
-def citacoes(texto: str) -> list[tuple[str, str]]:
-    """[(norma_id, artigo)] na ordem em que aparecem: 'artigo 16, §6º-A, do RPS' -> ('DEC-3048-1999', '16')."""
-    saida = []
-    for m in RX_ART.finditer(texto):
-        janela = texto[m.end(): m.end() + 140]
-        achados = [(r.search(janela), nid) for r, nid in RX_NORMAS]
-        achados = [(a.start(), nid) for a, nid in achados if a]
-        if achados:
-            art = re.sub(r"\s", "", m.group(1)).replace(".", "").upper()
-            par = (min(achados)[1], art)
-            if par not in saida:
-                saida.append(par)
-    return saida
 
 
 def pares(texto: str) -> list[dict]:

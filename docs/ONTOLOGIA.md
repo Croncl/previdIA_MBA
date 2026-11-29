@@ -51,6 +51,8 @@ tipo na literatura: LRI-Core (ontologia nuclear jurídica) e as ontologias de pr
 nem fonte interpretativa — explica e orienta, fora da hierarquia; peso 0,5 na busca; registrar data/versão (envelhece
 rápido). A regra citada deve vir do artigo da norma que o material menciona.
 Fica **fora do grafo** (nem nó, nem aresta "cita"): embasa a resposta pela busca, mas não é norma (D-49).
+Na resposta, a fonte citada é sempre a norma: o artigo que a orientação cita ou, sem citação, a norma recuperada
+mais próxima; a orientação aparece como "material de apoio" nos detalhes (D-50).
 
 As notas "(Vide ADI 2110)", "(Vide ADPF 662)" do Planalto criam o nó da decisão (`prev:DecisaoControleConcentrado`)
 com a relação **`examina`** (decisão → dispositivo examinado pelo STF), com força vinculante e fundamento.

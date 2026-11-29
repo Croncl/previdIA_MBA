@@ -182,6 +182,10 @@ def citadas(resposta: str, artefatos: list[dict], max_n: int = 3) -> list[dict]:
     podia divergir do artigo citado na resposta."""
     if not artefatos:
         return []
+    # material orientativo não é fonte (D-50): no lugar dele, os artigos de norma que ele cita
+    normas = [n for a in artefatos for n in ([a] if not a.get("orientativo") else a.get("normas") or [])]
+    if normas:
+        artefatos = normas
     nums = set()
     for m in RX_ART_CITADO.finditer(resposta or ""):
         a, b = (x.rstrip("º°").upper() if x else None for x in m.groups())
@@ -381,7 +385,8 @@ def conversar_detalhado(grafo, texto: str, thread_id: str) -> dict:
     artef = st.get("artefatos") or []
     return {"resposta": resposta, "segundos": round(time.time() - t0, 1), "trace": trace,
             "ferramentas": [c for c in trace if "ferramenta" in c], "trechos": artef,
-            "citadas": [a["rotulo"] for a in citadas(resposta, artef)] if artef else []}
+            "citadas": [a["rotulo"] for a in citadas(resposta, artef)] if artef else [],
+            "apoio": [a["rotulo"] for a in artef if a.get("orientativo")]}
 
 
 def exportar(grafo, thread_id: str) -> dict:

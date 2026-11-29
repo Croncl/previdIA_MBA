@@ -14,19 +14,35 @@ def _marca(c) -> str:
         f" [REVOGADA{' pela ' + c.revogada_por if c.revogada_por else ''}: regra da época]"
 
 
+def _artefato(c, max_car: int = MAX_CAR) -> dict:
+    return {"rotulo": c.rotulo(), "norma_id": c.norma_id, "artigo": c.artigo,
+            "texto": c.texto[:max_car], "alterado": bool(c.notas), "origem": "corpus",
+            "vigente": getattr(c, "vigente", True), "revogada_por": getattr(c, "revogada_por", ""),
+            "vigencia_fim": getattr(c, "vigencia_fim", "")}
+
+
 def consultar_normas(buscador, consulta: str, k: int = 4, max_car: int = MAX_CAR,
                      historico: bool | None = None) -> tuple[str, list[dict]]:
-    """historico: True inclui normas revogadas; None decide pela consulta (vigencia.pede_historico)."""
+    """historico: True inclui normas revogadas; None decide pela consulta (vigencia.pede_historico).
+    Material orientativo (perguntas e respostas, guias) vai marcado como apoio, com os artigos de norma que ele cita
+    no artefato (`normas`): a fonte anexada é sempre a norma (D-50)."""
+    from .orientativo import orientativo
+
     res = buscador.buscar(consulta, k, historico=historico)
     if not res:
         return "Nenhum trecho encontrado.", []
-    txt = "\n\n".join(f"[{i}] {r.chunk.rotulo()}{_marca(r.chunk)}\n{r.chunk.texto[:max_car]}"
-                       for i, r in enumerate(res, 1))
-    art = [{"rotulo": r.chunk.rotulo(), "norma_id": r.chunk.norma_id, "artigo": r.chunk.artigo,
-            "texto": r.chunk.texto[:max_car], "alterado": bool(r.chunk.notas), "origem": "corpus",
-            "vigente": getattr(r.chunk, "vigente", True), "revogada_por": getattr(r.chunk, "revogada_por", ""),
-            "vigencia_fim": getattr(r.chunk, "vigencia_fim", "")} for r in res]
-    return txt, art
+    blocos, art = [], []
+    for i, r in enumerate(res, 1):
+        c, a = r.chunk, _artefato(r.chunk, max_car)
+        marca = _marca(c)
+        if orientativo(c.tipo):
+            normas = buscador.normas_da_orientacao(c)
+            a.update(orientativo=True, normas=[_artefato(n, max_car) for n in normas])
+            marca += " [ORIENTAÇÃO: apoio, não é norma" + (
+                f"; normas citadas: {', '.join(n.rotulo() for n in normas)}]" if normas else "]")
+        blocos.append(f"[{i}] {c.rotulo()}{marca}\n{c.texto[:max_car]}")
+        art.append(a)
+    return "\n\n".join(blocos), art
 
 
 def historico_artigo(grafo, norma_id: str, artigo: str) -> str:

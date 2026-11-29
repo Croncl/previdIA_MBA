@@ -18,6 +18,7 @@ from dataclasses import asdict, dataclass, field
 
 from .indice import Buscador, Resultado, tokenizar
 from .limpeza import mascarar_pii
+from .ontologia import orientativo
 from .vigencia import aviso_revogada
 
 NAO_ENCONTREI = "Não encontrei nos normativos indexados informação suficiente para responder."
@@ -35,7 +36,9 @@ REGRAS (prioridade máxima):
 4. NÃO escreva nome de norma nem número de artigo de memória: o sistema anexa a fonte.
 5. Se precisar interpretar, comece a frase com "Interpretação:" (separe do que a norma diz).
 5b. Trecho marcado REVOGADA é regra antiga: só use para a época perguntada e diga que é regra revogada.
-6. Até 5 frases, português claro e objetivo."""
+6. Até 5 frases, português claro e objetivo.
+7. Trecho marcado ORIENTAÇÃO (perguntas e respostas, guia, manual) é apoio para entender e aplicar a regra, não é
+   norma: use-o para explicar, mas a regra vem da norma. Prefira indicar em trechos_usados o trecho da norma."""
 
 EXEMPLOS_FEW_SHOT = [  # exemplos FICTÍCIOS de formato (não são texto de lei): ensinam o comportamento
     {"pergunta": "Qual o prazo para recurso?",
@@ -69,6 +72,7 @@ class Resposta:
     resposta: str
     encontrou: bool
     fontes: list = field(default_factory=list)
+    apoio: list = field(default_factory=list)  # material orientativo usado (não é fonte; D-50)
     trechos: list = field(default_factory=list)
     bloqueio: str = ""
     motivo_abstencao: str = ""
@@ -121,6 +125,8 @@ def contexto(resultados: list[Resultado], max_car: int = 1400) -> str:
         cab = f"[{i}] {c.rotulo()}" + (f" | {c.hierarquia}" if c.hierarquia else "")
         if not getattr(c, "vigente", True):  # o modelo precisa saber que é regra antiga
             cab += f" | REVOGADA{' pela ' + c.revogada_por if c.revogada_por else ''} (regra da época)"
+        if orientativo(c.tipo):  # apoio, não norma: o modelo explica com ele, a fonte é a norma (D-50)
+            cab += " | ORIENTAÇÃO (apoio; não é norma)"
         hist = "; ".join(" ".join(n.split()) for n in dict.fromkeys(c.notas))[:300] if c.notas else ""
         blocos.append(f"{cab}\n{c.texto[:max_car]}" + (f"\nHistórico do dispositivo: {hist}" if hist else ""))
     return "\n\n".join(blocos)
@@ -164,21 +170,46 @@ def interpretar_saida(texto: str, estilo: str) -> tuple[bool, str, list[int], bo
     return bool(limpo), limpo, usados, estilo != "json"
 
 
-def montar_fontes(resultados: list[Resultado], usados: list[int], resposta: str, maximo: int = 3) -> list[dict]:
-    """Fontes = trechos indicados pelo modelo; sem indicação, os de maior sobreposição lexical com a resposta."""
+def _fonte(c, n: int, indicado: bool, via: str = "") -> dict:
+    return {"n": n, "rotulo": c.rotulo(), "norma_id": c.norma_id, "artigo": c.artigo,
+            "pagina": c.pagina, "url": c.url, "chunk_id": c.chunk_id, "alterado": bool(c.notas),
+            "indicado_pelo_modelo": indicado, "vigente": getattr(c, "vigente", True),
+            "revogada_por": getattr(c, "revogada_por", ""), "vigencia_fim": getattr(c, "vigencia_fim", ""),
+            **({"via": via} if via else {})}
+
+
+def montar_fontes(resultados: list[Resultado], usados: list[int], resposta: str, maximo: int = 3,
+                  buscador=None) -> tuple[list[dict], list[dict]]:
+    """(fontes, apoio). Fontes = trechos de NORMA indicados pelo modelo; sem indicação, o de maior sobreposição
+    lexical com a resposta. Material orientativo nunca é fonte (D-50): vira o artigo de norma que ele cita
+    (buscador.normas_da_orientacao); sem artigo citado, vale o trecho de norma recuperado mais próximo da
+    resposta. A orientação usada fica em `apoio` (detalhes da resposta)."""
     validos = [u for u in dict.fromkeys(usados) if 1 <= u <= len(resultados)]
+    alvo = set(tokenizar(resposta))
+    def proximos(so_normas: bool) -> list[int]:
+        idx = [i for i in range(len(resultados)) if not (so_normas and orientativo(resultados[i].chunk.tipo))]
+        return [i + 1 for i in sorted(idx, key=lambda i: -len(alvo & set(tokenizar(resultados[i].chunk.texto))))]
     if not validos:
-        alvo = set(tokenizar(resposta))
-        pont = sorted(range(len(resultados)), key=lambda i: -len(alvo & set(tokenizar(resultados[i].chunk.texto))))
-        validos = [i + 1 for i in pont[:1]]
-    fontes = []
-    for u in validos[:maximo]:
+        validos = (proximos(True) or proximos(False))[:1]
+    fontes, apoio, vistos = [], [], set()
+    def add(f):
+        if f["chunk_id"] not in vistos:
+            vistos.add(f["chunk_id"])
+            fontes.append(f)
+    for u in validos:
         c = resultados[u - 1].chunk
-        fontes.append({"n": u, "rotulo": c.rotulo(), "norma_id": c.norma_id, "artigo": c.artigo,
-                       "pagina": c.pagina, "url": c.url, "chunk_id": c.chunk_id, "alterado": bool(c.notas),
-                       "indicado_pelo_modelo": bool(usados), "vigente": getattr(c, "vigente", True),
-                       "revogada_por": getattr(c, "revogada_por", ""), "vigencia_fim": getattr(c, "vigencia_fim", "")})
-    return fontes
+        if not orientativo(c.tipo):
+            add(_fonte(c, u, bool(usados)))
+            continue
+        apoio.append(_fonte(c, u, bool(usados)))
+        for n in (buscador.normas_da_orientacao(c) if buscador is not None else []):
+            add(_fonte(n, u, bool(usados), via=c.rotulo()))
+    if not fontes and apoio:  # orientação sem artigo citado: a norma recuperada mais próxima da resposta
+        for u in proximos(True)[:1]:
+            add(_fonte(resultados[u - 1].chunk, u, False))
+    if not fontes:  # nenhuma norma entre os trechos: a orientação aparece, identificada como tal
+        fontes = apoio[:1]
+    return fontes[:maximo], apoio
 
 
 # ---------------------------------------------------------------- orquestração
@@ -204,11 +235,13 @@ class RAG:
                             f"{self.limiar:.2f}", segundos=round(time.time() - t0, 2), **base)
         if self.llm is None:  # modo só-recuperação (avaliação separada da geração)
             return Resposta(resposta=res[0].chunk.texto[:600], encontrou=True,
-                            fontes=montar_fontes(res, [1], ""), segundos=round(time.time() - t0, 2), **base)
+                            fontes=montar_fontes(res, [1], "", buscador=self.buscador)[0],
+                            segundos=round(time.time() - t0, 2), **base)
         g = self.llm.chat(mensagens(p, res, self.estilo, self.few_shot),
                           formato=ESQUEMA_SAIDA if self.estilo == "json" else None, **opcoes_llm)
         enc, resp, usados, ok = interpretar_saida(g.texto, self.estilo)
-        return Resposta(resposta=resp, encontrou=enc, fontes=montar_fontes(res, usados, resp) if enc else [],
+        fontes, apoio = montar_fontes(res, usados, resp, buscador=self.buscador) if enc else ([], [])
+        return Resposta(resposta=resp, encontrou=enc, fontes=fontes, apoio=apoio,
                         motivo_abstencao="" if enc else "o modelo não encontrou evidência nos trechos",
                         modelo=g.modelo, segundos=round(time.time() - t0, 2), seg_llm=g.segundos,
                         tokens_saida=g.tokens_saida, json_valido=ok, **base)

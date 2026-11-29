@@ -286,6 +286,8 @@ def _detalhes(d: dict, modelo: str) -> str:
     ln = [f"**Tempo:** {d['segundos']} s · **Modelo:** `{modelo}`"]
     if d["citadas"]:
         ln.append("**Fontes citadas:** " + "; ".join(d["citadas"]))
+    if d.get("apoio"):  # orientação usada para explicar; a fonte é a norma (D-50)
+        ln.append("**Material de apoio (não é norma):** " + "; ".join(d["apoio"]))
     if d["ferramentas"]:
         ln.append("**Ferramentas usadas:**")
         for c in d["ferramentas"]:
