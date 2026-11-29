@@ -54,6 +54,7 @@ class LLMLocal:
         self.url = (url or CFG.llm_url).rstrip("/").removesuffix("/v1")
         self.opcoes = {"temperature": CFG.llm_temperatura, "num_ctx": CFG.llm_num_ctx,
                        "num_predict": CFG.llm_max_tokens, "seed": 42, **opcoes}
+        self.pensar: bool | None = None        # None = LLM_PENSAR do .env; chat(pensar=...) prevalece
 
     # ---------------------------------------------------------------- servidor
     def disponivel(self) -> bool:
@@ -142,7 +143,8 @@ class LLMLocal:
             corpo["format"] = formato          # "json" ou JSON Schema (saída estruturada)
         if ferramentas:
             corpo["tools"] = ferramentas
-        pensar = CFG.llm_pensar if pensar is None else pensar
+        if pensar is None:
+            pensar = CFG.llm_pensar if self.pensar is None else self.pensar
         corpo["think"] = pensar                # modelos com raciocínio: desligado = mais rápido no RAG
         t0 = time.time()
         r = requests.post(f"{self.url}/api/chat", json=corpo, timeout=600)

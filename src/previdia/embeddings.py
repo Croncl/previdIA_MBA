@@ -2,8 +2,8 @@
 
 Codificadores:
   - sentence-transformers (padrão): intfloat/multilingual-e5-small (384 d, ~120 MB, roda bem em CPU)
-    comparar com intfloat/multilingual-e5-base (768 d) e BAAI/bge-m3 (1024 d, 8k tokens, mais lento).
-    A família e5 EXIGE os prefixos "query: " e "passage: " (sem eles o desempenho cai).
+    outros candidatos medidos em scripts/comparar_embeddings.py (e5-base/large-instruct, bge-m3, Qwen3-Embedding,
+    EmbeddingGemma). A família e5 EXIGE os prefixos "query: " e "passage: " (sem eles o desempenho cai).
   - "lsa" (TF-IDF + SVD): baseline clássico, sem download. Serve para comparação e para testes offline.
 Todos devolvem vetores normalizados (norma 1): produto interno = cosseno, como o FAISS IndexFlatIP espera.
 """
@@ -23,25 +23,47 @@ class Codificador:
 
 
 class CodificadorST(Codificador):
-    def __init__(self, nome: str = "intfloat/multilingual-e5-small", dispositivo: str | None = None):
+    """sentence-transformers. Prefixos por família:
+      - e5 (small/base/large): "query: " / "passage: " no texto;
+      - e5 *-instruct: instrução na consulta ("Instruct: ...\nQuery: "), passagem sem prefixo;
+      - demais (bge-m3, Qwen3-Embedding, EmbeddingGemma...): encode_query/encode_document, que aplicam os prompts
+        configurados no próprio modelo (sem prompt configurado = texto puro).
+    max_seq_length limitado a 512 tokens (igual ao e5): os trechos já são por artigo; contexto maior só deixa o
+    CPU mais lento."""
+
+    INSTRUCAO = ("Given a question about Brazilian social security law, retrieve the legal provision or official "
+                 "guidance that answers it")
+
+    def __init__(self, nome: str = "intfloat/multilingual-e5-small", dispositivo: str | None = None,
+                 max_tokens: int = 512):
         from sentence_transformers import SentenceTransformer
 
         self.nome = nome
         self.modelo = SentenceTransformer(nome, device=dispositivo or "cpu")
-        self.dim = self.modelo.get_sentence_embedding_dimension()
-        self.e5 = "e5" in nome.lower()
+        if (self.modelo.max_seq_length or 0) > max_tokens:
+            self.modelo.max_seq_length = max_tokens
+        self.dim = (getattr(self.modelo, "get_embedding_dimension", None)
+                    or self.modelo.get_sentence_embedding_dimension)()
+        n = nome.lower()
+        self.familia = "e5-instruct" if "e5" in n and "instruct" in n else "e5" if "e5" in n else "prompts"
 
-    def _pref(self, textos, tipo):
-        return [f"{tipo}: {t}" for t in textos] if self.e5 else textos
+    def _cod(self, textos, tipo, **kw):
+        kw.update(normalize_embeddings=True, convert_to_numpy=True)
+        if self.familia == "e5":
+            return self.modelo.encode([f"{tipo}: {t}" for t in textos], **kw)
+        if self.familia == "e5-instruct":
+            if tipo == "query":
+                textos = [f"Instruct: {self.INSTRUCAO}\nQuery: {t}" for t in textos]
+            return self.modelo.encode(textos, **kw)
+        f = self.modelo.encode_query if tipo == "query" else self.modelo.encode_document
+        return f(textos, **kw)
 
     def passagens(self, textos, lote=32):
-        v = self.modelo.encode(self._pref(textos, "passage"), batch_size=lote, normalize_embeddings=True,
-                               show_progress_bar=len(textos) > 200, convert_to_numpy=True)
-        return v.astype("float32")
+        return self._cod(textos, "passage", batch_size=lote,
+                         show_progress_bar=len(textos) > 200).astype("float32")
 
     def consulta(self, texto):
-        return self.modelo.encode(self._pref([texto], "query"), normalize_embeddings=True,
-                                  convert_to_numpy=True)[0].astype("float32")
+        return self._cod([texto], "query")[0].astype("float32")
 
 
 class CodificadorLSA(Codificador):
