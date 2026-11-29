@@ -19,21 +19,23 @@ Abstenção correta 100 % e JSON válido 100 % em todos. Agente: 10 cenários de
 
 | Modelo | Acerto | Citação | Mediana | Agente | Situação |
 |---|---|---|---|---|---|
-| **`gemma4:12b`** | **63 %** | 70 % | 15 s | **10/10** (23/23) | **padrão** (D-46) |
-| `qwen3.5:9b` | 63 % | **74 %** | 11 s | 7/10 (índice e5) | reserva: mais rápido no RAG |
+| **`gemma4:12b`** | **63 %** | 70 % | 15 s | **10/10** (23/23, 28 s) | **padrão** (D-46) |
+| `qwen3.5:9b` | 63 % | **74 %** | 11 s | 7/10 (19/23, 29 s) | reserva: mais rápido no RAG |
 | `hf.co/unsloth/Qwen3.8-27B` | 63 % | 73 % | 47 s | — | mesmo acerto, 4x mais lento |
-| `gpt-oss:20b` | 59 % | 69 % | 9 s | 7/10 (índice e5) | perfil GPU |
-| `hf.co/unsloth/Qwen3.6-35B-A3B` | 56 % | 68 % | 9 s | 0/10 (pulado) | removido (D-47) |
+| `gpt-oss:20b` | 59 % | 69 % | 9 s | **10/10** (23/23, 40 s) | perfil GPU; 2º no agente |
+| `hf.co/unsloth/Qwen3.6-35B-A3B` | 56 % | 68 % | 9 s | pulado (23 GB + folga > memória livre) | removido (D-47) |
 | `gemma4:e4b` | 54 % | 59 % | 4 s | 7/10 (índice e5) | removido (D-47) |
-| `phi3:mini` | 46 % | 56 % | 8 s | 1/10 (índice e5) | referência da disciplina |
-| `lfm2.5:8b` | 41 % | 50 % | 3 s | 6/10 | removido (D-47) |
+| `qwen3:14b` | 51 % | 59 % | 22 s | 9/10 (21/23, 80 s) | removido (D-47) |
+| `phi3:mini` | 46 % | 56 % | 8 s | 2/10 (3/11; sem tools) | referência da disciplina; removido da máquina (D-47) |
+| `lfm2.5:8b` | 41 % | 50 % | 3 s | 6/10 (18/23) | removido (D-47) |
 | `qwen3.5:9b` com raciocínio | 20 % | 0 % | 151 s | — | inviável (D-45) |
 
 Nenhum chega à meta (acerto ≥ 80 %, citação ≥ 85 %). Erros do `gemma4:12b`: 7 de recuperação (5 citações e 2
 recusas por trecho certo ausente), 8 de geração (4 recusas indevidas, 3 citações erradas, 1 resposta incompleta).
 O bge-m3 subiu o acerto dos modelos fortes (gemma4:12b 61 % → 63 %, qwen3.5:9b 56 % → 63 %, citação +5 a +15 p.p.)
 e derrubou os fracos (phi3:mini 56 % → 46 %, citação 70 % → 56 %): com trechos melhores, a síntese pesa mais.
-Diferença de uma pergunta = 3 p.p.: os três primeiros estão empatados no RAG; o agente desempata.
+Diferença de uma pergunta = 3 p.p.: os três primeiros estão empatados no RAG; o agente desempata (gemma4:12b e
+gpt-oss:20b com 10/10; o gemma acerta mais no RAG e é mais rápido no agente).
 
 ## Perfis
 | Perfil | Tag | Arquitetura | Memória (Q4) | Uso |

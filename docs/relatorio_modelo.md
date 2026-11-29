@@ -158,15 +158,15 @@ benefícios: NMI **$nmi**, ARI **$ari**. ![zipf](img/zipf.png) ![tópicos](img/t
 ### Modelos comparados
 $tabela_modelos
 
-Escolha: **$modelo_escolhido**. Oito modelos foram medidos com o mesmo índice, prompt e gabarito.
+Escolha: **$modelo_escolhido**. Nove modelos foram medidos com o mesmo índice, prompt e gabarito.
 - Todos abstiveram-se corretamente nas 8 perguntas sem resposta (0 % de alucinação) e produziram JSON válido em
   100 % dos casos. Esses critérios ficaram garantidos pela arquitetura: limiar calibrado, JSON Schema e citação
   montada pelo sistema.
 - A diferença está no acerto e na citação. `gemma4:12b`, `qwen3.5:9b` e Qwen3.8-27B empatam em 63 % de acerto, com
   citação de 70-74 %; a diferença entre eles é de uma pergunta.
-- O desempate veio do agente: o `gemma4:12b` foi o único a passar nos 10 cenários de várias mensagens (23/23
-  verificações), contra 7/10 do `qwen3.5:9b`. Usar um só modelo para o RAG e o agente também evita trocar modelos na
-  memória.
+- O desempate veio do agente: o `gemma4:12b` passou nos 10 cenários de várias mensagens (23/23 verificações),
+  contra 7/10 do `qwen3.5:9b`. O `gpt-oss:20b` também fez 10/10, mas acerta menos no RAG (59 %) e é mais lento no
+  agente (40 s contra 28 s). Usar um só modelo para o RAG e o agente também evita trocar modelos na memória.
 - Latência mediana de 15 s por resposta na GPU integrada. O `qwen3.5:9b` (11 s) fica como reserva; o Qwen3.8-27B
   (47 s) não compensa.
 - O raciocínio ligado foi descartado: o `qwen3.5:9b` caiu para 20 % de acerto em 151 s, porque o raciocínio consome
