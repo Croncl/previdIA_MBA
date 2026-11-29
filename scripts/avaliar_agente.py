@@ -86,16 +86,18 @@ def avaliar(modelo: str, cenarios: list[dict], rag, grafo_rdf) -> dict:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--modelos", nargs="+", default=[CFG.llm_modelo])
+    ap.add_argument("--saida", help="pasta dos resultados (padrão: results/)")
     a = ap.parse_args()
+    saida = Path(a.saida) if a.saida else CFG.dir_resultados
     cenarios = [json.loads(ln) for ln in CENARIOS.read_text(encoding="utf-8").splitlines() if ln.strip()]
     rag, grafo_rdf = pipeline.carregar()
-    CFG.dir_resultados.mkdir(parents=True, exist_ok=True)
+    saida.mkdir(parents=True, exist_ok=True)
     resumo = []
     for mod in a.modelos:
         print(f"\n== {mod}", flush=True)
         r = avaliar(mod, cenarios, rag, grafo_rdf)
         safe = mod.replace(":", "_").replace("/", "_")
-        (CFG.dir_resultados / f"agente_{safe}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1),
+        (saida / f"agente_{safe}.json").write_text(json.dumps(r, ensure_ascii=False, indent=1),
                                                                  encoding="utf-8")
         resumo.append(r)
         print(f"{mod}: {r['passaram']}/{r['cenarios']} cenários · verificações {r['verificacoes_ok']} · "

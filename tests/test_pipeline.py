@@ -262,3 +262,11 @@ def test_protecao_de_memoria_manda_para_cpu_com_mmap(monkeypatch):
     p = L.LLMLocal("pequeno:2b")
     monkeypatch.setattr(p, "tamanho_gb", lambda: 2.2)
     assert p.proteger_memoria(10) == "" and "num_gpu" not in p.opcoes
+
+
+def test_citacao_aceita_inclui_fontes_alternativas():
+    it = {"normas": ["IN-128-2022"], "artigos": ["580"], "aceitos": [{"norma": "DEC-3048-1999", "artigos": ["305"]}]}
+    assert avaliacao.citacao_aceita(it, {"norma_id": "IN-128-2022", "artigo": "580"})
+    assert avaliacao.citacao_aceita(it, {"norma_id": "DEC-3048-1999", "artigo": "305"})  # alternativa aceita
+    assert not avaliacao.citacao_aceita(it, {"norma_id": "DEC-3048-1999", "artigo": "306"})
+    assert avaliacao.citacao_aceita({"normas": ["LEI-8213-1991"], "artigos": []}, {"norma_id": "LEI-8213-1991"})

@@ -101,10 +101,7 @@ def avaliar_geracao(rag, itens: list[dict], nome: str = "") -> tuple[dict, list[
         cobertura = (sum(any(_norm(a) in resp for a in k.split("|")) for k in chaves) / len(chaves)) if chaves else None
         cit_ok = None
         if it.get("respondivel", True) and r.encontrou:
-            arts = {str(a).upper() for a in it.get("artigos", [])}
-            normas = set(it.get("normas", [it.get("norma_id")]))
-            cit_ok = any(f["norma_id"] in normas and (not arts or (f.get("artigo") or "").upper() in arts)
-                         for f in r.fontes)
+            cit_ok = any(citacao_aceita(it, f) for f in r.fontes)
         recuperou = any(relevante(it, t) for t in r.trechos)
         linhas.append({"id": it["id"], "pergunta": it["pergunta"], "respondivel": it.get("respondivel", True),
                        "respondeu": r.encontrou, "citacao_ok": cit_ok, "cobertura": cobertura,
@@ -113,6 +110,29 @@ def avaliar_geracao(rag, itens: list[dict], nome: str = "") -> tuple[dict, list[
                        "resposta": r.texto_final(), "fontes": [f["rotulo"] for f in r.fontes],
                        "causa": causa_raiz(it, r.encontrou, cit_ok, recuperou, cobertura, erro)})
     return resumir_geracao(linhas, nome), linhas
+
+
+def citacao_aceita(item: dict, fonte: dict) -> bool:
+    """Fonte citada = norma e artigo esperados, ou uma das fontes alternativas `aceitos` do gabarito (a mesma regra
+    da relevância na recuperação; antes a geração só aceitava a principal e punia quem citava a alternativa)."""
+    pares = [(set(item.get("normas", [item.get("norma_id")])), item.get("artigos", []))]
+    pares += [({a["norma"]}, a.get("artigos", [])) for a in item.get("aceitos", [])]
+    art = (fonte.get("artigo") or "").upper()
+    return any(fonte["norma_id"] in normas and (not arts or art in {str(a).upper() for a in arts})
+               for normas, arts in pares)
+
+
+def carregar_gabarito_ampliado(pasta: Path) -> list[dict]:
+    """Gabarito + propostas (p01-p12, aprovadas no checklist, D-39) + reservadas DIRBEN (artigo da própria
+    resposta oficial, D-41), sem perguntas repetidas. Usado para escolher modelo (D-48)."""
+    itens, vistos = [], set()
+    for arq in ("perguntas.jsonl", "perguntas_propostas.jsonl", "perguntas_propostas_dirben.jsonl"):
+        p = Path(pasta) / arq
+        for it in (carregar_gabarito(p) if p.exists() else []):
+            if it["id"] not in vistos and it["pergunta"] not in vistos:
+                vistos.update((it["id"], it["pergunta"]))
+                itens.append(it)
+    return itens
 
 
 def causa_raiz(it, respondeu, cit_ok, recuperou, cobertura, erro) -> str:

@@ -22,10 +22,17 @@ if __name__ == "__main__":
     ap.add_argument("--modelos", nargs="*", default=[CFG.llm_modelo])
     ap.add_argument("--so-recuperacao", action="store_true")
     ap.add_argument("--pensar", action="store_true", help="liga o raciocínio (think) dos modelos que têm")
+    ap.add_argument("--ampliado", action="store_true",
+                    help="gabarito + propostas + reservadas DIRBEN (70 perguntas; escolha de modelo, D-48)")
+    ap.add_argument("--saida", help="pasta dos resultados (padrão: results/)")
     a = ap.parse_args()
-    res, img, prog = CFG.dir_resultados, CFG.dir_resultados / "img", CFG.dir_resultados / "progresso.json"
+    res = Path(a.saida) if a.saida else CFG.dir_resultados
+    img, prog = res / "img", res / "progresso.json"
+    img.mkdir(parents=True, exist_ok=True)
     rag, _ = pipeline.carregar(limiar=0.0)
-    itens = av.carregar_gabarito(CFG.arq_gabarito)
+    itens = (av.carregar_gabarito_ampliado(CFG.arq_gabarito.parent) if a.ampliado
+             else av.carregar_gabarito(CFG.arq_gabarito))
+    print(f"{len(itens)} perguntas ({sum(i.get('respondivel', True) for i in itens)} respondíveis)", flush=True)
     b = rag.buscador
 
     configs = []
