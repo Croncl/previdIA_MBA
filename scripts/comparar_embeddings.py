@@ -3,6 +3,8 @@
 Uso:  python scripts/comparar_embeddings.py                       (candidatos padrão)
       python scripts/comparar_embeddings.py --modelos BAAI/bge-m3 intfloat/multilingual-e5-base
 Vetores de cada modelo ficam em index/embeddings/<modelo>.npy (reaproveitados na execução seguinte).
+Download próprio (index/modelos_emb/<modelo>/): retoma por Range e tenta de novo quando a conexão para — o cliente
+do huggingface_hub travava em 10 MB sem retomar em rede lenta.
 Mede: denso puro (isola o embedding) e híbrido + ontologia (configuração do sistema), em três conjuntos:
 gabarito (data/gabarito/perguntas.jsonl), propostas p01-p12 e reservadas DIRBEN (d01...).
 Saída: results/embeddings.json e a tabela no terminal. Não troca o índice do sistema: para adotar um modelo,
@@ -22,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from previdia import avaliacao as av  # noqa: E402
 from previdia import ontologia, pipeline  # noqa: E402
 from previdia.config import CFG  # noqa: E402
+from previdia.corpus import ErroPermanente, com_retry, sessao_http  # noqa: E402
 from previdia.embeddings import CodificadorST  # noqa: E402
 from previdia.indice import Buscador  # noqa: E402
 
@@ -30,6 +33,63 @@ CANDIDATOS = ["intfloat/multilingual-e5-small", "intfloat/multilingual-e5-base",
               "google/embeddinggemma-300m"]
 CONJUNTOS = {"gabarito": "perguntas.jsonl", "propostas": "perguntas_propostas.jsonl",
              "dirben": "perguntas_propostas_dirben.jsonl"}
+
+
+PULAR = ("onnx/", "openvino/", ".onnx", ".h5", ".msgpack", ".ot", "flax_model", "tf_model", "rust_model",
+         "coreml/", ".gitattributes", "README", ".md", ".png", ".jpg")
+
+
+def baixar_modelo(repo: str) -> Path:
+    """Baixa os arquivos do modelo (sem ONNX/TF/Flax; sem pytorch_model.bin se houver safetensors) com retomada."""
+    dest = CFG.dir_indice / "modelos_emb" / repo.replace("/", "__")
+    ok = dest / ".completo"
+    if ok.exists():
+        return dest
+    try:  # já no cache do Hugging Face (ex.: o e5-small do sistema)
+        from huggingface_hub import snapshot_download
+        local = Path(snapshot_download(repo, local_files_only=True))
+        if list(local.glob("*.safetensors")) or list(local.glob("*.bin")):
+            return local
+    except Exception:
+        pass
+    http = sessao_http()
+    r = http.get(f"https://huggingface.co/api/models/{repo}/tree/main?recursive=true", timeout=60)
+    if r.status_code in (401, 403, 404):
+        raise ErroPermanente(f"{repo}: HTTP {r.status_code} (modelo restrito ou inexistente)")
+    r.raise_for_status()
+    arqs = [a for a in r.json() if a["type"] == "file" and not any(x in a["path"] for x in PULAR)]
+    if any(a["path"].endswith(".safetensors") for a in arqs):
+        arqs = [a for a in arqs if not a["path"].endswith(".bin") or "pytorch_model" not in a["path"]]
+    for a in arqs:
+        alvo = dest / a["path"]
+        tam = a.get("lfs", {}).get("size") or a.get("size", 0)
+        if alvo.exists() and alvo.stat().st_size == tam:
+            continue
+        alvo.parent.mkdir(parents=True, exist_ok=True)
+        parcial = alvo.with_name(alvo.name + ".parcial")
+
+        def um_pedaco():
+            feito = parcial.stat().st_size if parcial.exists() else 0
+            if feito >= tam > 0:
+                return
+            cab = {"Range": f"bytes={feito}-"} if feito else {}
+            with http.get(f"https://huggingface.co/{repo}/resolve/main/{a['path']}", headers=cab, stream=True,
+                          timeout=(20, 60)) as resp:
+                if resp.status_code in (401, 403):
+                    raise ErroPermanente(f"{repo}: HTTP {resp.status_code} (aceite a licença no HF)")
+                resp.raise_for_status()
+                modo = "ab" if feito and resp.status_code == 206 else "wb"
+                with open(parcial, modo) as f:
+                    for bloco in resp.iter_content(1 << 20):
+                        f.write(bloco)
+            if parcial.stat().st_size < tam:
+                raise IOError(f"incompleto: {parcial.stat().st_size}/{tam}")
+
+        print(f"   {a['path']} ({tam / 1e6:.0f} MB)", flush=True)
+        com_retry(um_pedaco, descricao=a["path"], tentativas=40, espera=10, teto=300)
+        parcial.rename(alvo)
+    ok.touch()
+    return dest
 
 
 def vetores(cod, chunks, cache: Path):
@@ -63,7 +123,8 @@ if __name__ == "__main__":
     for mod in a.modelos:
         print(f"== {mod} {time.strftime('%H:%M')}", flush=True)
         try:
-            cod = CodificadorST(mod)
+            cod = CodificadorST(str(baixar_modelo(mod)))
+            cod.nome = mod
         except Exception as e:  # modelo restrito (aceite de licença no HF), sem rede...
             print(f"   não carregou: {e.__class__.__name__}: {str(e)[:200]}", flush=True)
             continue
