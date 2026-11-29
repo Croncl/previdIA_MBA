@@ -144,7 +144,7 @@ do `construir_indice`). Uma norma com o mesmo `norma_id` é **substituída** (no
 | Pasta com os documentos | `data/normativos/*/originais/` + `data/fontes.toml` + `data/manifesto.json` |
 | Índice FAISS | `index/faiss.index`, `vetores.npy`, `indice_meta.json` |
 | Chunks e metadados | `data/chunks/chunks.jsonl`, `chunks_meta.csv` |
-| Interface local | `app/gradio_app.py` (Consulta, Agente com conversas salvas, Ontologia interativa, Avaliação, Sobre/Riscos) |
+| Interface local | `app/gradio_app.py`: **Perguntar** (chat único + detalhes de fontes, ferramentas e tempo) e **Avançado** (Consulta RAG com parâmetros, Agente com escolha de modelo, Ontologia interativa, Avaliação, Ingestão, Sobre/Riscos) |
 | Ingestão incremental | `src/previdia/ingestao.py` · aba Ingestão · `scripts/ingerir.py` |
 | Agente, ferramentas e MCP | `src/previdia/agente.py` (LangGraph) · `ferramentas.py` · `mcp_servidor.py` · `web.py` (opcional) |
 | Relatório curto de avaliação (executivo 12 itens + técnico 6 itens) | gerado em `results/relatorio_final.md` a partir de `docs/relatorio_modelo.md` |
@@ -193,8 +193,8 @@ Registrar num cliente MCP (Claude Desktop/Code, LangChain MCP adapters etc.):
 {"mcpServers": {"previdia": {"command": "/caminho/previdIA_MBA/.venv/bin/python",
   "args": ["-m", "previdia.mcp_servidor"], "env": {"PYTHONPATH": "/caminho/previdIA_MBA/src"}}}}
 ```
-No Gradio, a aba **Agente** salva cada conversa em `data/historico_chats/` (fora do Git): nova, abrir, excluir,
-desfazer último turno e "Resumir conversa". A aba **Ontologia** mostra o grafo interativo (pyvis, funciona offline).
+No Gradio, as abas **Perguntar** e **Avançado → Agente** salvam cada conversa em `data/historico_chats/` (fora do
+Git); no Agente também: excluir, desfazer último turno e "Resumir conversa". A aba **Ontologia** mostra o grafo interativo (pyvis, funciona offline).
 
 ## Testes
 `python -m pytest -q tests` — 44 testes (ingestão estilo Planalto, chunking, busca híbrida, RAG com LLM falso,

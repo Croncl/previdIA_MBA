@@ -89,10 +89,17 @@ $tabela_causas
 ![causas](img/causas.png)
 
 ### 11. Interface
-Gradio local (`python app/gradio_app.py` ou `docker compose up -d app`, http://localhost:7860), com 5 abas:
-**Consulta** (resposta + fonte + aviso de vigência + trechos e ranks de cada busca + métricas de latência e
-parâmetros de geração ajustáveis), **Agente** (LangGraph com ferramentas e trace), **Ontologia** (grafo, histórico de
-um artigo, SPARQL), **Avaliação** (gráficos) e **Sobre/Riscos**. ⟪inserir captura de tela⟫
+Gradio local (`python app/gradio_app.py` ou `docker compose up -d app`, http://localhost:7860), em duas camadas:
+- **Perguntar**, para o usuário final: um chat só, sem parâmetros técnicos. O agente usa o modelo padrão, e a busca nos
+  normativos é uma das ferramentas dele, então o mesmo chat cobre a pergunta simples e a conversa com contexto. Um
+  quadro "Detalhes" recolhido mostra as fontes citadas, as ferramentas usadas (com os termos da busca), os trechos
+  consultados (revogados marcados) e o tempo. As conversas ficam salvas.
+- **Avançado (equipe)**: Consulta RAG com parâmetros (k, temperatura, modo de busca, limiar, formato de saída, ranks
+  de cada busca), Agente com escolha de modelo e trace, Ontologia (grafo, histórico de um artigo, SPARQL), Avaliação
+  (gráficos), Ingestão de normas e Sobre/Riscos.
+
+A separação segue o público: quem consulta precisa da resposta e da fonte; quem mantém e avalia o sistema precisa dos
+parâmetros e das métricas. ⟪inserir captura de tela⟫
 
 ### 12. Riscos e limitações
 | Risco | Mitigação no protótipo | Pendente |
