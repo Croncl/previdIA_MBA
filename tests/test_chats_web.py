@@ -35,3 +35,18 @@ def test_buscar_web_e_url_com_falsos():
     assert "Texto da norma" in txt and "x()" not in txt and art[0]["rotulo"] == "https://exemplo.gov.br/c"
     txt, art = web.buscar_url("http://127.0.0.1/", baixar_fn=None)
     assert "Não foi possível" in txt and art == []
+
+
+def test_historico_do_gradio6_com_conteudo_em_partes(tmp_path):
+    """Gradio 6 devolve o conteúdo do Chatbot em partes; salvar e titular não podem quebrar (erro no agente)."""
+    from previdia import chats
+    hist = [{"role": "user", "content": [{"type": "text", "text": "Qual a  carência\nda aposentadoria?"}],
+             "metadata": None, "options": None},
+            {"role": "assistant", "content": [{"type": "text", "text": "180 contribuições."}]}]
+    assert chats.titulo_de(hist) == "Qual a carência da aposentadoria?"
+    assert chats.normalizar(hist) == [{"role": "user", "content": "Qual a  carência\nda aposentadoria?"},
+                                      {"role": "assistant", "content": "180 contribuições."}]
+    arq = chats.salvar(tmp_path, chats.novo_id(), hist)
+    import json
+    assert json.loads(arq.read_text(encoding="utf-8"))["mensagens"][1]["content"] == "180 contribuições."
+    assert chats.texto("já é texto") == "já é texto" and chats.texto(None) == ""

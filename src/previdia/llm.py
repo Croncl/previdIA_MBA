@@ -110,7 +110,13 @@ class LLMLocal:
         r.raise_for_status()
         return [{"nome": m["name"], "gb": round(m["size"] / 1e9, 1),
                  "parametros": m.get("details", {}).get("parameter_size"),
-                 "quant": m.get("details", {}).get("quantization_level")} for m in r.json().get("models", [])]
+                 "quant": m.get("details", {}).get("quantization_level"),
+                 "familia": m.get("details", {}).get("family", "")} for m in r.json().get("models", [])]
+
+    @staticmethod
+    def eh_embedding(m: dict) -> bool:
+        """Modelo só de embedding (bge-m3, nomic-embed...): não gera texto, fica fora da escolha de LLM."""
+        return "embed" in m["nome"] or m.get("familia", "") in ("bert", "nomic-bert", "xlm-roberta")
 
     def info(self, modelo: str | None = None) -> dict:
         """Capacidades (tools, thinking, vision), contexto máximo e arquitetura (inclui MoE: expert_count)."""

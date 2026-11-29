@@ -25,8 +25,26 @@ def _arquivo(pasta: Path, chat_id: str) -> Path:
     return pasta / f"{chat_id}.json"
 
 
+def texto(conteudo) -> str:
+    """Conteúdo de uma mensagem como texto. O Gradio 6 devolve o histórico do Chatbot com o conteúdo em partes
+    ([{"type": "text", "text": "..."}]); versões anteriores e o JSON salvo usam string."""
+    if isinstance(conteudo, str):
+        return conteudo
+    if isinstance(conteudo, dict):
+        return str(conteudo.get("text") or conteudo.get("content") or "")
+    if isinstance(conteudo, (list, tuple)):
+        return "\n".join(t for t in (texto(c) for c in conteudo) if t)
+    return "" if conteudo is None else str(conteudo)
+
+
+def normalizar(mensagens) -> list[dict]:
+    """Histórico como [{"role", "content": str}] (descarta metadados do Gradio)."""
+    return [{"role": m["role"], "content": texto(m.get("content"))} for m in (mensagens or [])
+            if isinstance(m, dict) and m.get("role") in ("user", "assistant")]
+
+
 def titulo_de(mensagens: list[dict], max_car: int = 60) -> str:
-    primeira = next((m["content"] for m in mensagens if m["role"] == "user"), "conversa vazia")
+    primeira = next((texto(m["content"]) for m in mensagens if m["role"] == "user"), "conversa vazia")
     t = " ".join(primeira.split())
     return t if len(t) <= max_car else t[:max_car - 1] + "…"
 
@@ -37,7 +55,7 @@ def salvar(pasta: Path, chat_id: str, mensagens: list[dict], resumo: str = "", m
     criado = json.loads(arq.read_text(encoding="utf-8")).get("criado", agora) if arq.exists() else agora
     pasta.mkdir(parents=True, exist_ok=True)
     arq.write_text(json.dumps({"id": chat_id, "titulo": titulo_de(mensagens), "modelo": modelo, "criado": criado,
-                               "atualizado": agora, "mensagens": mensagens, "resumo": resumo},
+                               "atualizado": agora, "mensagens": normalizar(mensagens), "resumo": resumo},
                               ensure_ascii=False, indent=1), encoding="utf-8")
     return arq
 

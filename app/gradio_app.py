@@ -23,7 +23,7 @@ from previdia.llm import LLMLocal  # noqa: E402
 RAG_, GRAFO = pipeline.carregar()
 LLM_PADRAO = LLMLocal()
 ONLINE = LLM_PADRAO.disponivel()
-MODELOS = [m["nome"] for m in LLM_PADRAO.modelos() if "embed" not in m["nome"]] if ONLINE else []
+MODELOS = [m["nome"] for m in LLM_PADRAO.modelos() if not LLMLocal.eh_embedding(m)] if ONLINE else []
 MODELOS = MODELOS or [CFG.llm_modelo]
 IMG = CFG.dir_resultados / "img"
 GR6 = int(gr.__version__.split(".")[0]) >= 6  # Gradio 6: theme vai no launch() e o Chatbot já usa "messages"
@@ -98,7 +98,7 @@ def _salvar(hist, estado):
 
 def conversar(msg, hist, modelo, estado):
     from previdia import agente
-    hist = list(hist or [])
+    hist = chats.normalizar(hist)  # Gradio 6: conteúdo em partes
     if not (msg or "").strip():
         return hist, "", estado, gr.update()
     if not ONLINE:

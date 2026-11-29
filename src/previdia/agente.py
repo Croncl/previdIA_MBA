@@ -350,6 +350,8 @@ def restaurar(grafo, thread_id: str, mensagens: list[dict], resumo: str = "") ->
     """Recarrega uma conversa salva numa thread nova (o checkpointer em memória some ao reiniciar o app)."""
     from langchain_core.messages import AIMessage, HumanMessage
 
-    msgs = [HumanMessage(m["content"]) if m["role"] == "user" else AIMessage(m["content"]) for m in mensagens]
+    from previdia.chats import normalizar
+    msgs = [HumanMessage(m["content"]) if m["role"] == "user" else AIMessage(m["content"])
+            for m in normalizar(mensagens)]
     if msgs or resumo:
         grafo.update_state(_cfg(thread_id), {"messages": msgs, "resumo": resumo}, as_node="saida")
