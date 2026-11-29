@@ -18,3 +18,5 @@ data/historico_chats/
 data/normativos/*/fonte_pdf/
 data/gabarito/perguntas_propostas_dirben.jsonl
 docs/perguntas_respostas_dirben.md
+index_e5small_bak/
+results_e5small_bak/

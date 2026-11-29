@@ -155,3 +155,22 @@ Modelo de bloco:
   disponível, roda na CPU com use_mmap (pesos recuperáveis: mínimo de 16 GB disponíveis no teste); o benchmark
   descarrega os modelos entre um e outro; nunca duas instâncias do Ollama usando a GPU; vigia de memória durante
   rodadas longas. Recomendado no serviço: OLLAMA_CONTEXT_LENGTH=8192 e OLLAMA_MAX_LOADED_MODELS=1.
+
+## 2026-11-28 - M21 - download do Hugging Face parado em 10 MB
+- Sintoma: comparação de embeddings sem avançar; `model.safetensors.incomplete` do e5-base parado em 10 MB, com e
+  sem o protocolo xet (`HF_HUB_DISABLE_XET=1`).
+- Causa: a CDN do HF (us.aws.cdn.hf.co) entregava 10-40 KB/s por conexão nesta rede (o Ollama baixava a 2 MB/s ao
+  mesmo tempo); o huggingface_hub não retoma uma conexão que para de mandar bytes.
+- Correcao: download próprio em `comparar_embeddings.py` (8 faixas Range em paralelo, cada uma com retomada e
+  novas tentativas: ~70 KB/s no total) e, principalmente, embeddings servidos pelo Ollama (`ollama:bge-m3`,
+  `ollama:qwen3-embedding:0.6b`, `ollama:embeddinggemma`): download rápido e sem aceite de licença (o
+  EmbeddingGemma no HF é restrito: HTTP 401).
+
+## 2026-11-29 - M22 - CPU a 90 °C codificando na CPU
+- Sintoma: na rodada noturna, a codificação do corpus com o e5-base (PyTorch, 8 threads) levou a Tctl a 90-91 °C
+  a cada ~2 min.
+- Causa: carga contínua em todos os núcleos físicos num notebook; LLM e embeddings no Ollama (GPU integrada) não
+  passaram de ~60 °C.
+- Correcao: `scripts/com_vigia.sh` (trava de suspensão + vigia): pausa os testes (SIGSTOP) a 90 °C e retoma a
+  80 °C; caiu a 45 °C em 30 s todas as vezes (6 pausas, máximo 91 °C). Registro em
+  results/noite/temperatura.csv. Preferir embeddings no Ollama (GPU) também por isso.

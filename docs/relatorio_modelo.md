@@ -45,8 +45,13 @@ $tabela_chunking
 ![tamanho dos chunks](img/chunks_tamanho.png)
 
 ### 5. Modelo de embedding
-`$emb` (dimensão $dim). Multilíngue (português), pequeno o bastante para CPU, usa prefixos `query:`/`passage:`.
-Comparado com o baseline LSA (TF-IDF + SVD) ⟪e com `multilingual-e5-base`, se rodado⟫ no mesmo gabarito (seção técnica 1).
+`$emb` (dimensão $dim). Encoder multilíngue (XLM-RoBERTa large, 568 M parâmetros) treinado por contraste para
+recuperação, servido pelo mesmo Ollama do LLM (GPU integrada via Vulkan). Escolhido entre cinco candidatos, todos
+medidos só na recuperação, com o mesmo corpus, chunks e busca (`scripts/comparar_embeddings.py`;
+`docs/MODELOS.md`). Com a busca do sistema, no gabarito, ele levou o hit@1 de 0,42 para 0,55 e o hit@5 de 0,67 para
+0,79 em relação ao `multilingual-e5-small` usado antes. Nas perguntas propostas, o hit@1 foi de 0,55 para 0,73.
+Também foram medidos o EmbeddingGemma-300M (2º), o Qwen3-Embedding-0.6B e o `multilingual-e5-base`, além do
+baseline LSA (TF-IDF + SVD) (seção técnica 1).
 
 ### 6. Índice FAISS
 `IndexFlatIP` com vetores normalizados (produto interno = cosseno), $n_chunks vetores, busca exata.
@@ -108,8 +113,17 @@ $tabela_rec
 
 ![recuperação](img/recuperacao.png)
 
-Leitura: ⟪comentar: ganho do híbrido sobre BM25 e denso; efeito da ontologia nas perguntas com nome antigo do
-benefício; efeito do chunking por artigo × janela⟫
+Leitura (gabarito de 33 perguntas respondíveis, bge-m3):
+- O BM25 sozinho quase nunca põe o artigo certo em 1º (hit@1 0,06; hit@5 0,39). Os mesmos termos ("benefício",
+  "segurado", "carência") se repetem em centenas de artigos da lei, do decreto e da IN 128.
+- A busca densa resolve mais (hit@1 0,30; hit@5 0,64), porque compara sentido e não palavras.
+- A fusão RRF soma os dois e leva o hit@5 a 0,76: quando um erra, o outro costuma acertar.
+- A ontologia é o maior ganho no 1º lugar: hit@1 de 0,39 para 0,55 (cinco perguntas a mais). Ela traz os sinônimos
+  SKOS (BPC/LOAS/amparo assistencial; auxílio-doença → auxílio por incapacidade temporária), os apelidos de normas e
+  a hierarquia normativa, que põe a lei antes do ato infralegal que a repete.
+- A troca do embedding (e5-small → bge-m3) acrescentou 0,13 no hit@1 e 0,12 no hit@5 da configuração completa
+  (`docs/MODELOS.md`).
+- ⟪chunking por artigo × janela: usar a tabela da seção 4 do notebook⟫
 
 ### 2. Exemplos de respostas corretas
 $exemplos_corretos
@@ -144,5 +158,22 @@ benefícios: NMI **$nmi**, ARI **$ari**. ![zipf](img/zipf.png) ![tópicos](img/t
 ### Modelos comparados
 $tabela_modelos
 
-Escolha: **$modelo_escolhido** ⟪justificar: acerto, abstenção, citação, latência, JSON válido⟫. O Phi-3 do template foi
-mantido como referência de comparação.
+Escolha: **$modelo_escolhido**. Oito modelos foram medidos com o mesmo índice, prompt e gabarito.
+- Todos abstiveram-se corretamente nas 8 perguntas sem resposta (0 % de alucinação) e produziram JSON válido em
+  100 % dos casos. Esses critérios ficaram garantidos pela arquitetura: limiar calibrado, JSON Schema e citação
+  montada pelo sistema.
+- A diferença está no acerto e na citação. `gemma4:12b`, `qwen3.5:9b` e Qwen3.8-27B empatam em 63 % de acerto, com
+  citação de 70-74 %; a diferença entre eles é de uma pergunta.
+- O desempate veio do agente: o `gemma4:12b` foi o único a passar nos 10 cenários de várias mensagens (23/23
+  verificações), contra 7/10 do `qwen3.5:9b`. Usar um só modelo para o RAG e o agente também evita trocar modelos na
+  memória.
+- Latência mediana de 15 s por resposta na GPU integrada. O `qwen3.5:9b` (11 s) fica como reserva; o Qwen3.8-27B
+  (47 s) não compensa.
+- O raciocínio ligado foi descartado: o `qwen3.5:9b` caiu para 20 % de acerto em 151 s, porque o raciocínio consome
+  o limite de tokens antes da resposta.
+- Nenhum modelo atingiu a meta (acerto ≥ 80 %, citação ≥ 85 %). Dos 15 erros do escolhido, 7 vêm da recuperação
+  (o artigo esperado não chegou ao contexto) e 8 da geração (sobretudo recusas com o trecho certo em mãos).
+
+O Phi-3 do template foi mantido como referência de comparação: 46 % de acerto e 56 % de citação. Ele piorou com o
+embedding novo (era 56 %; citação 70 % → 56 %), enquanto os modelos maiores melhoraram: com outros trechos no
+contexto, a qualidade da síntese passou a pesar mais (hipótese; ver os exemplos de falha da seção técnica 3).

@@ -12,32 +12,69 @@ roteador ativa só alguns especialistas por token, então um MoE de 8 B com ~1,5
 um modelo de 1,5 B, com a qualidade de um modelo maior. Ressalva: **a RAM precisa conter todos os parâmetros**.
 Por isso "maior" não é automaticamente melhor em 16 GB: o MoE de 20 B ocupa ~14 GB e deixa a máquina sem folga.
 
+## Resultado do benchmark (29/11/2026, índice com bge-m3)
+Gabarito de 41 perguntas (33 respondíveis, 8 sem resposta), GPU integrada Radeon 780M via Vulkan, sem raciocínio.
+Abstenção correta 100 % e JSON válido 100 % em todos. Agente: 10 cenários de várias mensagens
+(`scripts/avaliar_agente.py`).
+
+| Modelo | Acerto | Citação | Mediana | Agente | Situação |
+|---|---|---|---|---|---|
+| **`gemma4:12b`** | **63 %** | 70 % | 15 s | **10/10** (23/23) | **padrão** (D-46) |
+| `qwen3.5:9b` | 63 % | **74 %** | 11 s | 7/10 (índice e5) | reserva: mais rápido no RAG |
+| `hf.co/unsloth/Qwen3.8-27B` | 63 % | 73 % | 47 s | — | mesmo acerto, 4x mais lento |
+| `gpt-oss:20b` | 59 % | 69 % | 9 s | 7/10 (índice e5) | perfil GPU |
+| `hf.co/unsloth/Qwen3.6-35B-A3B` | 56 % | 68 % | 9 s | 0/10 (pulado) | removido (D-47) |
+| `gemma4:e4b` | 54 % | 59 % | 4 s | 7/10 (índice e5) | removido (D-47) |
+| `phi3:mini` | 46 % | 56 % | 8 s | 1/10 (índice e5) | referência da disciplina |
+| `lfm2.5:8b` | 41 % | 50 % | 3 s | 6/10 | removido (D-47) |
+| `qwen3.5:9b` com raciocínio | 20 % | 0 % | 151 s | — | inviável (D-45) |
+
+Nenhum chega à meta (acerto ≥ 80 %, citação ≥ 85 %). Erros do `gemma4:12b`: 7 de recuperação (5 citações e 2
+recusas por trecho certo ausente), 8 de geração (4 recusas indevidas, 3 citações erradas, 1 resposta incompleta).
+O bge-m3 subiu o acerto dos modelos fortes (gemma4:12b 61 % → 63 %, qwen3.5:9b 56 % → 63 %, citação +5 a +15 p.p.)
+e derrubou os fracos (phi3:mini 56 % → 46 %, citação 70 % → 56 %): com trechos melhores, a síntese pesa mais.
+Diferença de uma pergunta = 3 p.p.: os três primeiros estão empatados no RAG; o agente desempata.
+
 ## Perfis
 | Perfil | Tag | Arquitetura | Memória (Q4) | Uso |
 |---|---|---|---|---|
-| CPU 16 GB — **padrão** | `lfm2.5:8b` | MoE 8,3 B / ~1,5 B ativos, tools | ~5,5 GB | gerador e agente |
-| CPU 16 GB — reserva | `gemma4:12b` | denso 12 B, tools, thinking | ~8 GB (download) | substituiu o `gemma4:e4b` (D-42): IFBench 74 % (maior entre os pequenos na Artificial Analysis), AA-LCR 64 % |
-| CPU 16 GB — candidato | `qwen3.5:9b` | denso 9,7 B, tools, thinking | ~6,6 GB (download) | τ²-Bench 87 %/85 % (ferramentas), AA-LCR 70 %; IFBench 67 % com raciocínio, 38 % sem — medir nos dois modos |
+| CPU 16 GB — **padrão** | `gemma4:12b` | denso 12 B, tools, thinking | ~8 GB | gerador e agente (D-46) |
+| CPU 16 GB — reserva | `qwen3.5:9b` | denso 9,7 B, tools, thinking | ~6,6 GB | RAG mais rápido; raciocínio desligado |
 | Referência da disciplina | `phi3:mini` | denso 3,8 B | ~2,3 GB | comparação obrigatória (justifica a troca) |
 | GPU 6 GB + RAM 16 GB | `gpt-oss:20b` | MoE 21 B / 3,6 B ativos (MXFP4), tools | ~14 GB | o "20B": só com offload para a GPU |
-| GPU 6 GB + RAM 16 GB | `lfm2.5:24b` | MoE 24 B / ~2 B ativos | ~15 GB | experimental |
+| Embedding | `bge-m3` | encoder XLM-R large, 568 M | ~1,2 GB | busca densa (D-44) |
 
 Notas:
 - **16 B**: não há MoE de 16 B na biblioteca oficial do Ollama com tools estáveis; os candidatos de 16 B
   (DeepSeek-V2-Lite, Moonlight) existem como GGUF de comunidade, sem tools confiáveis — fora do benchmark.
 - **gpt-oss:20b** tem raciocínio sempre ativo (nível baixo/médio/alto): para RAG use nível baixo; espere mais tokens.
-- **LFM2.5** escreve chamadas de função em formato próprio; o template do Ollama converte. Se o agente falhar
-  nas ferramentas, use `gemma4:12b` no agente e mantenha o LFM no RAG (que não usa tools, usa JSON Schema).
-- Variáveis do Ollama que fazem caber em 16 GB (já no `docker-compose.yml`): `OLLAMA_MAX_LOADED_MODELS=1`,
+- **LFM2.5** (padrão até D-46) escrevia chamadas de função em formato próprio e ficou em último no benchmark.
+- Variáveis do Ollama que fazem caber em 16 GB (já no `docker-compose.yml`): `OLLAMA_MAX_LOADED_MODELS=2` (LLM + embedding),
   `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`, `OLLAMA_FLASH_ATTENTION=1`, contexto 8k.
 
 ## Embeddings
-| Modelo | Dim | Tamanho | Observação |
-|---|---|---|---|
-| `intfloat/multilingual-e5-small` (**padrão**) | 384 | ~120 MB | rápido em CPU; prefixos query/passage |
-| `intfloat/multilingual-e5-base` | 768 | ~1,1 GB | comparar se sobrar tempo (reindexar) |
-| `BAAI/bge-m3` | 1024 | ~2,3 GB | 8k tokens; lento em CPU |
-| LSA (TF-IDF + SVD) | ≤256 | 0 | baseline clássico, sem download |
+Comparação só de recuperação (`scripts/comparar_embeddings.py`, 28/11/2026), mesmo corpus (7.007 trechos), mesmos
+chunks e mesma busca. Células: hit@1 / hit@5 / MRR@10. "Híbrido" = BM25 + denso + ontologia (o sistema).
+
+| Modelo | Dim | ms/consulta | Gabarito (33) denso | Gabarito híbrido | Propostas (11) híbrido | DIRBEN (18) híbrido |
+|---|---|---|---|---|---|---|
+| **`ollama:bge-m3`** (**padrão**, D-44) | 1024 | 33 | 0,30 / 0,64 / 0,46 | **0,55 / 0,79 / 0,65** | **0,73 / 1,00 / 0,85** | 0,22 / **0,44** / 0,29 |
+| `ollama:embeddinggemma` | 768 | 23 | 0,24 / 0,61 / 0,41 | 0,48 / 0,79 / 0,62 | 0,64 / 1,00 / 0,80 | 0,11 / 0,33 / 0,22 |
+| `ollama:qwen3-embedding:0.6b` | 1024 | 33 | 0,09 / 0,61 / 0,28 | 0,33 / 0,79 / 0,51 | 0,36 / 0,91 / 0,62 | 0,22 / 0,44 / 0,31 |
+| `intfloat/multilingual-e5-base` | 768 | 21 | 0,21 / 0,55 / 0,35 | 0,33 / 0,79 / 0,52 | 0,55 / 0,91 / 0,73 | 0,17 / 0,39 / 0,27 |
+| `intfloat/multilingual-e5-small` (anterior) | 384 | 9 | 0,27 / 0,55 / 0,40 | 0,42 / 0,67 / 0,55 | 0,55 / 1,00 / 0,72 | 0,28 / 0,33 / 0,31 |
+| LSA (TF-IDF + SVD) | ≤256 | — | baseline clássico, sem download | | | |
+
+- Os do Ollama rodam em GGUF (F16) na GPU integrada (Vulkan) e usam o mesmo servidor do LLM; no Docker,
+  `OLLAMA_MAX_LOADED_MODELS=2` (com 1, LLM e embedding se revezariam a cada pergunta). Ollama fora do ar ou
+  modelo não baixado: cai no LSA com aviso. Voltar ao anterior: `RAG_EMB_MODEL=intfloat/multilingual-e5-small`
+  e reindexar.
+- Prompts de tarefa vão no texto (o Ollama não os aplica): Qwen3-Embedding com `Instruct: ...\nQuery:`,
+  EmbeddingGemma com `task: search result | query:` / `title: none | text:`. Corte em 512 tokens para todos.
+- Gabarito pequeno: uma pergunta move o hit@1 em 0,03 (33) ou 0,06 (18). O bge-m3 ganha nos dois conjuntos maiores
+  com folga (≥ 0,12 no hit@1 e no hit@5) e perde uma pergunta no hit@1 das reservadas DIRBEN.
+- `multilingual-e5-large-instruct` (2,2 GB) ficou de fora: a CDN do Hugging Face entregava ~20 KB/s por conexão
+  nesta rede (DIARIO M21). Os do Ollama baixam do registro do Ollama, sem aceite de licença.
 
 ## Fontes consultadas (nov/2026)
 - Biblioteca do Ollama: `lfm2.5` (8B-A1B e 24B-A2B), `gpt-oss:20b`.

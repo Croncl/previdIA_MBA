@@ -16,7 +16,7 @@ services:
     environment:
       OLLAMA_KEEP_ALIVE: 15m
       OLLAMA_NUM_PARALLEL: "1"                # 1 requisição por vez: menos RAM de KV cache
-      OLLAMA_MAX_LOADED_MODELS: "1"           # troca de modelo descarrega o anterior (16 GB!)
+      OLLAMA_MAX_LOADED_MODELS: "2"           # LLM + embedding (bge-m3, 1,2 GB); com 1 trocaria a cada pergunta
       OLLAMA_FLASH_ATTENTION: "1"
       OLLAMA_KV_CACHE_TYPE: q8_0              # KV cache quantizado: ~metade da memória do contexto
       OLLAMA_CONTEXT_LENGTH: "8192"
@@ -30,7 +30,7 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - >-
-        for m in ${MODELOS:-lfm2.5:8b gemma4:12b qwen3.5:9b phi3:mini}; do
+        for m in ${MODELOS:-bge-m3 gemma4:12b qwen3.5:9b phi3:mini}; do
           for i in 1 2 3 4 5 6 7 8; do echo "== $$m (tentativa $$i)"; ollama pull $$m && break;
             [ $$i -eq 8 ] && echo "!! $$m não baixou"; sleep $$((15 * i)); done; done
     profiles: ["setup"]

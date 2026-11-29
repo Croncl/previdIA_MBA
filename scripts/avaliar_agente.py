@@ -1,7 +1,7 @@
 """Avaliação do modo agente (LangGraph) por cenários: ferramenta escolhida, conteúdo, fonte, aviso de norma revogada,
 abstenção, bloqueio, resumo da conversa e LGPD — em conversas de várias mensagens (mesmo `conversa` = mesma thread).
 
-Uso:  python scripts/avaliar_agente.py --modelos lfm2.5:8b gpt-oss:20b
+Uso:  python scripts/avaliar_agente.py --modelos gemma4:12b qwen3.5:9b
 Cenários: data/gabarito/agente.jsonl. Resultado: results/agente_<modelo>.json + tabela no terminal.
 Cada verificação vale 1 ponto; o cenário passa se todas as suas verificações passarem.
 """

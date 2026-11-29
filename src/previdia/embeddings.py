@@ -149,7 +149,11 @@ def criar_codificador(nome: str) -> Codificador:
     if nome.lower() in ("lsa", "tfidf", "lsa-tfidf-svd"):
         return CodificadorLSA()
     if nome.startswith("ollama:"):
-        return CodificadorOllama(nome)
+        try:
+            return CodificadorOllama(nome)
+        except Exception as e:  # Ollama fora do ar ou modelo não baixado (ollama pull bge-m3)
+            print(f"! Não carreguei '{nome}' ({e.__class__.__name__}: {str(e)[:100]}). Usando LSA (baseline).")
+            return CodificadorLSA()
     try:
         return CodificadorST(nome)
     except Exception as e:  # sem internet na 1ª execução, modelo inexistente...

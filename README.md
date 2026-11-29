@@ -14,7 +14,7 @@ MCP, as skills de resumo, a memória com resumo e as conversas salvas (ver "Agen
 flowchart LR
   A[fontes.toml<br>Planalto / DOU] --> B[Ingestão<br>remove texto riscado<br>manifesto SHA-256]
   B --> C[Chunk por artigo<br>+ cabeçalho de contexto]
-  C --> D[e5-small] --> E[(FAISS<br>IndexFlatIP)]
+  C --> D[bge-m3<br>via Ollama] --> E[(FAISS<br>IndexFlatIP)]
   C --> F[(BM25)]
   C --> G[(Ontologia RDF<br>altera/revoga/cita<br>SKOS sinônimos)]
   Q[Pergunta] --> H[Guardrail<br>PII, injeção] --> I{RRF}
@@ -31,14 +31,14 @@ flowchart LR
 cp .env.example .env
 docker compose build app
 docker compose up -d ollama
-docker compose --profile setup run --rm modelos          # baixa lfm2.5:8b gemma4:12b qwen3.5:9b phi3:mini
+docker compose --profile setup run --rm modelos          # baixa bge-m3 gemma4:12b qwen3.5:9b phi3:mini
 docker compose run --rm app python scripts/baixar_corpus.py
 docker compose run --rm app python scripts/construir_indice.py
-docker compose run --rm app python scripts/avaliar.py --modelos lfm2.5:8b gemma4:12b qwen3.5:9b phi3:mini
+docker compose run --rm app python scripts/avaliar.py --modelos gemma4:12b qwen3.5:9b phi3:mini
 docker compose up -d app                                 # http://localhost:7860
 docker compose --profile notebook up -d notebook         # http://localhost:8888  (token: previdia)
 ```
-Só alguns modelos: `MODELOS="lfm2.5:8b phi3:mini" docker compose --profile setup run --rm modelos`.
+Só alguns modelos: `MODELOS="gemma4:12b phi3:mini" docker compose --profile setup run --rm modelos`.
 **GPU NVIDIA** (requer NVIDIA Container Toolkit): acrescente `-f docker-compose.yml -f docker-compose.gpu.yml`.
 **GPU AMD integrada** (ex.: Radeon 780M, via Vulkan): `-f docker-compose.yml -f docker-compose.amd.yml`; sem container, ver
 `docs/MODELOS.md` (gpt-oss:20b: 35 s → 11 s por pergunta).
@@ -48,12 +48,12 @@ Só alguns modelos: `MODELOS="lfm2.5:8b phi3:mini" docker compose --profile setu
 make venv                 # cria .venv, instala torch CPU e requirements, copia .env (pip com retry)
 make navegador            # Firefox headless do Playwright (Portal IN), com retry
 ollama serve &            # Ollama instalado no host
-make modelos              # ollama pull com retry (MODELOS="lfm2.5:8b phi3:mini" para escolher)
+make modelos              # ollama pull com retry (MODELOS="gemma4:12b phi3:mini" para escolher)
 make corpus indice avaliar app
 ```
 
 ## Avaliação do agente
-`python scripts/avaliar_agente.py --modelos lfm2.5:8b gpt-oss:20b` roda os cenários de `data/gabarito/agente.jsonl`
+`python scripts/avaliar_agente.py --modelos gemma4:12b qwen3.5:9b` roda os cenários de `data/gabarito/agente.jsonl`
 (conversas de várias mensagens) e verifica: ferramenta escolhida (consultar_normas, historico_artigo,
 relacoes_norma, resumir_trecho, resumir_conversa), conteúdo, fonte citada, aviso de norma revogada, abstenção,
 bloqueio de injeção e máscara de CPF no estado. Resultado em `results/agente_<modelo>.json`.

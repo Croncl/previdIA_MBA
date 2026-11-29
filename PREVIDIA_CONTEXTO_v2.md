@@ -3,9 +3,9 @@
 Substitui o desenho "LegIA-INSS / sem Docker" pelo projeto entregue em previdIA_MBA.zip.
 
 ## Decisões principais
-- RAG local: chunk por artigo (fallback por parágrafos) → e5-small → FAISS IndexFlatIP + BM25 + RRF (+ lista de citação explícita) → expansão por sinônimos SKOS → LLM no Ollama com JSON Schema → citação anexada pelo sistema → aviso de vigência.
+- RAG local: chunk por artigo (fallback por parágrafos) → bge-m3 (Ollama; D-44) → FAISS IndexFlatIP + BM25 + RRF (+ lista de citação explícita) → expansão por sinônimos SKOS → LLM no Ollama com JSON Schema → citação anexada pelo sistema → aviso de vigência.
 - Abstenção em 2 níveis: limiar de similaridade calibrado (results/limiar.json) + encontrou=false do LLM.
-- LLM: padrão CPU lfm2.5:8b (MoE 8,3B/~1,5B ativos); reserva gemma4:12b (substituiu o gemma4:e4b, D-42); candidato qwen3.5:9b; referência phi3:mini; gpt-oss:20b só com GPU (offload). Escolha final pelo benchmark (notebook 8.3 / scripts/avaliar.py).
+- LLM: padrão gemma4:12b (D-46: 63 % de acerto, 10/10 cenários do agente); reserva qwen3.5:9b (63 %, mais rápido no RAG); referência phi3:mini; gpt-oss:20b só com GPU (offload). Raciocínio desligado (D-45). lfm2.5:8b, gemma4:e4b e Qwen3.6-35B removidos após o benchmark (D-47).
 - Container: docker-compose (ollama + app + notebook), mem_limit 11g/3g; override GPU. Caminho venv mantido.
 - Ontologia: rdflib + SKOS + PROV-O + URN LexML; relações altera/revoga/inclui só por notas literais do Planalto; regulamenta/disciplina por curadoria em data/fontes.toml.
 - Corpus inicial: 13 normas em data/fontes.toml (Lei 8.213, 8.212, Dec 3.048, EC 103, Dec 10.410, LOAS, Dec 6.214, Lei 13.846, 13.135, 10.666, 9.876, LC 142, IN 128). Texto riscado do Planalto removido.

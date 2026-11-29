@@ -47,8 +47,8 @@ def _env(nome: str, padrao: str) -> str:
 class Config:
     # LLM (Ollama, API nativa)
     llm_url: str = field(default_factory=lambda: _env("LLM_BASE_URL", "http://127.0.0.1:11434"))
-    llm_modelo: str = field(default_factory=lambda: _env("LLM_MODEL", "lfm2.5:8b"))
-    llm_reserva: str = field(default_factory=lambda: _env("LLM_MODEL_RESERVA", "gemma4:12b"))
+    llm_modelo: str = field(default_factory=lambda: _env("LLM_MODEL", "gemma4:12b"))
+    llm_reserva: str = field(default_factory=lambda: _env("LLM_MODEL_RESERVA", "qwen3.5:9b"))
     llm_num_ctx: int = field(default_factory=lambda: int(_env("LLM_NUM_CTX", "8192")))
     llm_temperatura: float = field(default_factory=lambda: float(_env("LLM_TEMPERATURE", "0.1")))
     llm_max_tokens: int = field(default_factory=lambda: int(_env("LLM_MAX_TOKENS", "400")))
@@ -64,7 +64,7 @@ class Config:
     download_timeout: int = field(default_factory=lambda: int(_env("DOWNLOAD_TIMEOUT", "60")))
     download_espera: float = field(default_factory=lambda: float(_env("DOWNLOAD_ESPERA", "5")))
     # Recuperação
-    emb_modelo: str = field(default_factory=lambda: _env("RAG_EMB_MODEL", "intfloat/multilingual-e5-small"))
+    emb_modelo: str = field(default_factory=lambda: _env("RAG_EMB_MODEL", "ollama:bge-m3"))
     k: int = field(default_factory=lambda: int(_env("RAG_K", "5")))
     limiar_abstencao: float = field(default_factory=lambda: float(_env("RAG_LIMIAR", "0.0")))
     # hierarquia normativa na fusão híbrida: "Tipo=peso;Tipo=peso" (vazio = desligado). Ver D-25.

@@ -2,49 +2,23 @@
 # Rodada longa sem supervisão: comparação de embeddings, benchmark de geração dos modelos novos (com e sem
 # raciocínio), avaliação do agente, gráficos e resumo. Uma etapa que falha não derruba as seguintes.
 #   setsid nohup scripts/rodada_noturna.sh > results/noite/rodada.log 2>&1 &
-# Trava: systemd-inhibit (suspensão, ociosidade, tampa, botão de suspender) enquanto o script durar. Bloquear a
-# tela é seguro; encerrar a sessão também (o Ollama é serviço do sistema e o script roda desacoplado), mas a
-# tela de login de alguns ambientes tem suspensão própria — prefira bloquear.
-# Vigia de temperatura (k10temp/Tctl, a mesma pastilha da GPU integrada): a cada 30 s grava
-# results/noite/temperatura.csv; a TEMP_MAX °C (padrão 90) pausa os testes (SIGSTOP) até cair a TEMP_RETOMA
-# (padrão 80). Pausas ficam no log (a latência medida daquela pergunta inclui a pausa).
+# Trava de suspensão e vigia de temperatura: scripts/com_vigia.sh. Bloquear a tela é seguro; encerrar a sessão
+# também (o Ollama é serviço do sistema e o script roda desacoplado), mas a tela de login de alguns ambientes tem
+# suspensão própria — prefira bloquear.
 # Variáveis: MODELOS_LLM (padrão "gemma4:12b qwen3.5:9b"), PENSAR (padrão "qwen3.5:9b"), EMB_OLLAMA e EMB_HF
 # (embeddings: os do Ollama baixam rápido e vão primeiro; os do HF baixam em paralelo a noite toda e são medidos
 # no fim), ESPERA_DOWNLOAD_H (padrão 4), FIM_HF (hora limite para o download do HF, padrão 08:00).
 set -u
 cd "$(dirname "$0")/.."
-if [ -z "${PREVIDIA_NOITE:-}" ] && command -v systemd-inhibit >/dev/null; then
-    PREVIDIA_NOITE=1 exec systemd-inhibit --what=sleep:idle:handle-lid-switch:handle-suspend-key \
-        --who=previdia --why="PrevidIA: rodada noturna" --mode=block "$0" "$@"
+if [ -z "${PREVIDIA_VIGIA:-}" ]; then
+    exec scripts/com_vigia.sh "$0" "$@"   # trava de suspensão + vigia de temperatura
 fi
 PY=.venv/bin/python
 DIR=results/noite; mkdir -p "$DIR"
 MODELOS_LLM=${MODELOS_LLM:-"gemma4:12b qwen3.5:9b"}
 PENSAR=${PENSAR:-"qwen3.5:9b"}
-TEMP_MAX=${TEMP_MAX:-90}; TEMP_RETOMA=${TEMP_RETOMA:-80}
 export HF_HUB_DISABLE_XET=1 PYTHONUNBUFFERED=1
 log() { echo "== $(date '+%F %T') $*"; }
-
-sensor() {  # caminho do hwmon pelo nome (o número muda entre boots)
-    for h in /sys/class/hwmon/hwmon*; do [ "$(cat "$h/name" 2>/dev/null)" = "$1" ] && echo "$h/temp1_input"; done
-}
-CPU=$(sensor k10temp); GPU=$(sensor amdgpu)
-vigia() {
-    local pausado=0 c g
-    echo "hora,cpu_c,gpu_c,pausado" > "$DIR/temperatura.csv"
-    while :; do
-        c=$(( $(cat "$CPU" 2>/dev/null || echo 0) / 1000 )); g=$(( $(cat "$GPU" 2>/dev/null || echo 0) / 1000 ))
-        echo "$(date +%T),$c,$g,$pausado" >> "$DIR/temperatura.csv"
-        if [ "$pausado" = 0 ] && [ "$c" -ge "$TEMP_MAX" ]; then
-            pkill -STOP -f "^$PY scripts/" && pausado=1 && log "TEMPERATURA ${c} °C >= $TEMP_MAX: testes pausados"
-        elif [ "$pausado" = 1 ] && [ "$c" -le "$TEMP_RETOMA" ]; then
-            pkill -CONT -f "^$PY scripts/"; pausado=0; log "temperatura ${c} °C: testes retomados"
-        fi
-        sleep 30
-    done
-}
-[ -n "$CPU" ] && { vigia & VIGIA=$!; trap 'kill $VIGIA 2>/dev/null; pkill -CONT -f "^$PY scripts/"' EXIT; } \
-    || log "aviso: sensor k10temp não encontrado; sem vigia de temperatura"
 
 etapa() {  # etapa <nome> <comando...>
     local nome=$1; shift
@@ -52,7 +26,7 @@ etapa() {  # etapa <nome> <comando...>
     if "$@"; then log "ok: $nome"; else log "FALHOU ($?): $nome"; fi
 }
 
-log "rodada noturna | LLM: $MODELOS_LLM | raciocínio: $PENSAR | sensores: ${CPU:-?} ${GPU:-?}"
+log "rodada noturna | LLM: $MODELOS_LLM | raciocínio: $PENSAR"
 EMB_OLLAMA=${EMB_OLLAMA:-"bge-m3 qwen3-embedding:0.6b embeddinggemma"}
 EMB_HF=${EMB_HF:-"intfloat/multilingual-e5-base"}
 # shellcheck disable=SC2086

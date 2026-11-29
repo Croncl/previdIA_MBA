@@ -15,7 +15,7 @@ venv:            ## ambiente local sem container (Python 3.11-3.13)
 navegador:       ## Firefox headless do Playwright (fontes com navegador = true), com retry
 	scripts/instalar_navegador.sh $(PY)
 
-modelos:         ## modelos do Ollama com retry (MODELOS="lfm2.5:8b phi3:mini" para escolher)
+modelos:         ## modelos do Ollama com retry (MODELOS="gemma4:12b phi3:mini" para escolher)
 	scripts/baixar_modelos.sh $(MODELOS)
 
 corpus:          ## baixa e extrai as normas de data/fontes.toml
@@ -25,7 +25,7 @@ indice:          ## chunks + embeddings + FAISS + ontologia
 	$(ACORDADO) $(PY) scripts/construir_indice.py
 
 avaliar:         ## recuperação + geração (modelos da variável MODELOS)
-	$(ACORDADO) $(PY) scripts/avaliar.py --modelos $(or $(MODELOS),lfm2.5:8b gemma4:12b qwen3.5:9b phi3:mini)
+	$(ACORDADO) $(PY) scripts/avaliar.py --modelos $(or $(MODELOS),gemma4:12b qwen3.5:9b phi3:mini)
 
 app:
 	$(PY) app/gradio_app.py
