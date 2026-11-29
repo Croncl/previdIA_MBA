@@ -62,6 +62,12 @@ conversa pelo agente): o `gemma4:12b` continua padrão por ter a maior acurácia
 `qwen3.5:9b-mtp-q8_0` (predição de vários tokens, Q8) vira reserva por ter o maior acerto no RAG com 11 s; o
 `qwen3.5:4b` fica como opção leve (máquinas com pouca memória ou respostas rápidas), 1º na nota ponderada.
 
+**Conferência depois do D-50** (fonte sempre a norma; trecho de Perguntas e Respostas marcado ORIENTAÇÃO no
+prompt), mesmo gabarito de 71 perguntas, `gemma4:12b`: acerto 55 % → 56 % (+1 pergunta), citação 64 % → 63 %,
+recusa indevida 19 % → 16 %, abstenção 89 % (igual), JSON 100 %, mediana 14,8 s → 15,1 s; agente 10/10 (23/23,
+30 s). Mudaram 5 perguntas (3 melhoraram, 2 pioraram), dentro da variação de uma rodada. Nenhuma resposta cita
+Perguntas e Respostas como fonte (resultados em results/d50/).
+
 ## Perfis
 | Perfil | Tag | Arquitetura | Memória (Q4) | Uso |
 |---|---|---|---|---|
