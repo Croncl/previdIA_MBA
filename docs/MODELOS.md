@@ -97,8 +97,17 @@ chunks e mesma busca. Células: hit@1 / hit@5 / MRR@10. "Híbrido" = BM25 + dens
 | `ollama:qwen3-embedding:0.6b` | 1024 | 33 | 0,09 / 0,61 / 0,28 | 0,33 / 0,79 / 0,51 | 0,36 / 0,91 / 0,62 | 0,22 / 0,44 / 0,31 |
 | `intfloat/multilingual-e5-base` | 768 | 21 | 0,21 / 0,55 / 0,35 | 0,33 / 0,79 / 0,52 | 0,55 / 0,91 / 0,73 | 0,17 / 0,39 / 0,27 |
 | `intfloat/multilingual-e5-small` (anterior) | 384 | 9 | 0,27 / 0,55 / 0,40 | 0,42 / 0,67 / 0,55 | 0,55 / 1,00 / 0,72 | 0,28 / 0,33 / 0,31 |
+| `ollama:snowflake-arctic-embed2` (30/11) | 1024 | 41 | 0,33 / 0,73 / 0,49 | 0,55 / **0,82** / 0,66 | 0,45 / 1,00 / 0,68 | 0,17 / 0,39 / 0,27 |
+| `ollama:qwen3-embedding:4b` (30/11) | 2560 | 156 | 0,27 / 0,73 / 0,43 | 0,42 / **0,82** / 0,58 | 0,64 / 1,00 / 0,77 | **0,28** / 0,44 / **0,34** |
+| `ollama:granite-embedding:278m` (30/11) | 768 | 20 | 0,21 / 0,42 / 0,30 | 0,33 / 0,70 / 0,50 | 0,36 / 0,91 / 0,61 | 0,11 / 0,28 / 0,18 |
 | LSA (TF-IDF + SVD) | ≤256 | — | baseline clássico, sem download | | | |
 
+- **Segunda rodada (30/11/2026, D-51)**: três candidatos do Ollama contra o bge-m3 medido de novo no mesmo script
+  (bge-m3: 0,55 / 0,79 / 0,65 no gabarito, igual ao notebook). O bge-m3 continua padrão: o snowflake-arctic-embed2
+  empata no hit@1 do gabarito e acerta uma pergunta a mais no hit@5, mas perde nas propostas (hit@1 0,45 x 0,73) e nas
+  reservadas DIRBEN; o qwen3-embedding:4b perde 4 perguntas no hit@1 do gabarito, leva 82 min para indexar (bge-m3:
+  11 min) e 156 ms por consulta; o granite-embedding:278m é o mais rápido (6 min) e o pior. O 8b ficou de fora: ~13 GB
+  junto com o LLM não cabem com folga no perfil de 16 GB e a indexação levaria horas.
 - Os do Ollama rodam em GGUF (F16) na GPU integrada (Vulkan) e usam o mesmo servidor do LLM; no Docker,
   `OLLAMA_MAX_LOADED_MODELS=2` (com 1, LLM e embedding se revezariam a cada pergunta). Ollama fora do ar ou
   modelo não baixado: cai no LSA com aviso. Voltar ao anterior: `RAG_EMB_MODEL=intfloat/multilingual-e5-small`
