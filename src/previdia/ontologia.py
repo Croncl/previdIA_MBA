@@ -13,6 +13,7 @@ Modelo n-ário para relações com proveniência: prev:Relacao (origem, destino,
 """
 from __future__ import annotations
 
+import math
 import re
 import time
 from pathlib import Path
@@ -486,7 +487,7 @@ def html_interativo(g: Graph, so_corpus: bool = False, max_nos: int = 60, filtro
     net = Network(height=altura, width="100%", directed=True, cdn_resources="in_line", notebook=False)
     net.barnes_hut(gravity=-6000, spring_length=160)
     for n in G:
-        net.add_node(n, label=n, title=f"{n} · grau ponderado {grau[n]}", size=10 + 3 * grau[n] ** 0.6,
+        net.add_node(n, label=n, title=f"{n} · grau ponderado {grau[n]}", size=min(30, 10 + 4 * math.log1p(grau[n])),  # log + teto: hubs com centenas de dispositivos não dominam
                      color="#f59e0b" if n == filtro else "#cbd5e1")
     for u, v, d in G.edges(data=True):
         net.add_edge(u, v, title=f"{d['tipo']} ({d['peso']} dispositivos)", label=d["tipo"],

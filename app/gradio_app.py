@@ -8,7 +8,10 @@ from __future__ import annotations
 
 import html
 import json
+import os
+import subprocess
 import sys
+import threading
 import uuid
 from pathlib import Path
 
@@ -29,6 +32,62 @@ MODELOS = MODELOS or [CFG.llm_modelo]
 IMG = CFG.dir_resultados / "img"
 GR6 = int(gr.__version__.split(".")[0]) >= 6  # Gradio 6: theme vai no launch() e o Chatbot já usa "messages"
 TEMA = gr.themes.Soft()
+
+# Acessibilidade (aba "Acessibilidade"): tudo no navegador, guardado no localStorage de quem usa.
+A11Y_CSS = """
+.gradio-container { zoom: var(--a11y-zoom, 1); }
+html.a11y-contraste, html.a11y-contraste body, html.a11y-contraste .gradio-container {
+  --body-background-fill: #000; --background-fill-primary: #000; --background-fill-secondary: #111;
+  --block-background-fill: #000; --input-background-fill: #000; --body-text-color: #fff;
+  --block-label-text-color: #fff; --block-title-text-color: #fff; --body-text-color-subdued: #eee;
+  --border-color-primary: #fff; --block-border-color: #fff; --input-border-color: #fff;
+  --link-text-color: #ff0; --link-text-color-hover: #ff0; --link-text-color-visited: #ff0;
+  --button-primary-background-fill: #ff0; --button-primary-text-color: #000;
+  --button-secondary-background-fill: #000; --button-secondary-text-color: #fff;
+  --button-secondary-border-color: #fff; --color-accent: #ff0;
+  background: #000 !important; color: #fff !important;
+}
+html.a11y-contraste .message, html.a11y-contraste .prose, html.a11y-contraste .prose * { color: #fff !important; }
+html.a11y-contraste .message { background: #111 !important; border: 1px solid #fff !important; }
+html.a11y-leitura .gradio-container, html.a11y-leitura .gradio-container * {
+  font-family: Verdana, Tahoma, "Segoe UI", sans-serif !important;
+  letter-spacing: .04em; word-spacing: .12em; line-height: 1.7 !important;
+}
+html.a11y-links a { text-decoration: underline !important; text-underline-offset: 3px; }
+html.a11y-foco *:focus-visible { outline: 4px solid #ff8c00 !important; outline-offset: 2px !important; }
+html.a11y-movimento *, html.a11y-movimento *::before, html.a11y-movimento *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
+"""
+A11Y_HEAD = """<script>
+window.a11yAplicar = function (p) {
+  const h = document.documentElement;
+  h.style.setProperty('--a11y-zoom', (p.zoom || 100) / 100);
+  for (const c of ['contraste', 'leitura', 'links', 'foco', 'movimento']) h.classList.toggle('a11y-' + c, !!p[c]);
+  try { localStorage.setItem('previdia-a11y', JSON.stringify(p)); } catch (e) {}
+};
+window.a11yLer = function () {
+  try { return JSON.parse(localStorage.getItem('previdia-a11y')) || {}; } catch (e) { return {}; }
+};
+window.a11yAplicar(window.a11yLer());
+</script>"""
+A11Y_PADRAO = {"zoom": 100, "contraste": False, "leitura": False, "links": False, "foco": True, "movimento": False}
+# js dos eventos: recebe os valores dos controles na ordem [zoom, contraste, leitura, links, foco, movimento]
+A11Y_JS_MUDAR = """(zoom, contraste, leitura, links, foco, movimento) => {
+  window.a11yAplicar({zoom, contraste, leitura, links, foco, movimento});
+  return [zoom, contraste, leitura, links, foco, movimento];
+}"""
+A11Y_JS_CARREGAR = f"""() => {{
+  const p = Object.assign({json.dumps(A11Y_PADRAO)}, window.a11yLer ? window.a11yLer() : {{}});
+  if (window.a11yAplicar) window.a11yAplicar(p);
+  return [p.zoom, p.contraste, p.leitura, p.links, p.foco, p.movimento];
+}}"""
+A11Y_JS_RESTAURAR = f"""() => {{
+  const p = {json.dumps(A11Y_PADRAO)};
+  window.a11yAplicar(p);
+  return [p.zoom, p.contraste, p.leitura, p.links, p.foco, p.movimento];
+}}"""
+ESTILO = {"css": A11Y_CSS, "head": A11Y_HEAD}  # Gradio 6: vão no launch(); antes, no Blocks()
 
 SOBRE = f"""
 ### PrevidIA — consulta fundamentada a normativos do INSS (protótipo acadêmico)
@@ -334,12 +393,56 @@ def perguntar(msg, hist, estado):
         gr.update(choices=_opcoes_chats(), value=estado["chat_id"])
 
 
+# ---------------------------------------------------------------- avaliação pela interface
+AVAL_TRAVA = threading.Lock()
+
+
+def _imagens_avaliacao():
+    nomes = ["recuperacao.png", "limiar.png", "causas.png", "modelos.png", "zipf.png", "topicos_taxonomia.png"]
+    imgs = [IMG / n for n in nomes if (IMG / n).exists()]
+    imgs += sorted(IMG.glob("matriz_*.png")) if IMG.exists() else []
+    return [(str(p), p.name) for p in imgs]
+
+
+def _tabela_recuperacao():
+    arq = CFG.dir_resultados / "recuperacao.json"
+    if not arq.exists():
+        return []
+    rec = json.loads(arq.read_text(encoding="utf-8"))
+    return [[r["config"], r["hit@1"], r["hit@5"], r["mrr@10"], r["ndcg@5"]] for r in rec]
+
+
+def rodar_avaliacao(modelos, so_rec, pensar, ampliado):
+    if not AVAL_TRAVA.acquire(blocking=False):
+        yield "Já há uma avaliação em andamento; aguarde ela terminar.", gr.update(), gr.update()
+        return
+    try:
+        cmd = [sys.executable, "-u", str(RAIZ / "scripts" / "avaliar.py")]
+        if so_rec:
+            cmd.append("--so-recuperacao")
+        elif modelos:
+            cmd += ["--modelos", *modelos]
+        cmd += ["--pensar"] * bool(pensar) + ["--ampliado"] * bool(ampliado)
+        linhas = ["$ " + " ".join(cmd[1:])]
+        env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+        proc = subprocess.Popen(cmd, cwd=RAIZ, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                text=True, encoding="utf-8", errors="replace")
+        for linha in proc.stdout:
+            linhas.append(linha.rstrip())
+            yield "\n".join(linhas[-300:]), gr.update(), gr.update()
+        cod = proc.wait()
+        linhas.append("== concluído ==" if cod == 0 else f"!! terminou com erro (código {cod})")
+        yield "\n".join(linhas[-300:]), _imagens_avaliacao(), _tabela_recuperacao()
+    finally:
+        AVAL_TRAVA.release()
+
+
 NORMAS = sorted({f"{c.rotulo().split(',')[0]} | {c.norma_id}" for c in RAG_.buscador.chunks})
 CONSULTA_EXEMPLO = ontologia.PREFIXOS + """SELECT ?artigo ?conceito WHERE {
   ?d prev:dispoeSobre ?c ; rdfs:label ?artigo . ?c skos:prefLabel ?conceito .
 } LIMIT 25"""
 
-with gr.Blocks(title="PrevidIA — normativos do INSS", **({} if GR6 else {"theme": TEMA})) as demo:
+with gr.Blocks(title="PrevidIA — normativos do INSS", **({} if GR6 else {"theme": TEMA, **ESTILO})) as demo:
     gr.Markdown("# PrevidIA · normativos do INSS com IA local\nRespostas fundamentadas, com citação e abstenção.")
     with gr.Tab("Perguntar"):
         gr.Markdown("Pergunte sobre benefícios e regras do INSS. As respostas vêm só dos normativos indexados, "
@@ -452,19 +555,27 @@ with gr.Blocks(title="PrevidIA — normativos do INSS", **({} if GR6 else {"them
                 bq.click(sparql, q, tq)
 
             with gr.Tab("Avaliação"):
-                imgs = [p for p in ["recuperacao.png", "limiar.png", "causas.png", "modelos.png", "zipf.png",
-                                    "topicos_taxonomia.png"] if (IMG / p).exists()]
-                imgs += sorted(p.name for p in IMG.glob("matriz_*.png")) if IMG.exists() else []
-                if not imgs:
-                    gr.Markdown("Rode `python scripts/avaliar.py` (ou o notebook) para gerar os gráficos.")
-                for i in range(0, len(imgs), 2):
-                    with gr.Row():
-                        for p in imgs[i:i + 2]:
-                            gr.Image(str(IMG / p), label=p)
-                if (CFG.dir_resultados / "recuperacao.json").exists():
-                    rec = json.loads((CFG.dir_resultados / "recuperacao.json").read_text(encoding="utf-8"))
-                    gr.Dataframe([[r["config"], r["hit@1"], r["hit@5"], r["mrr@10"], r["ndcg@5"]] for r in rec],
-                                 headers=["configuração", "hit@1", "hit@5", "MRR@10", "nDCG@5"], label="Recuperação")
+                gr.Markdown("Roda `scripts/avaliar.py` aqui mesmo: recuperação (rápida, sem LLM) e, se marcada, a "
+                            "geração com cada modelo escolhido (pode levar de minutos a horas). Os resultados vão "
+                            "para `results/` e os gráficos abaixo são atualizados ao final.")
+                with gr.Row():
+                    av_modelos = gr.Dropdown(MODELOS, value=[modelo.value], multiselect=True, label="Modelos",
+                                             scale=3)
+                    with gr.Column(scale=2):
+                        av_so_rec = gr.Checkbox(False, label="Só recuperação (sem LLM, rápido)")
+                        av_pensar = gr.Checkbox(False, label="Raciocínio ligado (think)")
+                        av_ampliado = gr.Checkbox(False, label="Gabarito ampliado")
+                with gr.Row():
+                    b_av = gr.Button("Rodar avaliação", variant="primary")
+                    b_av_atual = gr.Button("Atualizar gráficos")
+                av_log = gr.Code(label="Andamento", language=None, lines=14, interactive=False)
+                av_gal = gr.Gallery(_imagens_avaliacao(), label="Gráficos", columns=2, height="auto",
+                                    object_fit="contain")
+                av_tab = gr.Dataframe(_tabela_recuperacao(), headers=["configuração", "hit@1", "hit@5", "MRR@10",
+                                                                      "nDCG@5"], label="Recuperação")
+                b_av.click(rodar_avaliacao, [av_modelos, av_so_rec, av_pensar, av_ampliado],
+                           [av_log, av_gal, av_tab])
+                b_av_atual.click(lambda: (_imagens_avaliacao(), _tabela_recuperacao()), None, [av_gal, av_tab])
 
             with gr.Tab("Ingestão"):
                 gr.Markdown("Inclua ou atualize **uma norma por vez** sem reiniciar: só os trechos dela são processados "
@@ -510,8 +621,32 @@ with gr.Blocks(title="PrevidIA — normativos do INSS", **({} if GR6 else {"them
             with gr.Tab("Sobre e riscos"):
                 gr.Markdown(SOBRE)
 
+    with gr.Tab("Acessibilidade"):
+        gr.Markdown("### Acessibilidade\nAs preferências ficam salvas neste navegador e valem para todas as abas. "
+                    "Tema claro/escuro e idioma ficam em **Configurações**, no rodapé da página.")
+        a_zoom = gr.Slider(80, 200, 100, step=10, label="Tamanho do texto e da interface (%)")
+        with gr.Row():
+            a_contraste = gr.Checkbox(False, label="Alto contraste (fundo preto, texto branco, destaques amarelos)")
+            a_leitura = gr.Checkbox(False, label="Fonte de leitura fácil, com mais espaçamento")
+        with gr.Row():
+            a_links = gr.Checkbox(False, label="Sublinhar links")
+            a_foco = gr.Checkbox(True, label="Destacar o elemento em foco (navegação pelo teclado)")
+            a_movimento = gr.Checkbox(False, label="Reduzir animações")
+        with gr.Row():
+            b_menos = gr.Button("A−", size="sm")
+            b_mais = gr.Button("A+", size="sm")
+            b_restaurar = gr.Button("Restaurar padrão", size="sm")
+        gr.Markdown("Dica: **Ctrl +** / **Ctrl −** também amplia a página inteira; o **Narrador** do Windows "
+                    "(Ctrl + Win + Enter) lê a interface em voz alta.")
+        a_ctrls = [a_zoom, a_contraste, a_leitura, a_links, a_foco, a_movimento]
+        for c in a_ctrls:
+            c.change(None, a_ctrls, None, js=A11Y_JS_MUDAR)
+        b_mais.click(None, a_zoom, a_zoom, js="(z) => Math.min(200, z + 10)")
+        b_menos.click(None, a_zoom, a_zoom, js="(z) => Math.max(80, z - 10)")
+        b_restaurar.click(None, None, a_ctrls, js=A11Y_JS_RESTAURAR)
+    demo.load(None, None, a_ctrls, js=A11Y_JS_CARREGAR)
+
 
 if __name__ == "__main__":
-    import os
     demo.launch(server_name=os.getenv("GRADIO_SERVER_NAME", "127.0.0.1"), server_port=7860,
-                **({"theme": TEMA} if GR6 else {}))
+                **({"theme": TEMA, **ESTILO} if GR6 else {}))
