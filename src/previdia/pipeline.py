@@ -11,6 +11,15 @@ from .indice import Buscador
 from .rag import RAG
 
 
+def configurar_buscador(buscador: Buscador) -> Buscador:
+    """Ajustes de busca do sistema (peso por tipo de norma, limite por norma e por artigo, peso das alteradoras).
+    O notebook usa a mesma função: sem ela, os números saem de uma busca diferente da que o sistema faz."""
+    buscador.pesos_tipo, buscador.max_por_norma, buscador.max_por_artigo = \
+        CFG.pesos_tipo, CFG.max_por_norma, CFG.max_por_artigo
+    buscador.peso_alteradora = CFG.peso_alteradora
+    return buscador
+
+
 def construir(estrategia: str = "artigo", emb: str | None = None, docs: list[dict] | None = None,
               pasta_indice: Path | None = None, salvar: bool = True):
     """documentos JSON -> chunks -> embeddings -> FAISS + BM25 -> ontologia. Devolve (chunks, buscador, grafo)."""
@@ -25,9 +34,7 @@ def construir(estrategia: str = "artigo", emb: str | None = None, docs: list[dic
     chunks = chunking.gerar_chunks(docs, estrategia)
     cod = criar_codificador(emb or CFG.emb_modelo)
     buscador = Buscador(chunks, cod, expansor=ontologia.Expansor())
-    buscador.pesos_tipo, buscador.max_por_norma, buscador.max_por_artigo = \
-        CFG.pesos_tipo, CFG.max_por_norma, CFG.max_por_artigo
-    buscador.peso_alteradora = CFG.peso_alteradora
+    configurar_buscador(buscador)
     grafo = ontologia.construir(chunks, fontes)
     if salvar:
         chunking.salvar_chunks(chunks, CFG.arq_chunks)
@@ -42,9 +49,7 @@ def carregar(pasta_indice: Path | None = None, llm=None, limiar: float | None = 
     meta = json.loads((pasta / "indice_meta.json").read_text(encoding="utf-8"))
     cod = criar_codificador(meta["codificador"])
     buscador = Buscador.carregar(pasta, cod, expansor=ontologia.Expansor())
-    buscador.pesos_tipo, buscador.max_por_norma, buscador.max_por_artigo = \
-        CFG.pesos_tipo, CFG.max_por_norma, CFG.max_por_artigo
-    buscador.peso_alteradora = CFG.peso_alteradora
+    configurar_buscador(buscador)
     grafo = ontologia.carregar(CFG.arq_ontologia) if CFG.arq_ontologia.exists() else None
     calib = CFG.dir_resultados / "limiar.json"
     if limiar is None:
