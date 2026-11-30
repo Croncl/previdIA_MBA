@@ -157,9 +157,7 @@ if __name__ == "__main__":
             print(f"   não carregou: {e.__class__.__name__}: {str(e)[:200]}", flush=True)
             continue
         v, t_idx = vetores(cod, chunks, CFG.dir_indice / "embeddings" / (mod.replace("/", "__") + ".npy"))
-        b = Buscador(chunks, cod, v, expansor=ontologia.Expansor())
-        b.pesos_tipo, b.max_por_norma, b.max_por_artigo = CFG.pesos_tipo, CFG.max_por_norma, CFG.max_por_artigo
-        b.peso_alteradora = CFG.peso_alteradora
+        b = pipeline.configurar_buscador(Buscador(chunks, cod, v, expansor=ontologia.Expansor()))
         t0 = time.time()
         for _ in range(20):
             cod.consulta("Qual a carência da aposentadoria por idade?")

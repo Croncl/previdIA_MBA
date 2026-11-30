@@ -71,7 +71,8 @@ class CodificadorOllama(Codificador):
     O Ollama não aplica prompts de tarefa: vão no texto, conforme o cartão de cada modelo:
       - qwen3-embedding: "Instruct: <tarefa>\\nQuery:<pergunta>"; documento puro;
       - embeddinggemma: "task: search result | query: " / "title: none | text: ";
-      - bge-m3 e outros: texto puro.
+      - snowflake-arctic-embed2: "query: " na consulta; documento puro;
+      - bge-m3, granite-embedding e outros: texto puro.
     num_ctx 512 (mesmo corte dos sentence-transformers). Pesos em GGUF (F16/Q8): comparar com a versão HF
     tem essa diferença."""
 
@@ -84,7 +85,8 @@ class CodificadorOllama(Codificador):
         self.url = (url or CFG.llm_url).rstrip("/").removesuffix("/v1")
         self.http, self.max_tokens = requests.Session(), max_tokens
         m = self.modelo.lower()
-        self.familia = "qwen3" if "qwen3-embedding" in m else "gemma" if "embeddinggemma" in m else "puro"
+        self.familia = ("qwen3" if "qwen3-embedding" in m else "gemma" if "embeddinggemma" in m
+                        else "arctic" if "arctic-embed" in m else "puro")
         self.dim = len(self.consulta("teste"))
 
     def _embed(self, textos):
@@ -110,6 +112,8 @@ class CodificadorOllama(Codificador):
             texto = f"Instruct: {CodificadorST.INSTRUCAO}\nQuery:{texto}"
         elif self.familia == "gemma":
             texto = f"task: search result | query: {texto}"
+        elif self.familia == "arctic":
+            texto = f"query: {texto}"
         return self._embed([texto])[0]
 
 

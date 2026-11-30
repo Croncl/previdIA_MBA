@@ -130,7 +130,10 @@ Leitura (gabarito de 33 perguntas respondíveis, bge-m3):
   a hierarquia normativa, que põe a lei antes do ato infralegal que a repete.
 - A troca do embedding (e5-small → bge-m3) acrescentou 0,13 no hit@1 e 0,12 no hit@5 da configuração completa
   (`docs/MODELOS.md`).
-- ⟪chunking por artigo × janela: usar a tabela da seção 4 do notebook⟫
+- O chunking por artigo vence a janela fixa de 1.000 caracteres com a mesma busca e o mesmo embedding: hit@1 0,55
+  contra 0,36, hit@5 0,79 contra 0,67, MRR 0,65 contra 0,50. Na janela só 2,9 % dos trechos têm o número do artigo
+  (95,5 % no chunking por artigo), então a citação perde a referência; e o corte no meio do dispositivo separa o
+  caput dos parágrafos e incisos que o completam.
 
 ### 2. Exemplos de respostas corretas
 $exemplos_corretos
