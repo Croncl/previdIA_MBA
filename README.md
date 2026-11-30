@@ -55,6 +55,9 @@ Para quem só quer usar, sem terminal. Precisa de Windows 10/11 com **16 GB de R
   modelos baixados ficam guardados para a próxima vez.
 * O **Docker Desktop continua aberto**. Feche-o pela bandeja do Windows se quiser liberar toda a memória.
 
+**Desinstalar:** dois cliques em `previdIA_MBA\DESINSTALAR_PrevidIA.bat`. Ele apaga containers, imagens, modelos, a
+pasta do projeto e o `Instalar_PrevidIA.bat` da pasta de cima, e pergunta se deve desinstalar também o Docker Desktop.
+
 Observações:
 * **GPU NVIDIA** é detectada sozinha (`nvidia-smi`) e o modelo de linguagem roda nela; sem GPU, tudo roda na CPU, mais devagar.
 * Se fechar a janela no meio da primeira instalação, rode `PARAR_PrevidIA.bat` para desligar o que ficou ligado.
