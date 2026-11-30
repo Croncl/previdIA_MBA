@@ -16,7 +16,23 @@ Write-Host "PrevidIA - inicializacao automatica" -ForegroundColor Green
 # 1. Docker Desktop instalado e ligado
 Etapa "Verificando o Docker Desktop"
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-    Falha "Docker Desktop nao encontrado. Instale em https://www.docker.com/products/docker-desktop/ e rode de novo."
+    $site = "https://www.docker.com/products/docker-desktop/"
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        Falha "Docker Desktop nao encontrado. Instale em $site e rode de novo."
+    }
+    Write-Host "Docker Desktop nao encontrado. Ele e necessario para rodar o PrevidIA." -ForegroundColor Yellow
+    Write-Host "A instalacao pede permissao de administrador e, em geral, reiniciar o computador."
+    $r = Read-Host "Instalar o Docker Desktop agora? (S/N)"
+    if ($r -notmatch "^[sS]") { Falha "instale o Docker Desktop em $site e rode de novo." }
+    Etapa "Instalando o Docker Desktop (winget) - pode levar alguns minutos"
+    & winget install -e --id Docker.DockerDesktop --accept-package-agreements --accept-source-agreements
+    if ($LASTEXITCODE -ne 0) { Falha "a instalacao do Docker falhou. Instale em $site e rode de novo." }
+    Write-Host ""
+    Write-Host "Docker Desktop instalado!" -ForegroundColor Green
+    Write-Host "1. REINICIE o computador." -ForegroundColor Yellow
+    Write-Host "2. Abra o Docker Desktop, aceite os termos e espere ficar pronto."
+    Write-Host "3. De dois cliques no INICIAR_PrevidIA.bat (ou no Instalar_PrevidIA.bat) de novo."
+    exit 1
 }
 & docker info *> $null
 if ($LASTEXITCODE -ne 0) {
