@@ -26,6 +26,43 @@ flowchart LR
   J -- sim --> L[LLM local Ollama<br>JSON Schema] --> M[Citação pelo sistema<br>+ aviso de vigência]
 ```
 
+## Testar no Windows (um clique)
+Para quem só quer usar, sem terminal. Precisa de Windows 10/11 com **16 GB de RAM** e uns **30 GB livres** em disco.
+
+1. Instale o [Docker Desktop](https://www.docker.com/products/docker-desktop/) e abra-o uma vez (aceite o WSL2 se
+   ele pedir e reinicie o computador se for o caso).
+2. Baixe só o [`Instalar_PrevidIA.bat`](https://github.com/Croncl/previdIA_MBA/raw/main/Instalar_PrevidIA.bat),
+   coloque-o numa pasta (ex.: `C:\PrevidIA`) e dê **dois cliques**. Se o Windows mostrar o aviso azul do SmartScreen:
+   **Mais informações → Executar assim mesmo**.
+3. Ele baixa o projeto para `previdIA_MBA\` (com Git, ou em ZIP se não houver Git) e chama o
+   `INICIAR_PrevidIA.bat`, que abre o Docker se estiver fechado, baixa os modelos (`bge-m3` e o `LLM_MODEL` do `.env`),
+   baixa as normas, constrói o índice, sobe o app e abre **http://localhost:7860**.
+   **A primeira vez leva de 30 min a 1 h** (vários GB); as seguintes, segundos.
+4. **Mantenha a janela preta aberta** enquanto usa o PrevidIA.
+
+**Abrir e fechar no dia a dia (depois de instalado)**
+
+| Quero… | Faça |
+|---|---|
+| Abrir **e atualizar** | Dois cliques no `Instalar_PrevidIA.bat`: ele faz `git pull` e chama o `INICIAR` |
+| Abrir sem atualizar | Dois cliques em `previdIA_MBA\INICIAR_PrevidIA.bat` |
+| Fechar | Aperte **Enter** na janela preta, ou feche-a no **X** (ou Ctrl+C) |
+| Garantir que desligou | Dois cliques em `previdIA_MBA\PARAR_PrevidIA.bat` |
+
+* Depois da primeira vez, o `INICIAR` pula o que já está pronto (modelos, normas, índice) e o app abre em segundos.
+* Ao fechar a janela, os containers são **parados** (`docker compose stop`) para liberar RAM e GPU. Isso funciona
+  até se a janela for fechada no X: um processo escondido percebe e desliga tudo. Não é `down`: dados, índice e
+  modelos baixados ficam guardados para a próxima vez.
+* O **Docker Desktop continua aberto**. Feche-o pela bandeja do Windows se quiser liberar toda a memória.
+
+Observações:
+* **GPU NVIDIA** é detectada sozinha (`nvidia-smi`) e o modelo de linguagem roda nela; sem GPU, tudo roda na CPU, mais devagar.
+* Se fechar a janela no meio da primeira instalação, rode `PARAR_PrevidIA.bat` para desligar o que ficou ligado.
+  Rodar o instalador de novo retoma de onde parou (corpus e índice já prontos são pulados).
+* Normas com `navegador = true` no `data/fontes.toml` podem falhar no download dentro do Docker; as demais seguem.
+* Instalado pelo ZIP (sem Git), o projeto não se atualiza sozinho: apague `previdIA_MBA\` e rode o instalador de novo.
+* Na aba **Acessibilidade** dá para aumentar o texto, ligar alto contraste e outras opções.
+
 ## Início rápido — container (CPU, 16 GB)
 ```bash
 cp .env.example .env
