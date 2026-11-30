@@ -59,7 +59,8 @@ Observações:
 * **GPU NVIDIA** é detectada sozinha (`nvidia-smi`) e o modelo de linguagem roda nela; sem GPU, tudo roda na CPU, mais devagar.
 * Se fechar a janela no meio da primeira instalação, rode `PARAR_PrevidIA.bat` para desligar o que ficou ligado.
   Rodar o instalador de novo retoma de onde parou (corpus e índice já prontos são pulados).
-* Normas com `navegador = true` no `data/fontes.toml` podem falhar no download dentro do Docker; as demais seguem.
+* A imagem é construída com o Firefox headless (`NAVEGADOR=1`, ~300 MB a mais) para baixar as normas do Portal IN
+  (`navegador = true` no `data/fontes.toml`). Se uma delas falhar, as demais seguem.
 * Instalado pelo ZIP (sem Git), o projeto não se atualiza sozinho: apague `previdIA_MBA\` e rode o instalador de novo.
 * Na aba **Acessibilidade** dá para aumentar o texto, ligar alto contraste e outras opções.
 

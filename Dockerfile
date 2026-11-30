@@ -4,7 +4,7 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     HF_HOME=/app/.cache/huggingface GRADIO_SERVER_NAME=0.0.0.0 GRADIO_ANALYTICS_ENABLED=False
 
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 curl \
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libatomic1 curl \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

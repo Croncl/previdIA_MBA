@@ -47,7 +47,7 @@ if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
 
 # 4. Imagem do app
 Etapa "Preparando a imagem do app (a primeira vez leva alguns minutos)"
-Rodar ($compose + @("build", "app"))
+Rodar ($compose + @("build", "--build-arg", "NAVEGADOR=1", "app"))  # com Firefox: normas "navegador = true"
 
 # 5. Servidor de modelos + modelos (so o de embedding e o LLM padrao do .env)
 Etapa "Subindo o servidor de modelos (Ollama)"

@@ -123,8 +123,20 @@ def baixar_renderizado(url: str, espera_ms: int = 3000, timeout_ms: int = 180_00
     except ImportError as e:
         raise ErroPermanente("página exige navegador: pip install playwright && "
                              "python -m playwright install firefox") from e
-    with sync_playwright() as p:
-        nav = p.firefox.launch(headless=True)
+    try:
+        cm = sync_playwright()
+        p = cm.__enter__()
+    except Exception as e:  # driver do Playwright não sobe (ex.: falta libatomic1): repetir não resolve
+        raise ErroPermanente(f"navegador indisponível (driver do Playwright não iniciou: {str(e)[:80]}); "
+                             "no Docker, reconstrua com: docker compose build --build-arg NAVEGADOR=1 app") from e
+    try:
+        try:
+            nav = p.firefox.launch(headless=True)
+        except Exception as e:
+            if "Executable doesn't exist" in str(e) or "install" in str(e).lower():
+                raise ErroPermanente("Firefox do Playwright não instalado: python -m playwright install firefox "
+                                     "(no Docker: docker compose build --build-arg NAVEGADOR=1 app)") from e
+            raise
         try:
             pg = nav.new_page(user_agent=UA)
             pg.goto(url, wait_until="networkidle", timeout=timeout_ms)
@@ -132,6 +144,8 @@ def baixar_renderizado(url: str, espera_ms: int = 3000, timeout_ms: int = 180_00
             return pg.content()
         finally:
             nav.close()
+    finally:
+        cm.__exit__(None, None, None)
 
 
 # ---------------------------------------------------------------- DOU (sistema alternativo da Imprensa Nacional)
