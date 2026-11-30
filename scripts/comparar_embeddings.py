@@ -107,15 +107,24 @@ def baixar_modelo(repo: str) -> Path:
     return dest
 
 
+def _marca(chunks) -> str:
+    """Identifica os trechos e a ordem deles: mesma quantidade com outra ordem desalinha os vetores."""
+    import hashlib
+    h = hashlib.sha1()
+    for c in chunks:
+        h.update(f"{c.chunk_id}\x00{c.texto_indexado}\x01".encode())
+    return h.hexdigest()
+
+
 def vetores(cod, chunks, cache: Path):
-    if cache.exists():
-        v = np.load(cache)
-        if v.shape[0] == len(chunks):
-            return v, None
+    marca, arq_marca = _marca(chunks), cache.with_name(cache.name + ".marca")
+    if cache.exists() and arq_marca.exists() and arq_marca.read_text().strip() == marca:
+        return np.load(cache), None
     t0 = time.time()
     v = cod.passagens([c.texto_indexado for c in chunks], lote=16)
     cache.parent.mkdir(parents=True, exist_ok=True)
     np.save(cache, v)
+    arq_marca.write_text(marca)
     return v, round(time.time() - t0, 1)
 
 
