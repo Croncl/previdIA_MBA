@@ -104,9 +104,10 @@ c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 400 },
   children: [new TextRun({ text: "Disciplina: IA Generativa e Simulação de Processos Previdenciários", size: 24 })] }));
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 160 },
   children: [new TextRun({ text: "Nome Completo dos Alunos do Grupo", bold: true, size: 24 })] }));
-for (let i = 1; i <= 5; i++)
-  c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 200 },
-    children: [new TextRun({ text: `${i}. ____________________________________________________________`, size: 22 })] }));
+["Cristovão Lacerda Cronje", "Danilo de Melo Ferraz Carvalho", "Evandro de Oliveira Selerges",
+ "Jeniffer Cristina Pereira Ferraro", "Luciana Nunes Mello"].forEach(nome =>
+  c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 },
+    children: [new TextRun({ text: nome, size: 24 })] })));
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 500, after: 120 },
   children: [new TextRun({ text: "PrevidIA: assistente RAG local sobre os normativos do INSS", bold: true, size: 40, color: "1F3864" })] }));
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 },
