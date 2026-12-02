@@ -429,11 +429,14 @@ def grafo_networkx(g: Graph, so_corpus: bool = False):
     return G
 
 
-def desenhar(g: Graph, destino: Path, so_corpus: bool = False, max_nos: int = 40) -> Path | None:
+def desenhar(g: Graph, destino: Path, so_corpus: bool = False, max_nos: int = 25) -> Path | None:
+    import math
+
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     import networkx as nx
+    from matplotlib.lines import Line2D
 
     G = grafo_networkx(g, so_corpus)
     if G.number_of_nodes() == 0:
@@ -443,21 +446,28 @@ def desenhar(g: Graph, destino: Path, so_corpus: bool = False, max_nos: int = 40
     G = G.subgraph(manter).copy()
     cores = {"altera": "#d97706", "revoga": "#dc2626", "inclui": "#2563eb", "regulamenta": "#059669",
              "disciplina": "#7c3aed", "cita": "#9ca3af"}
-    pos = nx.spring_layout(nx.DiGraph(G), seed=7, k=1.2)
-    fig, ax = plt.subplots(figsize=(13, 9))
-    nx.draw_networkx_nodes(G, pos, node_size=[300 + 60 * grau[n] ** 0.8 for n in G], node_color="#e5e7eb",
-                           edgecolors="#374151", ax=ax)
-    nx.draw_networkx_labels(G, pos, font_size=8, ax=ax)
+    cores_no = {"Lei": "#bfdbfe", "Decreto": "#bbf7d0", "Instrução": "#fde68a", "Portaria": "#fbcfe8"}
+    # tamanho em escala log e com teto: uma norma muito citada não cobre as outras
+    gmax = max(math.log1p(grau[n]) for n in G) or 1
+    tam = [350 + 1100 * math.log1p(grau[n]) / gmax for n in G]
+    cor_no = [next((c for k, c in cores_no.items() if n.startswith(k)), "#e5e7eb") for n in G]
+    pos = nx.kamada_kawai_layout(nx.Graph(G))  # espalha melhor que o spring com poucos nós
+    fig, ax = plt.subplots(figsize=(15, 10))
     for tipo, cor in cores.items():
         arestas = [(u, v) for u, v, d in G.edges(data=True) if d["tipo"] == tipo]
-        larg = [0.6 + min(d["peso"], 30) ** 0.5 for u, v, d in G.edges(data=True) if d["tipo"] == tipo]
+        larg = [0.5 + 0.6 * math.log1p(d["peso"]) for u, v, d in G.edges(data=True) if d["tipo"] == tipo]
         if arestas:
-            nx.draw_networkx_edges(G, pos, edgelist=arestas, edge_color=cor, width=larg, arrows=True,
-                                   arrowsize=12, connectionstyle="arc3,rad=0.08", ax=ax, label=tipo)
-    from matplotlib.lines import Line2D
+            nx.draw_networkx_edges(G, pos, edgelist=arestas, edge_color=cor, width=larg, alpha=0.7, arrows=True,
+                                   arrowsize=10, node_size=tam, connectionstyle="arc3,rad=0.08", ax=ax)
+    nx.draw_networkx_nodes(G, pos, node_size=tam, node_color=cor_no, edgecolors="#374151", linewidths=0.8, ax=ax)
+    nx.draw_networkx_labels(G, pos, font_size=7.5, ax=ax,
+                            bbox={"boxstyle": "round,pad=0.15", "fc": "white", "ec": "none", "alpha": 0.75})
     presentes = {d["tipo"] for _, _, d in G.edges(data=True)}
-    ax.legend(handles=[Line2D([0], [0], color=c, lw=2, label=t) for t, c in cores.items() if t in presentes],
-              title="relação (espessura = nº de dispositivos)", loc="lower left", fontsize=8)
+    leg = [Line2D([0], [0], color=c, lw=2, label=t) for t, c in cores.items() if t in presentes]
+    leg += [Line2D([0], [0], marker="o", color="w", markerfacecolor=c, markeredgecolor="#374151", markersize=9,
+                   label=k) for k, c in cores_no.items()]
+    ax.legend(handles=leg, title="relação (espessura = nº de dispositivos) · tipo de norma",
+              loc="best", fontsize=8, framealpha=0.9)
     ax.set_title("Ontologia: relações entre normas extraídas com evidência literal")
     ax.axis("off")
     destino.parent.mkdir(parents=True, exist_ok=True)

@@ -198,10 +198,10 @@
     "semantic_hash": "45d42abca551938727dc2f9b4608783e"
   },
   "src/previdia/corpus.py": {
-    "mtime": 1796078295.6932616,
-    "seen": 1796167009.1983478,
-    "ast_hash": "6a82d01850101170188ccae06370506c",
-    "semantic_hash": "6a82d01850101170188ccae06370506c"
+    "mtime": 1796171921.3761137,
+    "seen": 1796207063.6187878,
+    "ast_hash": "cb988659fe84bd7b3638b62e93c495d0",
+    "semantic_hash": ""
   },
   "src/previdia/embeddings.py": {
     "mtime": 1796078295.6932616,
@@ -252,10 +252,10 @@
     "semantic_hash": "ac36add635c7abdd0dec07523e797d9d"
   },
   "src/previdia/ontologia.py": {
-    "mtime": 1796164408.0334835,
-    "seen": 1796167009.1983576,
-    "ast_hash": "d65e35c34831360bf28bf1407bf52f0b",
-    "semantic_hash": "d65e35c34831360bf28bf1407bf52f0b"
+    "mtime": 1796171970.6132712,
+    "seen": 1796207063.6188085,
+    "ast_hash": "375d6f49a2879eab69aa78dea62aad37",
+    "semantic_hash": ""
   },
   "src/previdia/orientativo.py": {
     "mtime": 1796078295.6932616,
@@ -412,5 +412,29 @@
     "seen": 1796167009.1983867,
     "ast_hash": "35028dd496bcb1c209fd29f9f10edecb",
     "semantic_hash": "35028dd496bcb1c209fd29f9f10edecb"
+  },
+  "entrega/gerar_relatorio.js": {
+    "mtime": 1796207050.6522844,
+    "seen": 1796207063.6187148,
+    "ast_hash": "f47c7b40c1d15f2a9e79ab8f3f99003b",
+    "semantic_hash": ""
+  },
+  "docs/revisao_gabarito.md": {
+    "mtime": 1796078295.6852617,
+    "seen": 1796207063.6188679,
+    "ast_hash": "840ba9a055b69abdd642083312e71813",
+    "semantic_hash": ""
+  },
+  "graphify-out/converted/Relatorio_PrevidIA_FGV_98dc419a.md": {
+    "mtime": 1796207059.2178023,
+    "seen": 1796207063.6188707,
+    "ast_hash": "94848007edc6b3b67db9c30cea3ef3d2",
+    "semantic_hash": ""
+  },
+  "notebooks/01_previdia_rag.html": {
+    "mtime": 1796206751.7020319,
+    "seen": 1796207063.618873,
+    "ast_hash": "88e3988735d40454f206867c578f75b6",
+    "semantic_hash": ""
   }
 }

@@ -1,0 +1,416 @@
+{
+  ".claude/settings.json": {
+    "mtime": 1796166557.4794915,
+    "seen": 1796167009.198303,
+    "ast_hash": "d442ee33f66295aee1b82d2d519289e7",
+    "semantic_hash": "d442ee33f66295aee1b82d2d519289e7"
+  },
+  ".vscode/settings.json": {
+    "mtime": 1796155283.3360226,
+    "seen": 1796167009.1983097,
+    "ast_hash": "98c7017661b1bbb298a2a01d5b316604",
+    "semantic_hash": "98c7017661b1bbb298a2a01d5b316604"
+  },
+  "app/gradio_app.py": {
+    "mtime": 1796078295.6852617,
+    "seen": 1796167009.1983125,
+    "ast_hash": "216cc68ab14e9eab626863c98d077a54",
+    "semantic_hash": "216cc68ab14e9eab626863c98d077a54"
+  },
+  "docker-compose.amd.yml": {
+    "mtime": 1796078295.6852617,
+    "seen": 1796167009.198314,
+    "ast_hash": "8089931a2b6c2d31553a3025dcc1d6ab",
+    "semantic_hash": "8089931a2b6c2d31553a3025dcc1d6ab"
+  },
+  "docker-compose.gpu.yml": {
+    "mtime": 1796078295.6852617,
+    "seen": 1796167009.198315,
+    "ast_hash": "5129106dceb9b113b856622b095534ea",
+    "semantic_hash": "5129106dceb9b113b856622b095534ea"
+  },
+  "docker-compose.yml": {
+    "mtime": 1796078295.6852617,
+    "seen": 1796167009.1983163,
+    "ast_hash": "7fb8158ce797f3f9b9df9e3b02378917",
+    "semantic_hash": "7fb8158ce797f3f9b9df9e3b02378917"
+  },
+  "scripts/aplicar_revisao_gabarito.py": {
+    "mtime": 1796078295.6892617,
+    "seen": 1796167009.1983175,
+    "ast_hash": "27708191f9e080ea34a1a650533b979f",
+    "semantic_hash": "27708191f9e080ea34a1a650533b979f"
+  },
+  "scripts/avaliar.py": {
+    "mtime": 1796078295.6892617,
+    "seen": 1796167009.1983185,
+    "ast_hash": "92424bfc924475ebbec3693702765945",
+    "semantic_hash": "92424bfc924475ebbec3693702765945"
+  },
+  "scripts/avaliar_agente.py": {
+    "mtime": 1796078295.6892617,
+    "seen": 1796167009.1983197,
+    "ast_hash": "9efe15d7f4470858bd72290a83bfe927",
+    "semantic_hash": "9efe15d7f4470858bd72290a83bfe927"
+  },
+  "scripts/baixar_corpus.py": {
+    "mtime": 1796078295.6892617,
+    "seen": 1796167009.1983204,
+    "ast_hash": "61bd39340f69848d24f0cf47e2e92f3a",
+    "semantic_hash": "61bd39340f69848d24f0cf47e2e92f3a"
+  },
+  "scripts/baixar_modelos.sh": {
+    "mtime": 1796078295.6892617,
+    "seen": 1796167009.1983213,
+    "ast_hash": "95f2694b6e2129bd048b8656ebc8b6ef",
+    "semantic_hash": "95f2694b6e2129bd048b8656ebc8b6ef"
+  },
+  "scripts/com_vigia.sh": {
+    "mtime": 1796078295.6892617,
+    "seen": 1796167009.1983228,
+    "ast_hash": "65bf1ecccc4b8d0fa3dc55c71ac91c9c",
+    "semantic_hash": "65bf1ecccc4b8d0fa3dc55c71ac91c9c"
+  },
+  "scripts/comparar_embeddings.py": {
+    "mtime": 1796078295.6892617,
+    "seen": 1796167009.1983237,
+    "ast_hash": "57e682228a7e3ae53afcd7e9917fe15e",
+    "semantic_hash": "57e682228a7e3ae53afcd7e9917fe15e"
+  },
+  "scripts/conferir_camara.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983244,
+    "ast_hash": "5a025e941810abce61609aff1dcf4f66",
+    "semantic_hash": "5a025e941810abce61609aff1dcf4f66"
+  },
+  "scripts/construir_indice.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983254,
+    "ast_hash": "7007b9b6e865a1b4d7e10ee745e160ad",
+    "semantic_hash": "7007b9b6e865a1b4d7e10ee745e160ad"
+  },
+  "scripts/correlatas.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983268,
+    "ast_hash": "efb95b1c4f42e4935e90528e32e72255",
+    "semantic_hash": "efb95b1c4f42e4935e90528e32e72255"
+  },
+  "scripts/empacotar_entrega.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983278,
+    "ast_hash": "bbbe40abeb0681e134d06656f030288c",
+    "semantic_hash": "bbbe40abeb0681e134d06656f030288c"
+  },
+  "scripts/importar_perguntas_respostas.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983285,
+    "ast_hash": "6cd697b1dc45270b6a8d23008dce195d",
+    "semantic_hash": "6cd697b1dc45270b6a8d23008dce195d"
+  },
+  "scripts/ingerir.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.19833,
+    "ast_hash": "f8de64272f107064341f8be294e5f364",
+    "semantic_hash": "f8de64272f107064341f8be294e5f364"
+  },
+  "scripts/iniciar_windows.ps1": {
+    "mtime": 1796062276.1399822,
+    "seen": 1796167009.1983309,
+    "ast_hash": "309a75ef1eb94293c91a66067cd25d00",
+    "semantic_hash": "309a75ef1eb94293c91a66067cd25d00"
+  },
+  "scripts/instalar_navegador.sh": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983318,
+    "ast_hash": "3d37e41608c0d8e32c70c5f38b0e9d1f",
+    "semantic_hash": "3d37e41608c0d8e32c70c5f38b0e9d1f"
+  },
+  "scripts/manter_acordado.sh": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.198333,
+    "ast_hash": "f9d32bb09ee1d5d681a93343ef4f01bc",
+    "semantic_hash": "f9d32bb09ee1d5d681a93343ef4f01bc"
+  },
+  "scripts/ranking_modelos.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983347,
+    "ast_hash": "da00ce575fc86f696192898477a11e11",
+    "semantic_hash": "da00ce575fc86f696192898477a11e11"
+  },
+  "scripts/rodada_noturna.sh": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.198336,
+    "ast_hash": "2c82d23e7509df77d301e964ff9e70d5",
+    "semantic_hash": "2c82d23e7509df77d301e964ff9e70d5"
+  },
+  "scripts/rodada_selecao.sh": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.198337,
+    "ast_hash": "e98729a213c2319f584463837f91efc0",
+    "semantic_hash": "e98729a213c2319f584463837f91efc0"
+  },
+  "scripts/testar_mcp.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983383,
+    "ast_hash": "3daa0eab872507a6ac4af16582bc1a9e",
+    "semantic_hash": "3daa0eab872507a6ac4af16582bc1a9e"
+  },
+  "scripts/verificar_modelos.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983397,
+    "ast_hash": "5b5438302ec6804f60070cebc2734b3b",
+    "semantic_hash": "5b5438302ec6804f60070cebc2734b3b"
+  },
+  "src/previdia/__init__.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.198341,
+    "ast_hash": "98d612a9c8e57e01e85f33066ffb3887",
+    "semantic_hash": "98d612a9c8e57e01e85f33066ffb3887"
+  },
+  "src/previdia/agente.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983418,
+    "ast_hash": "9d67c2d653fb2956421df48cdbc5803e",
+    "semantic_hash": "9d67c2d653fb2956421df48cdbc5803e"
+  },
+  "src/previdia/avaliacao.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983428,
+    "ast_hash": "ea96598ceaffd484206d1305b489632e",
+    "semantic_hash": "ea96598ceaffd484206d1305b489632e"
+  },
+  "src/previdia/chats.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983442,
+    "ast_hash": "988bb953eedf8da7372580d2cc4ea66a",
+    "semantic_hash": "988bb953eedf8da7372580d2cc4ea66a"
+  },
+  "src/previdia/chunking.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983454,
+    "ast_hash": "cd2b7d78d05bb9af2f29a9981907814a",
+    "semantic_hash": "cd2b7d78d05bb9af2f29a9981907814a"
+  },
+  "src/previdia/config.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983469,
+    "ast_hash": "45d42abca551938727dc2f9b4608783e",
+    "semantic_hash": "45d42abca551938727dc2f9b4608783e"
+  },
+  "src/previdia/corpus.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983478,
+    "ast_hash": "6a82d01850101170188ccae06370506c",
+    "semantic_hash": "6a82d01850101170188ccae06370506c"
+  },
+  "src/previdia/embeddings.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983488,
+    "ast_hash": "e28bf00003ddced547dacc6b41de062e",
+    "semantic_hash": "e28bf00003ddced547dacc6b41de062e"
+  },
+  "src/previdia/ferramentas.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983497,
+    "ast_hash": "c30ef7a936dcbf15e77f6bbb342e4494",
+    "semantic_hash": "c30ef7a936dcbf15e77f6bbb342e4494"
+  },
+  "src/previdia/indice.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.198351,
+    "ast_hash": "c319e399a42235e9df2f7936db295498",
+    "semantic_hash": "c319e399a42235e9df2f7936db295498"
+  },
+  "src/previdia/ingestao.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983519,
+    "ast_hash": "732a93146688038fdc0f1cc6b0c79a14",
+    "semantic_hash": "732a93146688038fdc0f1cc6b0c79a14"
+  },
+  "src/previdia/limpeza.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983528,
+    "ast_hash": "92accd31477e9378d1b3170d04575037",
+    "semantic_hash": "92accd31477e9378d1b3170d04575037"
+  },
+  "src/previdia/llm.py": {
+    "mtime": 1796160608.2592227,
+    "seen": 1796167009.1983542,
+    "ast_hash": "525027e5209de4313f01af2a6a0b45bb",
+    "semantic_hash": "525027e5209de4313f01af2a6a0b45bb"
+  },
+  "src/previdia/mcp_servidor.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983552,
+    "ast_hash": "9ce78d46b2c786e409e0d7eaf6cc0b99",
+    "semantic_hash": "9ce78d46b2c786e409e0d7eaf6cc0b99"
+  },
+  "src/previdia/nlp.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983562,
+    "ast_hash": "ac36add635c7abdd0dec07523e797d9d",
+    "semantic_hash": "ac36add635c7abdd0dec07523e797d9d"
+  },
+  "src/previdia/ontologia.py": {
+    "mtime": 1796164408.0334835,
+    "seen": 1796167009.1983576,
+    "ast_hash": "d65e35c34831360bf28bf1407bf52f0b",
+    "semantic_hash": "d65e35c34831360bf28bf1407bf52f0b"
+  },
+  "src/previdia/orientativo.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983588,
+    "ast_hash": "2d06414d0f3bfc5da920ccd8bb1f521f",
+    "semantic_hash": "2d06414d0f3bfc5da920ccd8bb1f521f"
+  },
+  "src/previdia/pipeline.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.19836,
+    "ast_hash": "6c3b1f1a39661ab4514914afe418ecbf",
+    "semantic_hash": "6c3b1f1a39661ab4514914afe418ecbf"
+  },
+  "src/previdia/rag.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983612,
+    "ast_hash": "19a698834d5fe64c4fbfe435ce014ae4",
+    "semantic_hash": "19a698834d5fe64c4fbfe435ce014ae4"
+  },
+  "src/previdia/relatorio.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.198362,
+    "ast_hash": "388c03f5324672c9da9510934aed03b9",
+    "semantic_hash": "388c03f5324672c9da9510934aed03b9"
+  },
+  "src/previdia/vigencia.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983628,
+    "ast_hash": "262882e5e7bab838ce5b94a71d5ea321",
+    "semantic_hash": "262882e5e7bab838ce5b94a71d5ea321"
+  },
+  "src/previdia/web.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.198364,
+    "ast_hash": "b8f18fb4fcbfbaf4bdacb81bd9d0fe5d",
+    "semantic_hash": "b8f18fb4fcbfbaf4bdacb81bd9d0fe5d"
+  },
+  "tests/conftest.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983652,
+    "ast_hash": "64903a12a03d07485a715c5df28b2946",
+    "semantic_hash": "64903a12a03d07485a715c5df28b2946"
+  },
+  "tests/test_agente.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983664,
+    "ast_hash": "792bff2a94cdbbfca0f844c2cc041e38",
+    "semantic_hash": "792bff2a94cdbbfca0f844c2cc041e38"
+  },
+  "tests/test_chats_web.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983676,
+    "ast_hash": "3eeb2c910b29883d8dbfc1cc193f5aa9",
+    "semantic_hash": "3eeb2c910b29883d8dbfc1cc193f5aa9"
+  },
+  "tests/test_embeddings.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983685,
+    "ast_hash": "f2ebeeaddb267f6be664bd9c57a0d4ef",
+    "semantic_hash": "f2ebeeaddb267f6be664bd9c57a0d4ef"
+  },
+  "tests/test_fontes_inss.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983695,
+    "ast_hash": "543e21b1b08da63684794dae43bff3c7",
+    "semantic_hash": "543e21b1b08da63684794dae43bff3c7"
+  },
+  "tests/test_ingestao.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.198371,
+    "ast_hash": "ec8ea694288dbce7e0bc52ef360d681d",
+    "semantic_hash": "ec8ea694288dbce7e0bc52ef360d681d"
+  },
+  "tests/test_mcp.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983716,
+    "ast_hash": "41530886138780f01381c767c5f42375",
+    "semantic_hash": "41530886138780f01381c767c5f42375"
+  },
+  "tests/test_orientativo.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983728,
+    "ast_hash": "ebc437f72a3cced644a9085e0f8652eb",
+    "semantic_hash": "ebc437f72a3cced644a9085e0f8652eb"
+  },
+  "tests/test_pipeline.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983738,
+    "ast_hash": "a1d5d0b2e518b25364e38106c4f42070",
+    "semantic_hash": "a1d5d0b2e518b25364e38106c4f42070"
+  },
+  "tests/test_vigencia.py": {
+    "mtime": 1796078295.6932616,
+    "seen": 1796167009.1983752,
+    "ast_hash": "ef61dbc4bb7e28c27dd84b8f4e18e2df",
+    "semantic_hash": "ef61dbc4bb7e28c27dd84b8f4e18e2df"
+  },
+  "CLAUDE.md": {
+    "mtime": 1796166557.4732862,
+    "seen": 1796167009.1983762,
+    "ast_hash": "dfe5fa7939121e96d61b54077cc9ab84",
+    "semantic_hash": "dfe5fa7939121e96d61b54077cc9ab84"
+  },
+  "PREVIDIA_CONTEXTO_v2.md": {
+    "mtime": 1796078295.6852617,
+    "seen": 1796167009.1983774,
+    "ast_hash": "9395383197a0bda27d28ba8461f8cbea",
+    "semantic_hash": "9395383197a0bda27d28ba8461f8cbea"
+  },
+  "README.md": {
+    "mtime": 1796078295.6852617,
+    "seen": 1796167009.1983786,
+    "ast_hash": "f26bc19c3b58d8ab62510977f070274e",
+    "semantic_hash": "f26bc19c3b58d8ab62510977f070274e"
+  },
+  "docs/DECISOES.md": {
+    "mtime": 1796078295.6852617,
+    "seen": 1796167009.1983798,
+    "ast_hash": "d5a208c42e63d9cb2fda547ae59da16e",
+    "semantic_hash": "d5a208c42e63d9cb2fda547ae59da16e"
+  },
+  "docs/DIARIO.md": {
+    "mtime": 1796078295.6852617,
+    "seen": 1796167009.198381,
+    "ast_hash": "74b94fa937a539e39607364e41b8e6f1",
+    "semantic_hash": "74b94fa937a539e39607364e41b8e6f1"
+  },
+  "docs/MODELOS.md": {
+    "mtime": 1796078295.6852617,
+    "seen": 1796167009.198382,
+    "ast_hash": "cd0098266d43bbc0bbda9f2a3c589381",
+    "semantic_hash": "cd0098266d43bbc0bbda9f2a3c589381"
+  },
+  "docs/ONTOLOGIA.md": {
+    "mtime": 1796078295.6852617,
+    "seen": 1796167009.198383,
+    "ast_hash": "122f60ccdf6f3eb49132ea4b25e3ee33",
+    "semantic_hash": "122f60ccdf6f3eb49132ea4b25e3ee33"
+  },
+  "docs/SEI_VIABILIDADE.md": {
+    "mtime": 1796078295.6852617,
+    "seen": 1796167009.198384,
+    "ast_hash": "620d9ba41d98232857d4a1748a378a88",
+    "semantic_hash": "620d9ba41d98232857d4a1748a378a88"
+  },
+  "docs/relatorio_modelo.md": {
+    "mtime": 1796078295.6852617,
+    "seen": 1796167009.1983855,
+    "ast_hash": "e3bce9bc4e7be2471be5f81446a73ca2",
+    "semantic_hash": "e3bce9bc4e7be2471be5f81446a73ca2"
+  },
+  "requirements.txt": {
+    "mtime": 1796078295.6892617,
+    "seen": 1796167009.1983867,
+    "ast_hash": "35028dd496bcb1c209fd29f9f10edecb",
+    "semantic_hash": "35028dd496bcb1c209fd29f9f10edecb"
+  }
+}

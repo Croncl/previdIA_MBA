@@ -118,6 +118,18 @@ def sessao_http():
 def baixar_renderizado(url: str, espera_ms: int = 3000, timeout_ms: int = 180_000) -> str:
     """HTML depois do JavaScript (Firefox headless via Playwright). Instalação, uma vez:
     pip install playwright && python -m playwright install firefox"""
+    import asyncio
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return _baixar_renderizado(url, espera_ms, timeout_ms)
+    # dentro do Jupyter (loop asyncio ativo) a API síncrona do Playwright recusa rodar: usa outra thread
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(1) as ex:
+        return ex.submit(_baixar_renderizado, url, espera_ms, timeout_ms).result()
+
+
+def _baixar_renderizado(url: str, espera_ms: int, timeout_ms: int) -> str:
     try:
         from playwright.sync_api import sync_playwright
     except ImportError as e:

@@ -157,6 +157,12 @@ class LLMLocal:
         if r.status_code == 400 and "think" in r.text:  # modelo sem suporte a think
             corpo.pop("think")
             r = requests.post(f"{self.url}/api/chat", json=corpo, timeout=600)
+        for tentativa in (1, 2):  # 5xx esporádico do Ollama (ex.: falha ao reaproveitar o cache do prompt)
+            if r.status_code < 500:
+                break
+            print(f"  ↻ Ollama {r.status_code} ({r.text[:150]}); nova tentativa {tentativa}/2")
+            time.sleep(3)
+            r = requests.post(f"{self.url}/api/chat", json=corpo, timeout=600)
         r.raise_for_status()
         d = r.json()
         seg = time.time() - t0
