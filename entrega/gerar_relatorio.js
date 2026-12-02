@@ -113,7 +113,7 @@ c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 500, 
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 },
   children: [new TextRun({ text: "Relatório da atividade – Etapas 1 a 9 (LLM local, RAG com FAISS, avaliação e interface Gradio)", italics: true, size: 24 })] }));
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 600 },
-  children: [new TextRun({ text: "Professor(a): ____________________________", size: 22 })] }));
+  children: [new TextRun({ text: "Professor: Gustavo Mirapalheta", size: 22 })] }));
 c.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120 },
   children: [new TextRun({ text: "Dezembro de 2026", size: 22 })] }));
 c.push(QUEBRA());
