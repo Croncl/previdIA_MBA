@@ -334,9 +334,9 @@ c.push(P("A interface roda localmente em http://localhost:7860 (`docker compose 
 c.push(B("**Perguntar (usuário final):** um chat único, sem parâmetros técnicos. A busca nos normativos é uma ferramenta do agente, que usa o gemma4:12b. Um quadro recolhido “Detalhes” mostra as fontes citadas, as buscas feitas, os trechos consultados (com os revogados marcados) e o tempo. As conversas ficam salvas."));
 c.push(B("**Avançado (equipe):** consulta RAG com parâmetros (k, temperatura, modo de busca, limiar, formato de saída e posição de cada lista na fusão), agente com escolha de modelo e trace, ontologia (grafo, histórico de um artigo, SPARQL), painel de avaliação com os gráficos, ingestão de novas normas e a aba Sobre/Riscos."));
 c.push(P("A separação segue o público: quem consulta precisa da resposta e da fonte, e quem mantém o sistema precisa dos parâmetros e das métricas."));
-c.push(...figura(ENT + "app_perguntar.png", "Aba “Perguntar”: resposta com fonte, aviso e quadro de detalhes (ferramentas e trechos consultados)"));
-c.push(...figura(ENT + "app_consulta_rag.png", "Aba “Avançado → Consulta (RAG)”: parâmetros, resposta com fontes e métricas da consulta"));
-c.push(...figura(ENT + "app_agente.png", "Aba “Avançado → Agente (ferramentas)”: escolha de modelo, conversas salvas e resposta com fonte"));
+c.push(...figura(ENT + "app_perguntar.png", "Aba “Perguntar”: conversa com o agente (vigência do art. 38 da LOAS e carência da aposentadoria por idade), com fonte e o quadro de detalhes aberto (ferramentas usadas e trechos consultados)"));
+c.push(...figura(ENT + "app_consulta_rag.png", "Aba “Avançado → Consulta (RAG)”: parâmetros da busca e da geração e trechos recuperados com a posição em cada lista da fusão. Neste exemplo, a similaridade máxima (0,50) ficou abaixo do limiar (0,671) e o sistema se absteve antes de chamar o LLM"));
+c.push(...figura(ENT + "app_agente.png", "Aba “Avançado → Agente (ferramentas)”: conversa de várias mensagens sobre o art. 41 da Lei 8.213/1991 e o trace da ferramenta historico_artigo, que consulta a ontologia"));
 c.push(...figura(ENT + "app_ontologia.png", "Aba “Avançado → Ontologia”: grafo de relações entre normas, tabela de relações, histórico de artigo e SPARQL"));
 
 // NLP complementar
