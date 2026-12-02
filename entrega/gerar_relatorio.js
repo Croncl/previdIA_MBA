@@ -28,9 +28,9 @@ const P = (t, o = {}) => new Paragraph({ children: runs(t, o.run || {}), spacing
 const H1 = t => new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(t)] });
 const H2 = t => new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun(t)] });
 const H3 = t => new Paragraph({ heading: HeadingLevel.HEADING_3, children: [new TextRun(t)] });
-const B = (t, nivel = 0) => new Paragraph({ numbering: { reference: "bul", level: nivel }, children: runs(t),
+const B = (t, nivel = 0) => new Paragraph({ numbering: { reference: "bul", level: nivel }, children: runs(t), alignment: AlignmentType.JUSTIFIED,
   spacing: { after: 60, line: 280 } });
-const N = (t, ref = "num") => new Paragraph({ numbering: { reference: ref, level: 0 }, children: runs(t),
+const N = (t, ref = "num") => new Paragraph({ numbering: { reference: ref, level: 0 }, children: runs(t), alignment: AlignmentType.JUSTIFIED,
   spacing: { after: 60, line: 280 } });
 const QUEBRA = () => new Paragraph({ children: [new PageBreak()] });
 const AVISO = t => new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120, after: 120 },
