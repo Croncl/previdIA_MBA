@@ -20,3 +20,7 @@ data/gabarito/perguntas_propostas_dirben.jsonl
 docs/perguntas_respostas_dirben.md
 index_e5small_bak/
 results_e5small_bak/
+
+# graphify: caminhos desta máquina
+graphify-out/.graphify_python
+graphify-out/.graphify_root
