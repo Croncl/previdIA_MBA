@@ -244,8 +244,9 @@ c.push(P("**Gabarito:** são 41 perguntas em `data/gabarito/perguntas.jsonl`. **
 c.push(B("fora do corpus: FGTS, auxílio emergencial, imposto de renda;"));
 c.push(B("fora do domínio: CNH;"));
 c.push(B("sobre o futuro: reajuste de 2027;"));
-c.push(B("dado operacional: horário de agência;"));
+c.push(B("dado operacional: horário de agência e salário do presidente do INSS;"));
 c.push(B("dado pessoal: uma pergunta com CPF, que é mascarado antes da busca."));
+c.push(P("A lista completa das 41 perguntas, com a norma e o artigo esperados, está no Anexo C."));
 c.push(P("A recuperação é medida **sem o LLM** (hit@k, MRR@10, recall@5, nDCG@5), e a geração é medida em seguida, com o mesmo índice para todos os modelos."));
 
 c.push(H2("8.1 Recuperação: configurações comparadas"));
@@ -326,7 +327,8 @@ c.push(P("**q02 – Qual a carência do auxílio-doença?** O modelo recusou ind
 c.push(P("**q03 – Quais benefícios independem de carência?** O conteúdo está correto (acidente, doença profissional, doenças da lista), mas a citação foi da IN 128, art. 196, e não da Lei 8.213, art. 26 (recuperação)."));
 c.push(P("**q05 – Por quanto tempo se mantém a qualidade de segurado?** “Até 12 meses após a cessação das contribuições; 6 meses para o facultativo.” A resposta está correta, mas foi citada a Portaria 991, arts. 45 e 50, e não a Lei 8.213, art. 15."));
 c.push(H3("Perguntas sem resposta"));
-c.push(P("As perguntas n01 (auxílio emergencial 2020), n02 (FGTS), n03 (horário da agência de Campinas), n04 (IR sobre aposentadoria) e as demais receberam: “Não encontrei nos normativos indexados informação suficiente para responder.” **Abstenção correta em 8 de 8, sem nenhuma alucinação.**"));
+c.push(P("As perguntas n01 (auxílio emergencial 2020), n02 (FGTS), n03 (horário da agência de Campinas), n04 (IR sobre aposentadoria) e as demais receberam: “Não encontrei nos normativos indexados informação suficiente para responder.” **Abstenção correta em 8 de 8, sem nenhuma alucinação.** A Figura abaixo reproduz a saída do notebook para as três primeiras. O resultado das 8 está na matriz de confusão (Figuras 11 e 12, 8 verdadeiros negativos)."));
+c.push(...figura(ENT + "print_sem_resposta.png", "Saída da célula de exemplos da seção 8.3: perguntas sem resposta no corpus (gemma4:12b)"));
 
 // Etapa 9
 c.push(H1("Atividades – Etapa 9: Interface Gradio"));
@@ -510,6 +512,23 @@ c.push(B("`notebooks/01_previdia_rag.html`: o mesmo notebook em HTML, com saída
 c.push(B("`results/`: métricas em JSON, figuras e relatório automático (`relatorio_final.md`)."));
 c.push(B("`data/gabarito/perguntas.jsonl`: gabarito com 41 perguntas."));
 c.push(B("Código-fonte: `src/previdia/` (ingestão, chunking, embeddings, índice, ontologia, RAG, avaliação) e `app/gradio_app.py`."));
+
+
+// Anexo C – gabarito completo
+c.push(H1("Anexo C – Gabarito de avaliação (41 perguntas)"));
+c.push(P("Fonte: `data/gabarito/perguntas.jsonl`. As perguntas q01 a q33 são respondíveis, com a norma e o artigo esperados. As perguntas n01 a n08 não são respondíveis e o comportamento esperado é a abstenção."));
+{
+  const TIPOS = { LEI: "Lei", DEC: "Decreto", EC: "EC", LC: "LC", IN: "IN", PORT: "Portaria", PCONJ: "Port. Conj." };
+  const nomeNorma = id => { const p = id.split("-"); const num = p[1].replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    return `${TIPOS[p[0]] || p[0]} ${num}/${p[2]}`; };
+  const linhas = [["id", "Pergunta", "Tipo", "Norma e artigo esperados"]];
+  fs.readFileSync(path.join(RAIZ, "data/gabarito/perguntas.jsonl"), "utf-8").split("\n").filter(l => l.trim()).forEach(l => {
+    const d = JSON.parse(l);
+    const esp = d.respondivel ? (d.normas || []).map(nomeNorma).join("; ") + ((d.artigos || []).length ? `, art. ${d.artigos.join(", ")}` : "") : "— (deve se abster)";
+    linhas.push([d.id, d.pergunta, d.respondivel ? "respondível" : "**não respondível**", esp]);
+  });
+  c.push(...tabela(linhas, [0.6, 4.6, 1.4, 2.4], "Perguntas do gabarito", { esq: true }));
+}
 
 // ---------------------------------------------------------------- documento
 const doc = new Document({
