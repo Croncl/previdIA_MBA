@@ -6,6 +6,7 @@ const { Document, Packer, Paragraph, TextRun, ImageRun, Table, TableRow, TableCe
 
 const RAIZ = "o:/Projetos/previdIA_MBA";
 const IMG = path.join(RAIZ, "results/img");
+const ENT = path.join(RAIZ, "entrega") + "/";
 const SAIDA = path.join(RAIZ, "entrega/Relatorio_PrevidIA_FGV.docx");
 const LARG = 9072; // A4 com margens de 2,5 cm (DXA)
 const FONTE = "Calibri";
@@ -49,12 +50,13 @@ function dimPng(arq) {
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 }
 function figura(arq, cap, largPx = 600) {
-  const f = path.join(IMG, arq);
+  const f = arq.includes("/") ? arq : path.join(IMG, arq);
   const [w, h] = dimPng(f);
-  const lw = Math.min(largPx, 600);
+  let lw = Math.min(largPx, 600);
+  if (lw * h / w > 640) lw = Math.round(640 * w / h);
   return [new Paragraph({ alignment: AlignmentType.CENTER, keepNext: true, spacing: { before: 120 },
     children: [new ImageRun({ type: "png", data: fs.readFileSync(f), transformation: { width: lw, height: Math.round(lw * h / w) },
-      altText: { title: cap, description: cap, name: arq } })] }), legenda(cap, "Figura")];
+      altText: { title: cap, description: cap, name: path.basename(arq) } })] }), legenda(cap, "Figura")];
 }
 function print(cap) {
   return [AVISO("[INSERIR PRINT AQUI]"), legenda(cap, "Figura")];
@@ -153,7 +155,7 @@ c.push(...tabela([
   ["qwen3.5:9b-mtp-q8_0", "9,0 B", "Q8_0", "262.144", "completion, vision, tools, thinking"],
 ], [2.2, 1.3, 1.3, 1.4, 3.5], "Modelos disponíveis no servidor Ollama (saída da seção 1 do notebook)"));
 c.push(P("**Teste de carregamento:** a pergunta “O que é o RGPS?” foi respondida corretamente em 25,1 s. A geração ficou em 6,6 tokens/s, com 35 tokens de prompt e 46 de saída. O tempo inclui carregar o modelo na memória. Nesta execução o Docker rodou o modelo **só na CPU** (16 threads, 21,9 GB de RAM)."));
-c.push(...print("Saída da célula da Etapa 1 no notebook (lista de modelos e primeira resposta)"));
+c.push(...figura(ENT + "print_etapa1.png", "Saída das células da Etapa 1 no notebook: modelos no Ollama, capacidades e primeira resposta"));
 
 // Etapa 2
 c.push(H1("Atividades – Etapa 2: Parâmetros de geração"));
@@ -175,8 +177,11 @@ c.push(B("**Regras explícitas:** usar somente os trechos numerados; se eles nã
 c.push(B("**Saída estruturada:** um JSON `{resposta, trechos_usados, encontrou}` validado por JSON Schema no próprio Ollama. O campo `encontrou` vem por último, para o modelo decidir depois de escrever a resposta."));
 c.push(B("**Citação feita pelo sistema, não pelo modelo:** o LLM indica apenas os números dos trechos usados, e o código monta “Lei 8.213/1991, art. 25” a partir dos metadados do chunk. Assim o modelo não inventa número de artigo."));
 c.push(B("**Dois exemplos few-shot fictícios:** um com resposta e um com abstenção. Eles ensinam o formato sem trazer texto de lei."));
-c.push(P("**Comparação sem RAG × com RAG** (seção 3 do notebook). Sem RAG, o modelo responde de memória e com segurança até perguntas fora do escopo do INSS. Por exemplo, explicou “diversas formas de sacar o FGTS”. Com RAG, a mesma pergunta recebe “Não encontrei nos normativos indexados informação suficiente para responder”. Nas perguntas do domínio, a resposta com RAG vem com fonte e aviso de vigência."));
-c.push(...print("Tabela comparativa sem RAG × com RAG (seção 3 do notebook)"));
+c.push(P("**Comparação sem RAG × com RAG** (seção 3 do notebook, Figura 3). Foram feitas três perguntas em três versões: (A) sem RAG, (B) com RAG e saída em texto livre, e (C) com RAG e saída JSON."));
+c.push(B("Nas perguntas do domínio (carência da aposentadoria por idade, duração do salário-maternidade), as três versões acertam o conteúdo. Só B e C trazem a fonte e o aviso de vigência. C, com JSON, é a mais completa: inclui a regra de transição do art. 142 e as hipóteses de prorrogação."));
+c.push(B("Na pergunta fora do escopo (“Como sacar o FGTS?”), A responde de memória e com segurança, listando as hipóteses de saque. B devolve encontrou=false. C diz que os trechos não informam o procedimento, mas ainda tenta aproveitar o que veio no contexto."));
+c.push(B("Esta célula roda o RAG sem o limiar de abstenção. Na avaliação completa (Etapa 8), com o limiar ativado, a mesma pergunta é recusada antes de chegar ao LLM: “Não encontrei nos normativos indexados informação suficiente para responder”. As duas barreiras se complementam."));
+c.push(...figura(ENT + "print_etapa3.png", "Saída da célula da Etapa 3: sem RAG (A), com RAG em texto (B) e com RAG em JSON (C), e o prompt fundamentado"));
 
 // Etapa 4
 c.push(H1("Atividades – Etapa 4: Ingestão de documentos"));
@@ -329,8 +334,10 @@ c.push(P("A interface roda localmente em http://localhost:7860 (`docker compose 
 c.push(B("**Perguntar (usuário final):** um chat único, sem parâmetros técnicos. A busca nos normativos é uma ferramenta do agente, que usa o gemma4:12b. Um quadro recolhido “Detalhes” mostra as fontes citadas, as buscas feitas, os trechos consultados (com os revogados marcados) e o tempo. As conversas ficam salvas."));
 c.push(B("**Avançado (equipe):** consulta RAG com parâmetros (k, temperatura, modo de busca, limiar, formato de saída e posição de cada lista na fusão), agente com escolha de modelo e trace, ontologia (grafo, histórico de um artigo, SPARQL), painel de avaliação com os gráficos, ingestão de novas normas e a aba Sobre/Riscos."));
 c.push(P("A separação segue o público: quem consulta precisa da resposta e da fonte, e quem mantém o sistema precisa dos parâmetros e das métricas."));
-c.push(...print("Aba “Perguntar”: resposta com fontes e quadro de detalhes"));
-c.push(...print("Aba “Avançado”: consulta RAG com parâmetros e trechos recuperados"));
+c.push(...figura(ENT + "app_perguntar.png", "Aba “Perguntar”: resposta com fonte, aviso e quadro de detalhes (ferramentas e trechos consultados)"));
+c.push(...figura(ENT + "app_consulta_rag.png", "Aba “Avançado → Consulta (RAG)”: parâmetros, resposta com fontes e métricas da consulta"));
+c.push(...figura(ENT + "app_agente.png", "Aba “Avançado → Agente (ferramentas)”: escolha de modelo, conversas salvas e resposta com fonte"));
+c.push(...figura(ENT + "app_ontologia.png", "Aba “Avançado → Ontologia”: grafo de relações entre normas, tabela de relações, histórico de artigo e SPARQL"));
 
 // NLP complementar
 c.push(H1("Análise complementar de NLP do corpus"));
