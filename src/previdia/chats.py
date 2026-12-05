@@ -49,12 +49,16 @@ def titulo_de(mensagens: list[dict], max_car: int = 60) -> str:
     return t if len(t) <= max_car else t[:max_car - 1] + "…"
 
 
-def salvar(pasta: Path, chat_id: str, mensagens: list[dict], resumo: str = "", modelo: str = "") -> Path:
+def salvar(pasta: Path, chat_id: str, mensagens: list[dict], resumo: str = "", modelo: str = "",
+           titulo: str = "") -> Path:
     arq = _arquivo(pasta, chat_id)
     agora = datetime.now().isoformat(timespec="seconds")
-    criado = json.loads(arq.read_text(encoding="utf-8")).get("criado", agora) if arq.exists() else agora
+    anterior = json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else {}
+    criado = anterior.get("criado", agora)
+    titulo = titulo or anterior.get("titulo_fixo", "")  # conversa juntada mantém o título dado na junção
     pasta.mkdir(parents=True, exist_ok=True)
-    arq.write_text(json.dumps({"id": chat_id, "titulo": titulo_de(mensagens), "modelo": modelo, "criado": criado,
+    arq.write_text(json.dumps({"id": chat_id, "titulo": titulo or titulo_de(mensagens), "titulo_fixo": titulo,
+                               "modelo": modelo, "criado": criado,
                                "atualizado": agora, "mensagens": normalizar(mensagens), "resumo": resumo},
                               ensure_ascii=False, indent=1), encoding="utf-8")
     return arq
@@ -80,6 +84,39 @@ def listar(pasta: Path) -> list[dict]:
 
 def excluir(pasta: Path, chat_id: str) -> None:
     _arquivo(pasta, chat_id).unlink(missing_ok=True)
+
+
+def juntar(pasta: Path, ids: list[str]) -> str:
+    """Junta conversas salvas numa nova, em ordem cronológica, com um separador antes de cada uma. As originais
+    ficam como estão. Devolve o id da nova."""
+    convs = sorted((carregar(pasta, i) for i in dict.fromkeys(ids)),
+                   key=lambda d: (d.get("criado", ""), d.get("atualizado", "")))
+    if len(convs) < 2:
+        raise ValueError("escolha ao menos duas conversas para juntar")
+    mensagens, resumos = [], []
+    for d in convs:
+        data = (d.get("criado") or "")[:16].replace("T", " ")
+        mensagens.append({"role": "assistant", "content": f"**— Conversa “{d.get('titulo', '')}” ({data}) —**"})
+        mensagens += normalizar(d.get("mensagens"))
+        if d.get("resumo"):
+            resumos.append(f"[{d.get('titulo', '')}] {d['resumo']}")
+    novo = novo_id()
+    salvar(pasta, novo, mensagens, "\n".join(resumos), convs[-1].get("modelo", ""),
+           titulo=f"Junção de {len(convs)} conversas: {convs[0].get('titulo', '')}"[:80])
+    return novo
+
+
+def exportar_md(d: dict) -> str:
+    """Conversa inteira em Markdown (para copiar num despacho, nota ou relatório)."""
+    ln = [f"# {d.get('titulo', 'Conversa')}", "",
+          f"Conversa com o CorregIA · criada em {(d.get('criado') or '')[:16].replace('T', ' ')} · "
+          f"modelo {d.get('modelo') or '-'}", "",
+          "> Respostas geradas por IA a partir do acervo indexado; confira as fontes citadas no texto oficial.", ""]
+    for m in normalizar(d.get("mensagens")):
+        ln += [f"**{'Pergunta' if m['role'] == 'user' else 'CorregIA'}:**", "", m["content"].strip(), ""]
+    if d.get("resumo"):
+        ln += ["---", "", "**Resumo da memória da conversa:**", "", d["resumo"].strip(), ""]
+    return "\n".join(ln)
 
 
 def sem_ultimo_turno(mensagens: list[dict]) -> list[dict]:

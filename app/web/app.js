@@ -41,7 +41,11 @@ function md(texto) {
   for (const l of linhas) {
     let m;
     if (!l.trim()) { fecharPara(); fecharLista(); continue; }
-    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { fecharPara(); fecharLista(); const n = Math.min(6, m[1].length + 2); saida.push(`<h${n}>${inline(m[2])}</h${n}>`); continue; }
+    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { fecharPara(); fecharLista(); const n = Math.min(6, m[1].length + 1); saida.push(`<h${n}>${inline(m[2])}</h${n}>`); continue; }
+    if (lista && /^\s{2,}\S/.test(l)) {  // continuação do item anterior (linha recuada)
+      saida[saida.length - 1] = saida[saida.length - 1].replace(/<\/li>$/, " " + inline(l.trim()) + "</li>");
+      continue;
+    }
     if ((m = l.match(/^\s*[-*]\s+(.*)/))) { fecharPara(); if (lista !== "ul") { fecharLista(); saida.push("<ul>"); lista = "ul"; } saida.push(`<li>${inline(m[1])}</li>`); continue; }
     if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { fecharPara(); if (lista !== "ol") { fecharLista(); saida.push("<ol>"); lista = "ol"; } saida.push(`<li>${inline(m[1])}</li>`); continue; }
     if ((m = l.match(/^&gt;\s?(.*)/))) { fecharPara(); fecharLista(); saida.push(`<blockquote>${inline(m[1])}</blockquote>`); continue; }
@@ -267,13 +271,20 @@ function desenharDetalhes(d) {
   }
   $("#detalhes").innerHTML = ln.join("");
 }
+const JUNTAR = { ativo: false, marcadas: new Set() };
 async function carregarChats() {
   try {
     const lista = await api("/api/chats");
+    $("#juntar-modo").hidden = lista.length < 2;
     $("#lista-chats").innerHTML = lista.length ? lista.map((c) => `<li class="${c.id === ESTADO.chatId ? "atual" : ""}">
-      <button type="button" data-abrir="${esc(c.id)}" title="${esc(c.titulo)}">${esc(c.titulo)}</button>
+      ${JUNTAR.ativo ? `<input type="checkbox" data-marcar="${esc(c.id)}" aria-label="Marcar para juntar: ${esc(c.titulo)}" ${JUNTAR.marcadas.has(c.id) ? "checked" : ""}>` : ""}
+      <button type="button" class="titulo-chat" data-abrir="${esc(c.id)}" title="${esc(c.titulo)} · ${esc((c.atualizado || "").slice(0, 16).replace("T", " "))}"><span>${esc(c.titulo)}</span></button>
       <button type="button" class="pequeno perigo" data-excluir="${esc(c.id)}" aria-label="Excluir conversa ${esc(c.titulo)}">✕</button></li>`).join("")
       : '<li class="ajuda">Nenhuma conversa salva.</li>';
+    $$("[data-marcar]").forEach((cx) => (cx.onchange = () => {
+      cx.checked ? JUNTAR.marcadas.add(cx.dataset.marcar) : JUNTAR.marcadas.delete(cx.dataset.marcar);
+      atualizarJuntar();
+    }));
     $$("[data-abrir]").forEach((b) => (b.onclick = () => abrirChat(b.dataset.abrir)));
     $$("[data-excluir]").forEach((b) => (b.onclick = () => excluirChat(b.dataset.excluir, b)));
   } catch (e) { $("#lista-chats").innerHTML = `<li class="erro">${esc(e.message)}</li>`; }
@@ -325,7 +336,71 @@ async function enviarPergunta(e) {
     campo.value = msg;
   } finally { clearInterval(relogio); ocupado($("#enviar"), false); campo.focus(); }
 }
+async function atualizarJuntar() {
+  const n = JUNTAR.marcadas.size, rec = $("#juntar-recomendacao");
+  $("#juntar-ok").textContent = `Juntar selecionadas (${n})`;
+  $("#juntar-ok").disabled = n < 2;
+  if (n < 2) { rec.hidden = true; return; }
+  try {
+    const r = await api("/api/chats/comparar", { json: { ids: [...JUNTAR.marcadas] } });
+    const icone = { juntar: "✓", separar: "⚠", neutro: "•" }[r.recomendacao];
+    rec.className = `recomendacao ${r.recomendacao}`;
+    rec.innerHTML = `<strong>${icone} ${r.recomendacao === "juntar" ? "Recomendado juntar" : r.recomendacao === "separar" ? "Melhor manter separadas" : "Decisão sua"}</strong><br>${esc(r.motivo)}`;
+    rec.hidden = false;
+  } catch (e) { rec.hidden = true; }
+}
+async function sugerirJuncoes() {
+  const caixa = $("#juntar-sugestoes");
+  try {
+    const grupos = await api("/api/chats/sugestoes");
+    if (!grupos.length) { caixa.innerHTML = '<p class="ajuda">Nenhum grupo de conversas do mesmo assunto. Marque as que quiser juntar.</p>'; caixa.hidden = false; return; }
+    caixa.innerHTML = '<p class="ajuda">Sugestões por assunto:</p>' + grupos.map((g, i) =>
+      `<div class="sugestao-juncao"><span><strong>${esc(g.assunto)}</strong> · ${g.ids.length} conversas</span>
+        <button type="button" class="pequeno" data-grupo="${i}" title="${esc(g.titulos.join(" | "))}">Marcar estas</button></div>`).join("");
+    $$("[data-grupo]", caixa).forEach((b) => (b.onclick = () => {
+      JUNTAR.marcadas = new Set(grupos[Number(b.dataset.grupo)].ids);
+      carregarChats().then(atualizarJuntar);
+    }));
+    caixa.hidden = false;
+  } catch (e) { caixa.hidden = true; }
+}
+function modoJuntar(ativo) {
+  JUNTAR.ativo = ativo; JUNTAR.marcadas.clear();
+  $("#juntar-recomendacao").hidden = true;
+  if (ativo) sugerirJuncoes(); else $("#juntar-sugestoes").hidden = true;
+  $("#juntar-modo").setAttribute("aria-pressed", String(ativo));
+  $("#juntar-modo").textContent = ativo ? "Cancelar junção" : "⧉ Juntar conversas";
+  $("#juntar-ok").hidden = !ativo; $("#juntar-ok").disabled = true; $("#juntar-ok").textContent = "Juntar selecionadas (0)";
+  carregarChats();
+}
+async function exportarConversa() {
+  if (!ESTADO.chatId) { aviso("Abra ou inicie uma conversa para exportar.", "info"); return; }
+  try {
+    const texto = await api(`/api/chats/${encodeURIComponent(ESTADO.chatId)}/exportar`);
+    $("#exportar-texto").textContent = texto;
+    $("#exportar-baixar").href = `/api/chats/${encodeURIComponent(ESTADO.chatId)}/exportar?baixar=true`;
+    $("#dlg-exportar").showModal();
+  } catch (e) { aviso(e.message, "erro"); }
+}
 function iniciarPerguntar() {
+  $("#juntar-modo").onclick = () => modoJuntar(!JUNTAR.ativo);
+  $("#juntar-ok").onclick = async () => {
+    try {
+      const r = await api("/api/chats/juntar", { json: { ids: [...JUNTAR.marcadas] } });
+      aviso(`${JUNTAR.marcadas.size} conversas juntadas numa nova (as originais continuam salvas).`, "ok");
+      modoJuntar(false); abrirChat(r.chat_id);
+    } catch (e) { aviso(e.message, "erro"); }
+  };
+  $("#resumir").onclick = () => {
+    if (!ESTADO.chatId) { aviso("Abra ou inicie uma conversa para resumir.", "info"); return; }
+    $("#pergunta").value = "Resuma a conversa"; enviarPergunta();
+  };
+  $("#exportar").onclick = exportarConversa;
+  $("#exportar-fechar").onclick = () => $("#dlg-exportar").close();
+  $("#exportar-copiar").onclick = async () => {
+    try { await navigator.clipboard.writeText($("#exportar-texto").textContent); aviso("Texto copiado.", "ok"); }
+    catch (e) { aviso("Não foi possível copiar: selecione o texto e use Ctrl+C.", "alerta"); }
+  };
   VAZIO = $("#vazio").cloneNode(true);
   ligarExemplos();
   $("#form-pergunta").addEventListener("submit", enviarPergunta);

@@ -99,12 +99,48 @@ def chats():
     return srv().listar_chats()
 
 
+@app.get("/api/chats/sugestoes")
+def sugestoes_chats():
+    """Grupos de conversas do mesmo assunto (procedimento), para sugerir junção. Antes de /api/chats/{chat_id}."""
+    return srv().sugestoes_chats()
+
+
 @app.get("/api/chats/{chat_id}")
 def abrir_chat(chat_id: str):
     try:
         return srv().abrir_chat(chat_id)
     except FileNotFoundError as e:
         raise HTTPException(404, "conversa não encontrada") from e
+
+
+class Juntar(BaseModel):
+    ids: list[str]
+
+
+@app.post("/api/chats/comparar")
+def comparar_chats(j: Juntar):
+    try:
+        return srv().comparar_chats(j.ids)
+    except Exception as e:
+        _erro(e)
+
+
+@app.post("/api/chats/juntar")
+def juntar_chats(j: Juntar):
+    try:
+        return srv().juntar_chats(j.ids)
+    except Exception as e:
+        _erro(e)
+
+
+@app.get("/api/chats/{chat_id}/exportar")
+def exportar_chat(chat_id: str, baixar: bool = False):
+    try:
+        texto, nome = srv().exportar_chat(chat_id)
+    except FileNotFoundError as e:
+        raise HTTPException(404, "conversa não encontrada") from e
+    cab = {"Content-Disposition": f'attachment; filename="{nome}"'} if baixar else {}
+    return PlainTextResponse(texto, media_type="text/markdown; charset=utf-8", headers=cab)
 
 
 @app.delete("/api/chats/{chat_id}")

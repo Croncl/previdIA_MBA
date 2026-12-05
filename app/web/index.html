@@ -70,6 +70,8 @@
           <div class="acoes">
             <button type="button" class="pequeno fantasma" id="nova">＋ Nova conversa</button>
             <button type="button" class="pequeno fantasma" id="desfazer" title="Remove a última pergunta e resposta">↶ Desfazer último turno</button>
+            <button type="button" class="pequeno fantasma" id="resumir" title="O assistente resume o que foi discutido nesta conversa">≡ Resumir conversa</button>
+            <button type="button" class="pequeno fantasma" id="exportar" title="Texto completo da conversa, para copiar ou baixar">⇩ Exportar</button>
             <button type="button" class="pequeno" id="ver-lateral" aria-expanded="false" aria-controls="lateral">Detalhes e conversas</button>
             <span class="espaco"></span>
             <span class="seletor-modelo ajuda">Modelo: <strong id="modelo-atual">…</strong>
@@ -84,6 +86,12 @@
         </section>
         <section class="cartao" aria-labelledby="t-chats">
           <h2 id="t-chats">Conversas salvas</h2>
+          <div class="acoes acoes-chats">
+            <button type="button" class="pequeno fantasma" id="juntar-modo" aria-pressed="false" title="Marcar conversas e juntá-las numa só">⧉ Juntar conversas</button>
+            <button type="button" class="pequeno primario" id="juntar-ok" hidden>Juntar selecionadas</button>
+          </div>
+          <div id="juntar-sugestoes" hidden></div>
+          <div id="juntar-recomendacao" role="status" hidden></div>
           <ul class="lista-chats" id="lista-chats"></ul>
         </section>
       </aside>
@@ -389,6 +397,14 @@
     <span class="espaco"></span><button class="primario" id="a-fechar" type="button">Fechar</button></div>
 </dialog>
 
+<dialog id="dlg-exportar" aria-labelledby="t-exportar">
+  <h2 id="t-exportar">Exportar conversa</h2>
+  <p class="ajuda">Texto completo, em Markdown. Cole num despacho ou nota e confira as fontes no texto oficial.</p>
+  <pre id="exportar-texto" tabindex="0"></pre>
+  <div class="acoes"><button type="button" class="primario" id="exportar-copiar">Copiar texto</button>
+    <a class="botao" id="exportar-baixar" href="#">Baixar arquivo .md</a>
+    <span class="espaco"></span><button type="button" id="exportar-fechar">Fechar</button></div>
+</dialog>
 <div class="avisos" id="avisos" aria-live="polite" aria-relevant="additions"></div>
 <script src="/estatico/app.js"></script>
 </body>

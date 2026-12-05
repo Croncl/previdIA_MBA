@@ -274,6 +274,28 @@ class Servico:
         return {"chat_id": chat_id, "mensagens": d["mensagens"], "resumo": d.get("resumo", ""),
                 "modelo": d.get("modelo", "")}
 
+    def _todas_conversas(self, ids: list[str] | None = None) -> list[dict]:
+        alvo = ids or [c["id"] for c in chats.listar(CFG.dir_chats)]
+        return [chats.carregar(CFG.dir_chats, i) for i in dict.fromkeys(alvo)]
+
+    def comparar_chats(self, ids: list[str]) -> dict:
+        from previdia import assuntos
+        if len(set(ids)) < 2:
+            raise ValueError("marque ao menos duas conversas")
+        return assuntos.comparar(self._todas_conversas(ids))
+
+    def sugestoes_chats(self) -> list[dict]:
+        from previdia import assuntos
+        return assuntos.sugestoes(self._todas_conversas())
+
+    def juntar_chats(self, ids: list[str]) -> dict:
+        return {"chat_id": chats.juntar(CFG.dir_chats, ids)}
+
+    def exportar_chat(self, chat_id: str) -> tuple[str, str]:
+        d = chats.carregar(CFG.dir_chats, chat_id)
+        nome = "conversa_" + "".join(c if c.isalnum() else "_" for c in d.get("titulo", "")[:40]).strip("_")
+        return chats.exportar_md(d), f"{nome or 'corregia'}.md"
+
     def excluir_chat(self, chat_id: str) -> None:
         chats.excluir(CFG.dir_chats, chat_id)
         self.sessoes.pop(chat_id, None)
@@ -500,15 +522,83 @@ class Servico:
 
     def sobre(self) -> str:
         e = self.estado()
-        return f"""### CorregIA — legislação e entendimentos correcionais com IA local (protótipo)
-* **Tudo local**: LLM no Ollama (`{e['llm_url']}`), embeddings `{e['embeddings'] or '-'}`, índice FAISS
-  ({e['trechos']} trechos) + BM25 + ontologia RDF. `SIGILO={e['sigilo']}`.
-* **Saem da máquina só** as buscas no DOU (termos para a Imprensa Nacional; `DOU_BUSCA={str(e['dou']).lower()}`) e,
-  se houver chave, as consultas aos cadastros de sanções (Portal da Transparência). Evite dados pessoais nas buscas.
+        return GUIA_USO + f"""
+## Informações técnicas
+* **Tudo local**: modelo de linguagem no Ollama (`{e['llm_url']}`, modelo `{e['modelo_padrao']}`), embeddings
+  `{e['embeddings'] or '-'}`, índice FAISS ({e['trechos']} trechos) + BM25 + ontologia RDF. `SIGILO={e['sigilo']}`.
+* **Saem da máquina só** as buscas no Diário Oficial (`DOU_BUSCA={str(e['dou']).lower()}`) e as consultas ao Portal
+  da Transparência (só com a chave cadastrada).
 * **Fonte da verdade = acervo indexado** (legislação do Planalto, Base de Conhecimento da CGU e documentos internos
-  ingeridos). A citação é anexada pelo sistema; sem evidência o assistente se abstém.
-* **Precisão entre procedimentos**: IPS, sindicância investigativa, patrimonial e acusatória, PAD ordinário e sumário,
-  PAR e TAC são conceitos distintos na ontologia; regra de um não é transposta para outro.
-* **Não é parecer jurídico** nem decisão administrativa. Vigência e redação devem ser conferidas no Planalto/DOU.
-* **LGPD**: CPF, NIT, NB e e-mail digitados são mascarados antes da busca. Não informe dados de investigados.
+  ingeridos). A citação é anexada pelo sistema, não escrita pelo modelo.
+* **Precisão entre procedimentos**: IPS, sindicâncias, PAD ordinário e sumário, PAR e TAC são conceitos distintos na
+  ontologia; a regra de um não é transposta para outro.
+"""
+
+
+GUIA_USO = """## Guia de uso
+
+O **CorregIA** ajuda a encontrar, na legislação e nos entendimentos da área correcional, a regra que se aplica a uma
+situação: prazos, ritos, competência, penalidades, prescrição, diferenças entre procedimentos. Ele **responde citando
+a fonte** (lei, decreto, portaria, nota técnica, manual) e avisa quando não encontra a resposta no acervo.
+
+**Ele não substitui a sua análise nem o parecer jurídico.** Use as respostas como ponto de partida e confira sempre a
+fonte citada no texto oficial antes de usar num documento.
+
+### Como perguntar
+* **Diga de qual procedimento se trata**: "sindicância acusatória", "PAD de rito sumário", "IPS", "PAR". As regras
+  mudam de um para outro, e o assistente responde só sobre o procedimento indicado.
+* **Uma dúvida por pergunta.** Em vez de "me fale tudo sobre PAD", pergunte "qual o prazo para concluir o PAD de rito
+  ordinário?" e, depois, "quem pode compor a comissão?".
+* **Use os termos da área**: indiciação, defesa escrita, relatório final, julgamento, prescrição, afastamento
+  preventivo, TAC.
+* Pode continuar a conversa: "e no rito sumário?", "qual artigo diz isso?". O assistente lembra do que foi dito.
+* Exemplos: "Qual o prazo de prescrição para infração punível com demissão?", "Qual a diferença entre sindicância
+  investigativa e acusatória?", "Quando cabe o termo de ajustamento de conduta?".
+
+### Como ler a resposta
+* Ao final vem a **fonte** (ex.: "Lei 8.112/1990, art. 142"). O painel **Detalhes da última resposta** mostra os
+  trechos consultados e o que o assistente fez para responder.
+* **"Não encontrei"** quer dizer que o acervo não tem a resposta. Isso é melhor do que uma resposta inventada:
+  reformule a pergunta ou consulte a área jurídica.
+* **Material de apoio** (manuais, guias, notas técnicas) explica e orienta; a regra vem da norma.
+* Se aparecer **revogado** ou **edição anterior**, o trecho vale só para fatos daquela época.
+
+### O que ele não faz
+* Não conhece os fatos do seu processo e não decide nada: não diz se alguém é culpado nem qual pena aplicar.
+* Pode errar ao resumir um trecho, mesmo achando o trecho certo. Por isso a fonte vem sempre junto.
+
+### Outras abas
+* **Diário Oficial**: busca publicações (portarias de demissão, suspensão, instauração, designação de comissão). A
+  seção 2 traz os atos de pessoal; a busca é feita um ano por vez. "Ler o texto aqui" mostra a página publicada.
+* **Procedimentos**: quadro com cada procedimento (investigativo ou acusatório, lei de regência) e atalhos para
+  perguntas de comparação.
+* **Transparência**: dados oficiais de servidores, remuneração, viagens e cadastros de sanções. Precisa da chave
+  cadastrada em Configurações. Na busca de servidor, informe o **órgão** (digite "INSS" e escolha na lista) ou o CPF.
+  A remuneração mais recente disponível é a de cerca de **3 meses atrás**.
+* **Configurações**: escolha do modelo de linguagem e chave do Portal da Transparência.
+
+### Conversas
+* Toda conversa fica **salva neste computador** (lista Conversas salvas). Clique para reabrir.
+* **Resumir conversa**: o assistente resume o que foi discutido. **Exportar**: o texto completo, para copiar ou baixar.
+* **Juntar conversas**: marque duas ou mais e junte numa só (as originais continuam salvas).
+* **Desfazer último turno** apaga a última pergunta e resposta. **Cancelar** (no topo ou ao lado do "pensando")
+  interrompe um pedido demorado; a tecla Esc também cancela.
+
+### Cuidados com dados
+* **Não digite dados pessoais de investigados no chat.** CPF e e-mail digitados são escondidos automaticamente, mas
+  o melhor é não usá-los: o assistente responde sobre regras, não sobre pessoas.
+* As conversas e o processamento ficam neste computador. Saem dele só as buscas no Diário Oficial e as consultas ao
+  Portal da Transparência; nelas, informe só o necessário para a apuração.
+
+### Acessibilidade
+* **A− / A+** no topo (ou Alt+Shift+− e Alt+Shift++) mudam o tamanho do texto; a página se reorganiza sem precisar
+  rolar para os lados. O botão ◐ liga o alto contraste. Em **Acessibilidade** há tema escuro, fonte de leitura fácil,
+  links sublinhados e menos animações.
+
+### Se algo der errado
+* **Resposta demorando**: na primeira pergunta o modelo é carregado na memória (até 1 minuto). Se demorar demais,
+  clique em **Cancelar** e tente de novo.
+* **Aviso "já há um pedido em andamento"**: aguarde o pedido anterior ou cancele-o; o app faz uma coisa de cada vez.
+* **Respostas fracas**: reformule com o nome do procedimento ou troque o modelo em Configurações (modelos maiores
+  respondem melhor, porém mais devagar).
 """

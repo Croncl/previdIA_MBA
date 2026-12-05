@@ -369,3 +369,22 @@ dialog h2 { margin-top: 0; }
 .aviso-flutuante.erro { border-left-color: var(--perigo); }
 .aviso-flutuante .fechar { padding: 0 .35rem; }
 .estreito .pedido-barra { order: -1; }
+
+/* conversas salvas: título com reticências (o completo aparece ao passar o mouse) */
+.lista-chats { grid-template-columns: minmax(0, 1fr); }
+.lista-chats li { min-width: 0; }
+.lista-chats .titulo-chat { display: block; flex: 1; min-width: 0; text-align: left; }
+.lista-chats .titulo-chat span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lista-chats input[type="checkbox"] { flex: none; }
+.acoes-chats { margin-bottom: .4rem; }
+#dlg-exportar { width: min(48rem, 94vw); }
+#dlg-exportar pre { max-height: 55vh; }
+
+.recomendacao { font-size: .85rem; padding: .5rem .65rem; border-radius: var(--raio-p); margin: .4rem 0;
+  border: 1px solid var(--borda); border-left-width: .25rem; background: var(--superficie-2); }
+.recomendacao.juntar { border-left-color: var(--ok); }
+.recomendacao.separar { border-left-color: #d97706; }
+.recomendacao.neutro { border-left-color: var(--primaria); }
+.sugestao-juncao { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .85rem;
+  padding: .3rem 0; border-bottom: 1px dashed var(--borda); }
+#juntar-sugestoes { margin-bottom: .4rem; }
