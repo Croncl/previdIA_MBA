@@ -215,9 +215,9 @@ def relacoes(norma):
     if GRAFO is None:
         return []
     rot = norma.split(" | ")[0]
-    return [[r["origem"], r["tipo"], r["alcance"] or "—", r["destino"], len(r["dispositivos"]) or r["n"],
-             "; ".join(r["dispositivos"][:40]) + (" …" if len(r["dispositivos"]) > 40 else "")]
-            for r in ontologia.relacoes_entre_normas(GRAFO) if not rot or rot in (r["origem"], r["destino"])][:200]
+    # uma linha por ARTIGO afetado: norma -> norma daria a impressão de revogação da norma inteira
+    return [[r["origem"], r["tipo"], r["alcance"] or "—", r["norma"], r["dispositivo"]]
+            for r in ontologia.relacoes_por_dispositivo(GRAFO, rot)][:400]
 
 
 def grafo_html(norma):
@@ -540,7 +540,7 @@ with gr.Blocks(title="PrevidIA — normativos do INSS", **({} if GR6 else {"them
             with gr.Tab("Ontologia"):
                 norma = gr.Dropdown([""] + NORMAS, value="", label="Filtrar por norma (grafo e tabela)")
                 grafo_int = gr.HTML(grafo_html(""), label="Relações entre normas (arraste, aproxime, passe o mouse)")
-                tab = gr.Dataframe(relacoes(""), headers=["origem", "relação", "alcance", "destino", "nº", "dispositivos afetados"], wrap=True)
+                tab = gr.Dataframe(relacoes(""), headers=["norma que altera", "relação", "alcance", "norma afetada", "dispositivo afetado"], wrap=True)
                 if (IMG / "ontologia.png").exists():
                     with gr.Accordion("Imagem estática (para slides)", open=False):
                         gr.Image(str(IMG / "ontologia.png"), label="Relações entre normas", height=520)

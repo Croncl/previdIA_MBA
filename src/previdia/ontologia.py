@@ -546,7 +546,7 @@ def grafo_networkx(g: Graph, so_corpus: bool = False):
         if r["origem"] == r["destino"]:
             continue
         G.add_edge(r["origem"], r["destino"], tipo=r["tipo"], peso=r["n"], alcance=r.get("alcance", ""),
-                   descricao=r.get("descricao", ""))
+                   descricao=r.get("descricao", ""), n_disp=len(r.get("dispositivos") or []))
     if so_corpus:
         rotulos_corpus = {str(l) for n, l in g.subject_objects(RDFS.label)
                           if (n, PREV.noCorpus, Literal(True)) in g}
@@ -606,26 +606,112 @@ CORES_RELACAO = {"altera": "#d97706", "revoga": "#dc2626", "inclui": "#2563eb", 
                  "disciplina": "#7c3aed", "cita": "#9ca3af"}
 
 
+def _artigo_de(disp: str) -> tuple[str, str]:
+    """"art. 16, inciso III" -> ("art. 16", "inciso III"); "art. 30 (inteiro)" -> ("art. 30", "inteiro")."""
+    m = re.match(r"(art\.\s*[\w.~-]+?)(?:\s*\((inteiro)\))?(?:,\s*(.+))?$", disp or "")
+    if not m:
+        return (disp or "dispositivo não identificado"), ""
+    return m.group(1), m.group(2) or m.group(3) or ""
+
+
+def relacoes_por_dispositivo(g: Graph, rotulo: str = "") -> list[dict]:
+    """Uma linha por ARTIGO afetado (altera/revoga/inclui/examina), com as partes do artigo (caput, §, inciso...).
+    Revogação da norma toda aparece como "norma inteira"; citação/regulamentação fica norma -> norma.
+    É o que a aba Ontologia exibe: o dispositivo afetado, não a norma inteira (que sugere revogação total)."""
+    saida = []
+    for r in relacoes_entre_normas(g):
+        if rotulo and rotulo not in (r["origem"], r["destino"]):
+            continue
+        base = {"origem": r["origem"], "tipo": r["tipo"], "alcance": r.get("alcance", ""), "norma": r["destino"],
+                "descricao": r["descricao"]}
+        if r["tipo"] not in ALTERACOES or not r["dispositivos"]:
+            inteira = r["tipo"] == "revoga" and r.get("alcance") == "integral"
+            saida.append({**base, "artigo": "", "partes": [],
+                          "dispositivo": "norma inteira" if inteira else "— (relação entre normas)"})
+            continue
+        grupos: dict[str, list[str]] = {}
+        for d in r["dispositivos"]:
+            art, parte = _artigo_de(d)
+            grupos.setdefault(art, [])
+            if parte and parte not in grupos[art]:
+                grupos[art].append(parte)
+        for art, partes in grupos.items():
+            if "inteiro" in partes:
+                txt = f"{art} (artigo inteiro)"
+            elif partes:
+                txt = f"{art}: {'; '.join(partes)}"
+            else:
+                txt = art
+            saida.append({**base, "artigo": art, "partes": partes, "dispositivo": txt})
+    return saida
+
+
 def html_interativo(g: Graph, so_corpus: bool = False, max_nos: int = 60, filtro: str = "",
                     altura: str = "600px") -> str | None:
-    """Grafo navegável (pyvis/vis-network) das relações entre normas. JS embutido no HTML (cdn_resources=in_line):
-    abre sem internet. `filtro` = rótulo de uma norma: mostra só ela e as vizinhas."""
+    """Grafo navegável (pyvis/vis-network). JS embutido no HTML (cdn_resources=in_line): abre sem internet.
+    Sem filtro: visão geral norma -> norma, com a seta dizendo o alcance ("revoga 12 dispositivos (parcial)").
+    Com `filtro` (rótulo de uma norma): alterações e revogações ligam a norma alteradora aos ARTIGOS afetados
+    (nó por artigo, com as partes: caput, §, inciso), não à norma inteira; citação/regulamentação ficam norma -> norma."""
     from pyvis.network import Network
 
+    net = Network(height=altura, width="100%", directed=True, cdn_resources="in_line", notebook=False)
+    net.barnes_hut(gravity=-6000, spring_length=160)
+    if filtro:
+        linhas = relacoes_por_dispositivo(g, filtro)
+        if not linhas:
+            return None
+        n_art = 0
+        nos = set()
+
+        def no(nome, **kw):
+            if nome not in nos:
+                nos.add(nome)
+                net.add_node(nome, **kw)
+
+        for r in linhas:
+            if r["origem"] == r["norma"] and not r["artigo"]:
+                continue
+            cor = CORES_RELACAO.get(r["tipo"], "#9ca3af")
+            no(r["origem"], label=r["origem"], color="#f59e0b" if r["origem"] == filtro else "#cbd5e1", size=18,
+               title=r["origem"])
+            if not r["artigo"]:  # norma inteira (revogação integral) ou citação/regulamentação
+                no(r["norma"], label=r["norma"], color="#f59e0b" if r["norma"] == filtro else "#cbd5e1", size=18,
+                   title=r["norma"])
+                rot = "revoga INTEGRALMENTE" if r["dispositivo"] == "norma inteira" else r["tipo"]
+                net.add_edge(r["origem"], r["norma"], label=rot, title=r["descricao"], color=cor,
+                             width=3 if r["dispositivo"] == "norma inteira" else 1)
+                continue
+            if n_art >= max_nos:
+                continue
+            id_art = f"{r['norma']} · {r['artigo']}"
+            if id_art not in nos:
+                n_art += 1
+                no(id_art, label=f"{r['artigo']}\n({r['norma']})", shape="box", color="#e0e7ff", size=12,
+                   title=f"{r['norma']}, {r['artigo']}")
+            partes = "; ".join(r["partes"]) if r["partes"] else ""
+            curto = partes if len(partes) <= 40 else partes[:38] + "…"
+            net.add_edge(r["origem"], id_art, color=cor, width=1.5,
+                         label=f"{r['tipo']}" + (f": {curto}" if curto and curto != "inteiro" else ""),
+                         title=f"{r['origem']} {r['tipo']} {r['norma']}, {r['dispositivo']}")
+        if n_art >= max_nos:
+            net.add_node("…", label=f"(mais artigos: veja a tabela)", shape="text")
+        return net.generate_html(notebook=False)
+
     G = grafo_networkx(g, so_corpus)
-    if filtro and filtro in G:
-        G = G.subgraph({filtro} | set(G.predecessors(filtro)) | set(G.successors(filtro))).copy()
     if G.number_of_nodes() == 0:
         return None
     grau = dict(G.degree(weight="peso"))
     G = G.subgraph(sorted(grau, key=lambda n: -grau[n])[:max_nos]).copy()
-    net = Network(height=altura, width="100%", directed=True, cdn_resources="in_line", notebook=False)
-    net.barnes_hut(gravity=-6000, spring_length=160)
     for n in G:
         net.add_node(n, label=n, title=f"{n} · grau ponderado {grau[n]}", size=min(30, 10 + 4 * math.log1p(grau[n])),  # log + teto: hubs com centenas de dispositivos não dominam
-                     color="#f59e0b" if n == filtro else "#cbd5e1")
+                     color="#cbd5e1")
     for u, v, d in G.edges(data=True):
-        rot = f"{d['tipo']} ({d['alcance']})" if d.get("alcance") else d["tipo"]
+        if d["tipo"] in ALTERACOES and d.get("alcance") == "integral":
+            rot = f"{d['tipo']} INTEGRALMENTE"
+        elif d["tipo"] in ALTERACOES:
+            rot = f"{d['tipo']} {d.get('n_disp') or d['peso']} dispositivo(s)" + (" (parcial)" if d["tipo"] == "revoga" else "")
+        else:
+            rot = d["tipo"]
         net.add_edge(u, v, title=d.get("descricao") or f"{d['tipo']} ({d['peso']})", label=rot,
                      color=CORES_RELACAO.get(d["tipo"], "#9ca3af"), width=0.6 + min(d["peso"], 30) ** 0.5)
     return net.generate_html(notebook=False)
