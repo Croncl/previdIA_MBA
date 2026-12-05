@@ -342,3 +342,11 @@ dialog h2 { margin-top: 0; }
 .registro .rem .cartao { box-shadow: none; background: var(--superficie-2); }
 .passos { padding-left: 1.25rem; }
 .passos li { margin: .3rem 0; }
+
+.lista-modelos { display: grid; gap: .4rem; }
+.opcao-modelo { display: flex; gap: .6rem; align-items: flex-start; font-weight: normal; padding: .55rem .75rem;
+  border: 1px solid var(--borda); border-radius: var(--raio-p); background: var(--superficie-2); cursor: pointer; margin: 0; }
+.opcao-modelo:has(input:checked) { border-color: var(--primaria); background: var(--primaria-suave); }
+.opcao-modelo.desabilitada { opacity: .6; cursor: not-allowed; }
+.opcao-modelo input { margin-top: .3rem; }
+.etiqueta.ok { background: var(--destaque-suave); color: var(--destaque); }

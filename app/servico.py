@@ -55,12 +55,65 @@ class Servico:
                                 "scripts/baixar_cgu.py, scripts/baixar_corpus.py e scripts/construir_indice.py.")
         self.llm = LLMLocal()
         self.online = self.llm.disponivel()
-        modelos = [m["nome"] for m in self.llm.modelos() if not LLMLocal.eh_embedding(m)] if self.online else []
-        self.modelos = modelos or [CFG.llm_modelo]
+        self._catalogo = self._ler_catalogo() if self.online else []
+        # o agente precisa de modelo com suporte a ferramentas (tools); os demais ficam fora da escolha
+        self.modelos = [m["nome"] for m in self._catalogo if m["tools"]] or [CFG.llm_modelo]
+        atual = os.environ.get("LLM_MODEL") or CFG.llm_modelo
+        self.modelo_atual = atual if atual in self.modelos else self.modelos[0]
+        self.carregando = ""
+        if self.online:
+            self.aquecer(self.modelo_atual)
+
+    def _ler_catalogo(self) -> list[dict]:
+        saida = []
+        for m in self.llm.modelos():
+            if LLMLocal.eh_embedding(m):
+                continue
+            try:
+                caps = self.llm.info(m["nome"]).get("capacidades", [])
+            except Exception:
+                caps = []
+            saida.append({"nome": m["nome"], "gb": m["gb"], "parametros": m.get("parametros") or "",
+                          "tools": "tools" in caps, "thinking": "thinking" in caps})
+        return saida
+
+    # ------------------------------------------------------------ modelo de linguagem (um só, em Configurações)
+    def aquecer(self, modelo: str) -> None:
+        """Carrega o modelo no Ollama em segundo plano (keep_alive 30 min): a 1ª pergunta não espera o carregamento."""
+        import requests
+
+        def tarefa():
+            self.carregando = modelo
+            try:
+                requests.post(f"{CFG.llm_url}/api/generate", json={"model": modelo, "prompt": "", "keep_alive": "30m"},
+                              timeout=600)
+            except requests.RequestException:
+                pass
+            finally:
+                if self.carregando == modelo:
+                    self.carregando = ""
+
+        threading.Thread(target=tarefa, daemon=True).start()
+
+    def info_modelos(self) -> dict:
+        carregados = self.llm.carregados() if self.online else []
+        return {"atual": self.modelo_atual, "carregando": self.carregando, "carregados": carregados,
+                "modelos": self._catalogo}
+
+    def definir_modelo(self, modelo: str) -> dict:
+        if modelo not in self.modelos:
+            raise ValueError(f"modelo indisponível ou sem suporte a ferramentas: {modelo!r}")
+        from previdia.config import gravar_env
+        gravar_env("LLM_MODEL", modelo)
+        anterior, self.modelo_atual = self.modelo_atual, modelo
+        if anterior != modelo and anterior in self.llm.carregados():
+            self.llm.descarregar(anterior)  # GPU integrada: libera a RAM do modelo anterior
+        self.aquecer(modelo)
+        return self.info_modelos()
 
     def estado(self) -> dict:
         return {"online": self.online, "modelos": self.modelos,
-                "modelo_padrao": CFG.llm_modelo if CFG.llm_modelo in self.modelos else self.modelos[0],
+                "modelo_padrao": self.modelo_atual, "modelo_carregando": self.carregando,
                 "trechos": self.rag.buscador.indice.ntotal if self.rag else 0, "erro_indice": self.erro_indice,
                 "dou": CFG.dou_busca, "transparencia": transparencia.disponivel(),
                 "transparencia_chave": transparencia.chave_mascarada(), "web": CFG.web_liberada,
@@ -108,7 +161,7 @@ class Servico:
             raise ValueError("mensagem vazia")
         if not self.online:
             raise RuntimeError("O servidor de modelos (Ollama) está fora do ar.")
-        e = self._obter(chat_id, modelo or self.estado()["modelo_padrao"])
+        e = self._obter(chat_id, modelo or self.modelo_atual)
         with e["trava"]:
             d = agente.conversar_detalhado(e["grafo"], msg, e["thread"])
             exp = agente.exportar(e["grafo"], e["thread"])
@@ -155,7 +208,7 @@ class Servico:
         self._exigir_indice()
         with self.trava_indice:
             rag = self.rag
-            rag.llm = LLMLocal(modelo or self.estado()["modelo_padrao"]) if self.online else None
+            rag.llm = LLMLocal(modelo or self.modelo_atual) if self.online else None
             rag.estilo, rag.modo_busca = estilo, modo
             limiar_salvo = rag.limiar
             if not usar_limiar:

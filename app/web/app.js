@@ -136,9 +136,8 @@ async function carregarEstado() {
     st.className = "status " + (e.online && !e.erro_indice ? "ok" : "erro");
     $("#status-texto").textContent = e.erro_indice ? "índice não construído"
       : (e.online ? `${e.trechos.toLocaleString("pt-BR")} trechos · modelos on-line` : "Ollama fora do ar (só busca)");
-    for (const sel of ["#modelo-chat", "#rag-modelo"]) {
-      $(sel).innerHTML = e.modelos.map((m) => `<option ${m === e.modelo_padrao ? "selected" : ""}>${esc(m)}</option>`).join("");
-    }
+    $("#rag-modelo").innerHTML = e.modelos.map((m) => `<option ${m === e.modelo_padrao ? "selected" : ""}>${esc(m)}</option>`).join("");
+    $("#modelo-atual").textContent = e.modelo_padrao + (e.modelo_carregando === e.modelo_padrao ? " (carregando…)" : "");
     $("#av-modelos").innerHTML = e.modelos.map((m) => `<label class="checagem"><input type="checkbox" value="${esc(m)}" ${m === e.modelo_padrao ? "checked" : ""}> ${esc(m)}</label>`).join("");
     $("#rag-k").value = e.k; $("#rag-temp").value = e.temperatura; $("#rag-max").value = e.max_tokens;
     for (const id of ["rag-k", "rag-temp", "rag-max"]) { const i = $("#" + id); $(`#${id}-v`).textContent = i.value; i.oninput = () => { $(`#${id}-v`).textContent = i.value; }; }
@@ -236,7 +235,7 @@ async function enviarPergunta(e) {
   const t0 = Date.now(), relogio = setInterval(() => { const s = $("#seg"); if (s) s.textContent = Math.round((Date.now() - t0) / 1000); }, 1000);
   ocupado($("#enviar"), true, "Respondendo…");
   try {
-    const r = await api("/api/conversar", { json: { msg, chat_id: ESTADO.chatId, modelo: $("#modelo-chat").value } });
+    const r = await api("/api/conversar", { json: { msg, chat_id: ESTADO.chatId } });
     ESTADO.chatId = r.chat_id;
     desenharMensagens(r.mensagens);
     desenharDetalhes(r.detalhes);
@@ -392,7 +391,32 @@ function iniciarTransparencia() {
     }
   };
 }
+async function carregarModelos() {
+  try {
+    const d = await api("/api/config/modelos");
+    const gb = (m) => (m.gb ? `${m.gb} GB` : "");
+    $("#cfg-modelos").innerHTML = d.modelos.map((m) => {
+      const estado = d.carregando === m.nome ? '<span class="etiqueta">carregando…</span>'
+        : d.carregados.includes(m.nome) ? '<span class="etiqueta ok">na memória</span>' : "";
+      const fora = m.tools ? "" : ' <span class="ajuda">— sem suporte a ferramentas (não serve para o assistente)</span>';
+      return `<label class="opcao-modelo${m.tools ? "" : " desabilitada"}"><input type="radio" name="modelo" value="${esc(m.nome)}"
+        ${m.nome === d.atual ? "checked" : ""} ${m.tools ? "" : "disabled"}>
+        <span><strong>${esc(m.nome)}</strong> <span class="ajuda">${esc(m.parametros || "")} · ${gb(m)}</span> ${estado}${fora}</span></label>`;
+    }).join("");
+    $("#modelo-atual").textContent = d.atual + (d.carregando === d.atual ? " (carregando…)" : "");
+    $("#cfg-modelo-estado").textContent = `Em uso: ${d.atual}` + (d.carregando ? ` · carregando ${d.carregando}…` : "");
+    if (d.carregando) setTimeout(carregarModelos, 4000);
+  } catch (e) { $("#cfg-modelos").innerHTML = `<p class="erro">${esc(e.message)}</p>`; }
+}
 function iniciarConfig() {
+  $("#ir-modelo").onclick = () => $("#aba-config").click();
+  $("#aba-config").addEventListener("click", carregarModelos);
+  $("#cfg-usar-modelo").onclick = async () => {
+    const m = ($$('#cfg-modelos input[name="modelo"]:checked')[0] || {}).value;
+    if (!m) return;
+    try { await api("/api/config/modelo", { json: { modelo: m } }); carregarModelos(); }
+    catch (err) { $("#cfg-modelo-estado").innerHTML = `<span class="erro">${esc(err.message)}</span>`; }
+  };
   const msg = (t, erro) => { $("#cfg-estado").innerHTML = erro ? `<span class="erro">${esc(t)}</span>` : esc(t); };
   $("#form-chave").addEventListener("submit", async (e) => {
     e.preventDefault();

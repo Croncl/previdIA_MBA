@@ -54,3 +54,18 @@ def test_config_so_da_propria_maquina(cliente, monkeypatch):
     assert r.status_code == 200 and gravadas == ["abc123def456"]     # TestClient = máquina local
     externo = TestClient(web_app.app, client=("192.168.0.50", 5000))
     assert externo.post("/api/config/transparencia", json={"chave": "x" * 12}).status_code == 403
+
+
+def test_modelo_so_com_ferramentas_e_so_da_propria_maquina(cliente, monkeypatch):
+    s = web_app.srv()
+    monkeypatch.setattr(s, "modelos", ["gemma4:12b"])
+    monkeypatch.setattr(s, "aquecer", lambda m: None)
+    monkeypatch.setattr(s.llm, "descarregar", lambda m=None: None)   # o teste não mexe nos modelos do Ollama
+    monkeypatch.setattr(s.llm, "carregados", lambda: [])
+    gravados = []
+    monkeypatch.setattr("previdia.config.gravar_env", lambda k, v, env=None: gravados.append((k, v)))
+    assert cliente.post("/api/config/modelo", json={"modelo": "phi3:mini"}).status_code == 400   # sem tools
+    externo = TestClient(web_app.app, client=("192.168.0.50", 5000))
+    assert externo.post("/api/config/modelo", json={"modelo": "gemma4:12b"}).status_code == 403
+    r = cliente.post("/api/config/modelo", json={"modelo": "gemma4:12b"})
+    assert r.status_code == 200 and r.json()["atual"] == "gemma4:12b" and gravados == [("LLM_MODEL", "gemma4:12b")]

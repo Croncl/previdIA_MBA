@@ -68,13 +68,13 @@ entram como camada histórica: ficam fora da busca normal e são usados só quan
 ## Instalação
 
 Requisitos: 16 GB de RAM, cerca de 10 GB livres para o acervo e o índice, e o [Ollama](https://ollama.com) com os
-modelos `bge-m3` (embeddings) e um LLM com suporte a ferramentas (padrão: `gemma4:12b`).
+modelos `bge-m3` (embeddings) e um LLM com suporte a ferramentas (padrão: `qwen3.5:4b`; alternativas: `gemma4:12b`, `qwen3.5:9b`).
 
 ### Linux / WSL (sem container)
 ```bash
 git clone -b correicional https://github.com/Croncl/previdIA_MBA.git corregia && cd corregia
 make venv                                              # Python 3.11–3.13
-ollama pull bge-m3 && ollama pull gemma4:12b
+ollama pull bge-m3 && ollama pull qwen3.5:4b
 sudo apt install tesseract-ocr tesseract-ocr-por       # OCR de PDF escaneado (opcional, recomendado)
 .venv/bin/python scripts/baixar_cgu.py                 # Base de Conhecimento da CGU (~720 MB)
 .venv/bin/python scripts/baixar_corpus.py              # legislação do Planalto + extração dos textos
@@ -143,7 +143,7 @@ pelo teclado (abas com setas, atalho "pular para o conteúdo"). As preferências
 
 | Chave | Padrão | Para quê |
 |---|---|---|
-| `LLM_MODEL` | `gemma4:12b` | modelo do Ollama usado nas respostas |
+| `LLM_MODEL` | `qwen3.5:4b` | modelo do Ollama usado nas respostas (troque pela aba Configurações) |
 | `RAG_EMB_MODEL` | `ollama:bge-m3` | embeddings |
 | `DIR_DADOS` / `DIR_INDICE` / `DIR_RESULTADOS` | `data_corr` / `index_corr` / `results_corr` | pastas deste branch (o `main` usa `data`, `index`, `results`; os dois convivem) |
 | `DOU_BUSCA` | `true` | busca no DOU |

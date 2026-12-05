@@ -190,6 +190,24 @@ def _so_local(request: Request):
     raise HTTPException(403, "configuração só pode ser alterada na própria máquina")
 
 
+class Modelo(BaseModel):
+    modelo: str
+
+
+@app.get("/api/config/modelos")
+def modelos():
+    return srv().info_modelos()
+
+
+@app.post("/api/config/modelo")
+def definir_modelo(m: Modelo, request: Request):
+    _so_local(request)
+    try:
+        return srv().definir_modelo(m.modelo)
+    except Exception as e:
+        _erro(e)
+
+
 class Chave(BaseModel):
     chave: str = ""
 

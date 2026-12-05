@@ -47,7 +47,7 @@ def _env(nome: str, padrao: str) -> str:
 class Config:
     # LLM (Ollama, API nativa)
     llm_url: str = field(default_factory=lambda: _env("LLM_BASE_URL", "http://127.0.0.1:11434"))
-    llm_modelo: str = field(default_factory=lambda: _env("LLM_MODEL", "gemma4:12b"))
+    llm_modelo: str = field(default_factory=lambda: _env("LLM_MODEL", "qwen3.5:4b"))
     llm_reserva: str = field(default_factory=lambda: _env("LLM_MODEL_RESERVA", "qwen3.5:9b-mtp-q8_0"))
     llm_num_ctx: int = field(default_factory=lambda: int(_env("LLM_NUM_CTX", "8192")))
     llm_temperatura: float = field(default_factory=lambda: float(_env("LLM_TEMPERATURE", "0.1")))
@@ -140,6 +140,23 @@ def validar_sigilo(cfg: Config) -> None:
     """Falha fechada: em modo sigiloso, recusa LLM fora da máquina/rede privada."""
     if cfg.sigilo == "sigiloso" and not endpoint_local(cfg.llm_url):
         raise PermissionError(f"SIGILO=sigiloso: endpoint externo recusado ({cfg.llm_url}).")
+
+
+def gravar_env(chave: str, valor: str, env: Path | None = None) -> Path:
+    """Grava/troca CHAVE=valor no .env local (cria a partir do .env.example) e aplica no processo. Permissão 600."""
+    env = env or RAIZ / ".env"
+    if not env.exists():
+        exemplo = RAIZ / ".env.example"
+        env.write_text(exemplo.read_text(encoding="utf-8") if exemplo.exists() else "", encoding="utf-8")
+    linhas = [ln for ln in env.read_text(encoding="utf-8").splitlines() if not ln.strip().startswith(f"{chave}=")]
+    linhas.append(f"{chave}={valor}")
+    env.write_text("\n".join(linhas) + "\n", encoding="utf-8")
+    try:
+        env.chmod(0o600)
+    except OSError:
+        pass
+    os.environ[chave] = valor
+    return env
 
 
 CFG = Config()

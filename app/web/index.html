@@ -68,7 +68,8 @@
             <button type="button" class="pequeno fantasma" id="desfazer" title="Remove a última pergunta e resposta">↶ Desfazer último turno</button>
             <button type="button" class="pequeno" id="ver-lateral" aria-expanded="false" aria-controls="lateral">Detalhes e conversas</button>
             <span class="espaco"></span>
-            <span class="seletor-modelo"><label for="modelo-chat">Modelo</label><select id="modelo-chat"></select></span>
+            <span class="seletor-modelo ajuda">Modelo: <strong id="modelo-atual">…</strong>
+              <button type="button" class="pequeno fantasma" id="ir-modelo">alterar</button></span>
           </div>
         </form>
       </div>
@@ -315,6 +316,19 @@
     <div class="limite">
       <div class="cabecalho-painel"><h2>Configurações</h2>
         <p class="ajuda">Ficam no arquivo <code>.env</code> desta máquina (fora do Git). Nada é enviado a terceiros.</p></div>
+      <section class="cartao" aria-labelledby="t-cfg-modelo">
+        <h3 id="t-cfg-modelo">Modelo de linguagem</h3>
+        <p class="ajuda">Um modelo para todas as conversas. Trocar de modelo leva de 10 s a 1 min (o Ollama descarrega
+          um e carrega o outro; com GPU integrada, o modelo ocupa a memória RAM). O modelo escolhido é carregado em
+          segundo plano, para a primeira pergunta não esperar. Só aparecem habilitados os modelos com suporte a
+          ferramentas (o assistente consulta a legislação, o DOU e a Transparência por ferramentas). Padrão:
+          <strong>qwen3.5:4b</strong> (leve e rápido; cerca de 3 GB). Para respostas mais elaboradas, ao custo de mais
+          memória e tempo: <strong>gemma4:12b</strong> ou <strong>qwen3.5:9b</strong>. Para comparar modelos numa consulta isolada,
+          use Avançado › Consulta (RAG).</p>
+        <div id="cfg-modelos" class="lista-modelos" role="radiogroup" aria-label="Modelos disponíveis"></div>
+        <div class="acoes" style="margin-top:.75rem"><button class="primario" type="button" id="cfg-usar-modelo">Usar o modelo selecionado</button>
+          <span id="cfg-modelo-estado" class="ajuda" role="status"></span></div>
+      </section>
       <section class="cartao" aria-labelledby="t-cfg-transp">
         <h3 id="t-cfg-transp">Chave da API do Portal da Transparência</h3>
         <ol class="passos">
@@ -338,7 +352,7 @@
         <h3 id="t-cfg-outros">Outras opções (editar o .env e reiniciar)</h3>
         <ul class="ajuda">
           <li><code>DOU_BUSCA=false</code> desliga a busca no Diário Oficial (os termos saem da máquina).</li>
-          <li><code>LLM_MODEL</code>: modelo padrão do Ollama · <code>OCR_PDF=false</code> desliga o OCR de PDF escaneado.</li>
+          <li><code>OCR_PDF=false</code> desliga o OCR de PDF escaneado.</li>
           <li><code>WEB_PORTA</code>: porta da interface (padrão 7861).</li>
         </ul>
       </section>

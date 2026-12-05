@@ -139,19 +139,8 @@ def salvar_chave(valor: str, env: Path | None = None) -> None:
     valor = (valor or "").strip()
     if valor and not re.fullmatch(r"[A-Za-z0-9_\-]{8,128}", valor):
         raise ValueError("chave em formato inesperado (esperado: letras e números, sem espaços)")
-    env = env or RAIZ / ".env"
-    if not env.exists():
-        exemplo = RAIZ / ".env.example"
-        env.write_text(exemplo.read_text(encoding="utf-8") if exemplo.exists() else "", encoding="utf-8")
-    linhas = [ln for ln in env.read_text(encoding="utf-8").splitlines()
-              if not ln.strip().startswith("TRANSPARENCIA_API_KEY=")]
-    linhas.append(f"TRANSPARENCIA_API_KEY={valor}")
-    env.write_text("\n".join(linhas) + "\n", encoding="utf-8")
-    try:
-        env.chmod(0o600)  # só o dono lê
-    except OSError:
-        pass
-    os.environ["TRANSPARENCIA_API_KEY"] = valor
+    from .config import gravar_env
+    gravar_env("TRANSPARENCIA_API_KEY", valor, env)
 
 
 # ---------------------------------------------------------------- consulta
