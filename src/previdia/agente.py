@@ -21,6 +21,7 @@ O agente exige modelo com capacidade "tools" (conferir com LLMLocal.info()).
 from __future__ import annotations
 
 import re
+import uuid
 from typing import Annotated, TypedDict
 
 from . import ferramentas as F
@@ -84,13 +85,18 @@ PAR, TAC) para servidores de corregedoria. Responda em português, até 6 frases
 - Use SOMENTE o que as ferramentas devolveram NESTE turno. Nunca invente artigo, número, prazo ou data.
 - O resumo da conversa é só contexto: não é fonte; consulte de novo para afirmar algo.
 - Se uma ferramenta der erro ou vier vazia, diga que não encontrou; não preencha lacunas.
+- Se os trechos não tratam do que foi perguntado, diga em 1 ou 2 frases que não encontrou no acervo: não liste
+  trechos sem relação nem especule sobre o que a sigla ou o termo poderia ser.
 - Não escreva a fonte: o sistema anexa. Sem evidência, responda exatamente: NAO_ENCONTREI
 - Saudações: 1 frase, sem ferramenta."""
 
 PROMPT_WEB = """- Só se consultar_normas não achar nada: buscar_web com 2 a 4 palavras-chave; para ler uma página
   citada (ou URL dada pelo usuário), buscar_url. Snippets da web não são confirmação: diga que é fonte não oficial."""
 
-PROMPT_FORCAR = "\nATENÇÃO: você DEVE chamar consultar_normas agora, antes de responder."
+# "Lei 14.230 alterou a Lei 8.429 em quê?", "o que mudou na Lei 8.112 com a Lei 9.527", "foi revogado?"
+RX_PERGUNTA_ALTERACAO = re.compile(r"\b(alter|revog|modific|mud[aoe]|acrescent|nova\s+reda|reform)", re.IGNORECASE)
+
+PROMPT_FORCAR ="\nATENÇÃO: você DEVE chamar consultar_normas agora, antes de responder."
 
 PROMPT_RESUMIR_TRECHO = ("Resuma o trecho abaixo em até 3 tópicos curtos (no máximo 20 palavras cada), começando "
                          "cada um com '- '. Use só o que está no trecho; não acrescente número, prazo ou artigo que "
@@ -142,10 +148,14 @@ def criar_ferramentas(buscador, grafo=None, k: int = 4, modelo=None, web: bool |
         return F.historico_artigo(grafo, norma_id, artigo)
 
     @tool
-    def relacoes_norma(norma_id: str) -> str:
+    def relacoes_norma(norma_id: str, outra_norma_id: str = "") -> str:
         """Relações de uma norma (regulamenta, altera, revoga, inclui, cita) extraídas com evidência literal.
-        Cada linha diz o alcance (revogação PARCIAL x INTEGRAL) e quais dispositivos foram afetados."""
-        return F.relacoes_norma(grafo, norma_id)
+        Cada linha diz o alcance (revogação PARCIAL x INTEGRAL) e quais dispositivos foram afetados.
+        outra_norma_id: só as relações entre as duas (ex.: norma_id='LEI-14230-2021', outra_norma_id='LEI-8429-1992')."""
+        return F.relacoes_norma(grafo, norma_id, outra_norma_id)
+
+    # usado pelo grafo para chamar a ontologia sozinho em pergunta de alteração (o modelo pequeno não chamava)
+    relacoes_norma.metadata = {"normas_mencionadas": lambda texto: F.normas_mencionadas(grafo, texto)}
 
     @tool
     def quadro_procedimentos() -> str:
@@ -300,40 +310,106 @@ def criar_modelo(modelo: str, url: str, temperatura: float = 0.1, max_tokens: in
 
 RX_ART_CITADO = re.compile(r"\barts?\.?\s*(\d+[º°]?(?:-[A-Z])?)(?:\s*(?:a|e|,)\s*(\d+[º°]?(?:-[A-Z])?))?",
                            re.IGNORECASE)
+# número de norma perto da menção ao artigo ("Lei 8.112/90, art. 133" ou "art. 25 da Lei 8.213"): 8.112 -> 8112
+RX_NUM_NORMA = re.compile(r"\b(\d{1,2}\.\d{3}|\d{2,5})(?:/\d{2,4})?\b")
+# abstenção escrita com outras palavras (o modelo nem sempre usa NAO_ENCONTREI): sem fonte anexada
+RX_ABSTENCAO = re.compile(
+    r"\bn[ãa]o\s+(?:localizei|encontrei|identifiquei|h[áa]\s+(?:informa[çc]|evid[êe]nci|registro|men[çc][ãa]o|"
+    r"previs[ãa]o\s+(?:expressa\s+)?(?:sobre|para|de)\s+(?:essa|esta|esse|este|a\s+sigla))|tenho\s+informa[çc]|"
+    r"(?:foi|[ée])\s+poss[íi]vel\s+(?:localizar|encontrar|identificar))|\bsem\s+evid[êe]ncia", re.IGNORECASE)
+POR_EXTENSO = {"cinco": "5", "dez": "10", "quinze": "15", "vinte": "20", "trinta": "30", "quarenta": "40",
+               "quarenta e cinco": "45", "cinquenta": "50", "sessenta": "60", "noventa": "90",
+               "cento e vinte": "120", "cento e quarenta": "140", "cento e oitenta": "180"}
+
+
+def abstencao(resposta: str) -> bool:
+    """A 1ª frase diz que não encontrou/não há informação: é abstenção, mesmo sem a palavra NAO_ENCONTREI."""
+    primeira = re.split(r"(?<=[.!?])\s+", (resposta or "").strip(), maxsplit=1)[0]
+    return bool(RX_ABSTENCAO.search(primeira))
+
+
+def _numeros(texto: str) -> set[str]:
+    """Números de prazo/quantidade (sem anos nem números de norma): '30 (trinta) dias' e 'trinta dias' -> {'30'}."""
+    t = (texto or "").lower()
+    for ext in sorted(POR_EXTENSO, key=len, reverse=True):
+        t = re.sub(rf"\b{ext}\b", POR_EXTENSO[ext], t)
+    t = re.sub(r"\d{1,2}\.\d{3}|\b(?:19|20)\d{2}\b", " ", t)  # 8.112, 1990: não são prazo
+    t = re.sub(r"(?:arts?\.?|§+|incisos?|itens?|n[º°o]\.?)\s*\d+(?:\s*(?:a|e|,)\s*\d+)*", " ", t)  # nem dispositivo
+    return set(re.findall(r"\b\d{1,3}\b", t))
+
+
+def _nota(resposta: str, art: dict, alvo: set[str], nums: set[str]) -> float:
+    """Quanto o trecho sustenta a resposta: palavras em comum normalizadas pelo tamanho do trecho (trecho longo não
+    ganha só por ser longo) + peso forte para os números de prazo/quantidade que a resposta afirma."""
+    toks = set(tokenizar(art.get("texto", "")))
+    if not toks:
+        return 0.0
+    return len(alvo & toks) / len(toks) ** 0.5 + 1.5 * len(nums & _numeros(art.get("texto", "")))
+
+
+def _mencoes(resposta: str) -> dict[str, set[str]]:
+    """{artigo: números de norma mencionados junto} — 'Lei 8.112/90, art. 133' -> {'133': {'8112'}}."""
+    out: dict[str, set[str]] = {}
+    texto = resposta or ""
+    for m in RX_ART_CITADO.finditer(texto):
+        a, b = (x.rstrip("º°").upper() if x else None for x in m.groups())
+        arts = {a}
+        if b and a.isdigit() and b.isdigit() and 0 < int(b) - int(a) <= 20 and " a " in m.group(0).lower():
+            arts.update(str(n) for n in range(int(a), int(b) + 1))
+        elif b:
+            arts.add(b)
+        # só o pedaço da mesma citação: corta no ';' anterior ou no fim da frase anterior
+        perto = re.split(r";|[.!?]\s+(?=[A-ZÁÉÍÓÚ])", texto[max(0, m.start() - 45):m.start()])[-1]
+        depois = re.match(r"\s*,?\s*(?:d[aoe]s?|na|no)\s+[^;\n]{0,30}", texto[m.end():])
+        normas = {x.replace(".", "") for x in RX_NUM_NORMA.findall(perto + " " + (depois.group(0) if depois else ""))
+                  if len(x.replace(".", "")) >= 3}
+        for x in arts:
+            out.setdefault(x, set()).update(normas)
+    return out
+
+
+def _da_norma(art: dict, normas: set[str]) -> bool:
+    nid = re.sub(r"\D", "-", str(art.get("norma_id") or ""))
+    return not normas or not nid.strip("-") or any(f"-{n}-" in f"-{nid}-" for n in normas)
 
 
 def citadas(resposta: str, artefatos: list[dict], max_n: int = 3) -> list[dict]:
     """Trechos que a resposta cita: artigos mencionados no texto ("art. 25", "arts. 201 a 205"), na ordem da
-    busca; sem menção, o de maior sobreposição de palavras. Antes só o de maior sobreposição entrava, e a fonte
-    podia divergir do artigo citado na resposta."""
+    busca, e da norma mencionada junto quando houver ("Lei 8.112, art. 133" não pega o art. 133 de outra norma).
+    Sem menção: os trechos que mais sustentam a resposta (`_nota`: números de prazo + palavras em comum
+    normalizadas), até 2 quando a resposta se apoia em dois trechos (ex.: prazo da sindicância e prazo do PAD)."""
     if not artefatos:
         return []
     # material orientativo não é fonte (D-50): no lugar dele, os artigos de norma que ele cita
     normas = [n for a in artefatos for n in ([a] if not a.get("orientativo") else a.get("normas") or [])]
     if normas:
         artefatos = normas
-    nums = set()
-    for m in RX_ART_CITADO.finditer(resposta or ""):
-        a, b = (x.rstrip("º°").upper() if x else None for x in m.groups())
-        nums.add(a)
-        if b and a.isdigit() and b.isdigit() and 0 < int(b) - int(a) <= 20 and " a " in m.group(0).lower():
-            nums.update(str(n) for n in range(int(a), int(b) + 1))
-        elif b:
-            nums.add(b)
+    mencoes = _mencoes(resposta)
     escolhidos, vistos = [], set()
-    for a in artefatos:
-        if str(a.get("artigo") or "").upper() in nums and a["rotulo"] not in vistos:
-            vistos.add(a["rotulo"])
-            escolhidos.append(a)
-    if escolhidos:
-        return escolhidos[:max_n]
-    alvo = set(tokenizar(resposta))
-    melhor = max(artefatos, key=lambda a: len(alvo & set(tokenizar(a["texto"]))))
+    for exigir_norma in (True, False):  # 1º só os da norma mencionada; se nenhum bater, qualquer norma
+        for a in artefatos:
+            art = str(a.get("artigo") or "").upper()
+            if art in mencoes and a["rotulo"] not in vistos and (not exigir_norma or _da_norma(a, mencoes[art])):
+                vistos.add(a["rotulo"])
+                escolhidos.append(a)
+        if escolhidos:
+            return escolhidos[:max_n]
+    alvo, nums = set(tokenizar(resposta)), _numeros(resposta)
+    notas = sorted(((_nota(resposta, a, alvo, nums), i) for i, a in enumerate(artefatos)), reverse=True)
+    melhor = artefatos[notas[0][1]]
     if melhor.get("entendimento") and melhor.get("normas"):  # D-67: o artigo transcrito vem antes do entendimento
-        lei = max(melhor["normas"], key=lambda n: len(alvo & set(tokenizar(n["texto"]))))
+        lei = max(melhor["normas"], key=lambda n: _nota(resposta, n, alvo, nums))
         if alvo & set(tokenizar(lei["texto"])):
             return [lei, melhor]
-    return [melhor]
+    escolhidos = [melhor]
+    # 2º trecho: só se trouxer um número da resposta que o 1º não tem (a resposta se apoia nos dois)
+    faltam = nums - _numeros(melhor.get("texto", ""))
+    for nota, i in notas[1:]:
+        a = artefatos[i]
+        if faltam & _numeros(a.get("texto", "")) and a["rotulo"] != melhor["rotulo"] and nota >= 0.5 * notas[0][0]:
+            escolhidos.append(a)
+            break
+    return escolhidos
 
 
 def _fonte(resposta: str, artefatos: list[dict]) -> str:
@@ -385,6 +461,8 @@ def criar_grafo(modelo, ferramentas: list, checkpointer=None, max_msgs: int = MA
     from langgraph.prebuilt import ToolNode
 
     nomes = {f.name for f in ferramentas}
+    resolver_normas = next((f.metadata["normas_mencionadas"] for f in ferramentas
+                            if f.name == "relacoes_norma" and (f.metadata or {}).get("normas_mencionadas")), None)
     com_tools = modelo.bind_tools(ferramentas) if ferramentas else modelo
     prompt = PROMPT_AGENTE + ("\n" + PROMPT_WEB if "buscar_web" in nomes else "")
 
@@ -438,23 +516,50 @@ def criar_grafo(modelo, ferramentas: list, checkpointer=None, max_msgs: int = MA
         return {"messages": [AIMessage(guardrail_saida(r))], "ferramentas": [{"ferramenta": "resumir_conversa"}],
                 "artefatos": []}
 
+    def consultas_de_alteracao(pergunta: str) -> AIMessage | None:
+        """Pergunta de alteração/revogação que cita norma conhecida ("Lei 14.230 alterou a Lei 8.429 em quê?"):
+        o sistema chama relacoes_norma (alcance e dispositivos, da ontologia) e consultar_normas (o conteúdo) sem
+        esperar o modelo decidir — o modelo pequeno respondia de memória e inventava."""
+        if not RX_PERGUNTA_ALTERACAO.search(pergunta) or RX_ART_CITADO.search(pergunta):
+            return None  # artigo específico: o caminho é historico_artigo, que o modelo escolhe
+        ids = resolver_normas(pergunta) if resolver_normas else []
+        if not ids:
+            return None
+        chamadas = [{"name": "relacoes_norma", "id": f"auto-rel-{uuid.uuid4().hex[:8]}",
+                     "args": {"norma_id": ids[0], "outra_norma_id": ids[1] if len(ids) > 1 else ""}}]
+        if "consultar_normas" in nomes:
+            chamadas.append({"name": "consultar_normas", "id": f"auto-con-{uuid.uuid4().hex[:8]}",
+                             "args": {"consulta": pergunta}})
+        return AIMessage(content="", tool_calls=chamadas)
+
     def responder(e):
         msgs = e["messages"]
         i = inicio_turno(msgs)
         turno = msgs[i:]
         n = sum(isinstance(m, ToolMessage) for m in turno)
+        if n == 0 and len(turno) == 1:
+            auto = consultas_de_alteracao(_texto(msgs[i]))
+            if auto is not None:
+                return {"messages": [auto]}
         usar = com_tools if n < max_consultas else modelo
         historico = [m for m in msgs[:i] if conversacional(m)][-max_msgs:]
         contexto = [SystemMessage(f"Resumo da conversa anterior (contexto, não é fonte):\n{e['resumo']}")] \
             if e.get("resumo") else []
         base = contexto + historico + turno
         r = usar.invoke([SystemMessage(prompt)] + base)
-        # mínimo de 1 consulta: pergunta de conteúdo respondida "de memória" é refeita com a ordem explícita
-        if (n == 0 and not getattr(r, "tool_calls", None) and "consultar_normas" in nomes
+        if n > 0 and not getattr(r, "tool_calls", None) and len(_texto(r)) < 10:
+            r = usar.invoke([SystemMessage(prompt)] + base)  # o 4b às vezes devolve vazio depois das ferramentas
+        # mínimo de 1 consultar_normas: resposta "de memória" é refeita com a ordem explícita. Conta só
+        # consultar_normas: o 9b chamava só quadro_procedimentos (natureza, sem prazos) e respondia sem fonte
+        consultou = any(isinstance(m, ToolMessage) and m.name == "consultar_normas" for m in turno)
+        if (not consultou and n < max_consultas and not getattr(r, "tool_calls", None) and "consultar_normas" in nomes
                 and not eh_saudacao(_texto(msgs[i]))):
             r2 = com_tools.invoke([SystemMessage(prompt + PROMPT_FORCAR)] + base)
             if getattr(r2, "tool_calls", None):
                 r = r2
+            elif n > 0:  # já usou outra ferramenta (o 9b: só o quadro, sem prazos) e ignorou a ordem: o sistema consulta
+                r = AIMessage(content="", tool_calls=[{"name": "consultar_normas", "args": {"consulta": _texto(msgs[i])},
+                                                       "id": f"auto-con-{uuid.uuid4().hex[:8]}"}])
         return {"messages": [r]}
 
     def saida(e):
@@ -471,7 +576,7 @@ def criar_grafo(modelo, ferramentas: list, checkpointer=None, max_msgs: int = MA
         truncada = meta.get("finish_reason") == "length"
         texto = guardrail_saida(_texto(ult))
         artef = [a for m in turno if isinstance(m, ToolMessage) and m.status != "error" for a in (m.artifact or [])]
-        if texto not in (NAO_ENCONTREI, SEM_RESPOSTA) and artef:
+        if texto not in (NAO_ENCONTREI, SEM_RESPOSTA) and artef and not abstencao(texto):
             texto += _fonte(texto, artef)
         if truncada:
             texto += "\n\n⚠️ Resposta cortada pelo limite de tokens (aumente num_predict)."
