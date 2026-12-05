@@ -37,7 +37,7 @@ flowchart LR
 | **Precisão entre procedimentos** | IPS, sindicância investigativa, sindicância patrimonial, sindicância acusatória, PAD de rito ordinário, PAD de rito sumário, investigação preliminar e PAR (pessoa jurídica), TAC e acordo de leniência são conceitos distintos na ontologia. A natureza de cada um é **investigativa** (sem acusado, sem contraditório, não pune), **acusatória** (contraditório e ampla defesa, pode punir) ou **consensual**. As esferas disciplinar (Lei 8.112), de pessoa jurídica (Lei 12.846), de improbidade (Lei 8.429) e penal (Código Penal) não se misturam. |
 | **Alterações com alcance** | "Lei X revoga **PARCIALMENTE** a Lei Y — só N dispositivos: art. 3º, § 1º; art. 7º (inteiro)…" em vez de só "revoga". Revogação da norma inteira aparece como **INTEGRALMENTE**. |
 | **Diário Oficial** | Busca textual no DOU (seção 2 = pessoal, onde saem demissões e suspensões; seção 1 = atos normativos e PAR) e leitura do texto da página. |
-| **Cadastros de sanções** | CEAF (expulsões de servidores), CEIS e CNEP (empresas punidas, resultado de PAR), pelo Portal da Transparência. |
+| **Portal da Transparência** | Servidores (vínculo, cargo, lotação, situação), remuneração mês a mês, viagens, cartão corporativo, pessoa física e jurídica, contratos e os cadastros de sanções (CEAF, CEIS, CNEP, CEPIM, acordos de leniência). Requisições dentro dos limites oficiais. |
 | **Documentos internos** | Ofícios, notas técnicas e orientações locais entram pela interface e ficam só na máquina. |
 
 ## Acervo
@@ -48,6 +48,18 @@ flowchart LR
 | Manuais e guias da CGU e de outros órgãos (ex.: Manual de PAD, Manual de Responsabilização de Entes Privados); INs, portarias normativas (ex.: Portaria Normativa CGU 27/2022), decretos e leis de correição e de combate à corrupção; **notas técnicas** da CGU, **pareceres** da AGU, **formulações** do DASP | [Base de Conhecimento da CGU](https://basedeconhecimento.cgu.gov.br) (API pública, domínio público) — cerca de 650 itens | `data_corr/fontes_cgu.toml` (gerado) |
 | Jurisprudência (627 decisões do STF/STJ) | Base de Conhecimento da CGU | opcional: `--grupos manuais,normativos,entendimentos,jurisprudencia` |
 | Documentos internos | você | aba **Avançado › Ingestão** (fora do Git) |
+
+### Cada formato de documento é dividido do seu jeito
+
+| Formato | Exemplos | Divisão e citação |
+|---|---|---|
+| Norma articulada | leis, decretos, INs, portarias | por artigo → "Lei 8.112/1990, art. 132" (alterações com o dispositivo e o alcance) |
+| Documento por itens | notas técnicas, pareceres, ofícios, despachos | pelos itens numerados, com o **assunto** em cada trecho → "Nota Técnica 93/2024, itens 4.1.2 a 4.1.4" (transcrever "Art. 132" não faz da nota um artigo) |
+| Decisão judicial | MS, acórdãos | seções EMENTA, RELATÓRIO, VOTO |
+| Ementário | Ementário de Notas Técnicas da CRG | uma **entrada** por trecho, com a nota de origem → "…, entrada 2.18.4 (Nota Técnica nº 779/2025/…)" |
+| Perguntas e respostas | FAQs | um par pergunta-resposta por trecho |
+| Manual, guia, estudo | Manual de PAD, estudos sobre assédio | por página e seção, **sem as páginas de sumário** → "Manual de Processo Administrativo Disciplinar […], p. 123" |
+| Coletânea | coletâneas de legislação | fora da busca normal (cópia datada de leis que já estão no acervo pelo Planalto) |
 
 Itens marcados "[Revogada]" na Base e as **edições anteriores de um mesmo manual** (ex.: 14 versões do Manual de PAD)
 entram como camada histórica: ficam fora da busca normal e são usados só quando a pergunta pede a regra de uma
@@ -67,8 +79,15 @@ sudo apt install tesseract-ocr tesseract-ocr-por       # OCR de PDF escaneado (o
 .venv/bin/python scripts/baixar_cgu.py                 # Base de Conhecimento da CGU (~720 MB)
 .venv/bin/python scripts/baixar_corpus.py              # legislação do Planalto + extração dos textos
 .venv/bin/python scripts/construir_indice.py           # trechos + embeddings + FAISS + ontologia (1 a 4 h na CPU)
+# ou em partes retomáveis (índice sempre utilizável; repita até "faltam 0"):
+.venv/bin/python scripts/construir_indice.py --em-partes --minutos 60
 .venv/bin/python app/web_app.py                        # http://127.0.0.1:7861
 ```
+Na reconstrução em partes, cada lote de embeddings é gravado na hora (interromper perde no máximo um lote) e o
+índice novo substitui o antigo só no fim de cada parte; documentos ainda não reprocessados continuam com os trechos
+antigos. Trechos com texto idêntico (ex.: leis) reaproveitam o vetor já calculado. No app: **Avançado › Ingestão ›
+Recarregar do disco**.
+
 Já tem o PrevidIA (`main`) baixado na mesma pasta? `scripts/baixar_cgu.py --copiar-previdenciario` reaproveita a IN
 128, a Lei 8.213 e o Dec 3.048 de `data/`, sem baixar de novo. Para tarefas longas, `scripts/manter_acordado.sh
 <comando>` impede que a máquina suspenda.
@@ -94,7 +113,9 @@ funciona sem internet). Substitui o Gradio do `main`.
 | Aba | Para quê |
 |---|---|
 | **Perguntar** | Chat com o agente. Painel com as fontes citadas, as ferramentas usadas e os trechos consultados; conversas salvas, nova conversa, desfazer o último turno, escolha do modelo. |
-| **Diário Oficial** | Busca por termos, seção, ano e período; link para a página e leitura do texto ali mesmo. Cadastros CEAF/CEIS/CNEP. |
+| **Diário Oficial** | Busca por termos, seção, ano e período; link para a página e leitura do texto ali mesmo. |
+| **Transparência** | Servidor (cadastro, remuneração do mês, viagens, cartão corporativo, pessoa física), sanções (CEAF, CEIS, CNEP, CEPIM, leniência) e empresa (dados, contratos, sanções). |
+| **Configurações** | Instruções e campo para a chave da API do Portal da Transparência (gravada só no `.env` local). |
 | **Procedimentos** | Quadro dos procedimentos (siglas, natureza, lei de regência) e atalhos de comparação ("diferença entre sindicância acusatória e PAD"…). |
 | **Avançado** | Consulta RAG com parâmetros (modelo, k, temperatura, modo de busca, limiar) · Ontologia (grafo interativo, relações com alcance e dispositivos afetados, histórico de artigo, SPARQL) · Avaliação · Ingestão de documentos. |
 | **Sobre** | O que é local, o que sai da máquina, limites. |
@@ -110,8 +131,12 @@ pelo teclado (abas com setas, atalho "pular para o conteúdo"). As preferências
   `www.in.gov.br` bloqueia acesso automatizado. O sistema não aceita frase exata entre aspas (as aspas são removidas)
   e pesquisa um ano por vez. **Os termos da busca saem da máquina**: evite nomes de investigados sem necessidade.
   `DOU_BUSCA=false` desliga.
-* **CEAF / CEIS / CNEP**: exigem chave gratuita do Portal da Transparência em `TRANSPARENCIA_API_KEY`. Busca por nome
-  ou CNPJ, nunca por CPF.
+* **Portal da Transparência** (aba Transparência e ferramentas do agente): exige chave pessoal, cadastrada na aba
+  **Configurações** (fica só no `.env` local). Como obter: entrar com o gov.br (conta prata/ouro, ou CPF e senha com
+  verificação em duas etapas) em portaldatransparencia.gov.br/api-de-dados/cadastrar-email; a chave chega por e-mail.
+  O app respeita os limites da API com folga de 10% (400 req/min, 700 entre 0h e 6h, 180 nas restritas) e o
+  `Retry-After`. Na aba, CPF/CNPJ vão direto para a API oficial (não passam pelo modelo de IA e não são gravados);
+  no chat, o CPF é mascarado, então o agente busca por nome, CNPJ ou id. Use só para a finalidade da apuração (LGPD).
 * Previsto: acesso ao **INLABS** da Imprensa Nacional (XML diário completo do DOU; exige cadastro).
 
 ## Configuração (`.env`)
@@ -122,7 +147,7 @@ pelo teclado (abas com setas, atalho "pular para o conteúdo"). As preferências
 | `RAG_EMB_MODEL` | `ollama:bge-m3` | embeddings |
 | `DIR_DADOS` / `DIR_INDICE` / `DIR_RESULTADOS` | `data_corr` / `index_corr` / `results_corr` | pastas deste branch (o `main` usa `data`, `index`, `results`; os dois convivem) |
 | `DOU_BUSCA` | `true` | busca no DOU |
-| `TRANSPARENCIA_API_KEY` | vazio | CEAF/CEIS/CNEP |
+| `TRANSPARENCIA_API_KEY` | vazio | Portal da Transparência (ou pela aba Configurações) |
 | `OCR_PDF` | `true` | OCR em português de PDF escaneado |
 | `WEB_HOST` / `WEB_PORTA` | `127.0.0.1` / `7861` | interface |
 | `SIGILO` | `sigiloso` | recusa LLM fora da máquina ou da rede privada (falha fechada) |
@@ -134,7 +159,8 @@ app/web/                         index.html · app.css · app.js
 src/previdia/dominio.py          taxonomia correcional (procedimentos, penalidades, conceitos)
 src/previdia/cgu.py              Base de Conhecimento da CGU (API DSpace) -> fontes_cgu.toml + PDFs
 src/previdia/dou.py              busca no DOU e leitura de página
-src/previdia/sancoes.py          CEAF / CEIS / CNEP (Portal da Transparência)
+src/previdia/transparencia.py    Portal da Transparência (servidores, remuneração, sanções...; limites da API)
+src/previdia/reindexar.py        reconstrução do índice em partes, retomável
 src/previdia/ontologia.py        RDF/SKOS: relações com alcance (parcial/integral) e dispositivo afetado
 src/previdia/agente.py, rag.py   agente LangGraph e RAG fundamentado (prompts com as regras de precisão)
 scripts/baixar_cgu.py            acervo da CGU · baixar_corpus.py · construir_indice.py (--so-ontologia)
@@ -151,7 +177,7 @@ tests/                           pytest (sem Ollama e sem internet)
 | `quadro_procedimentos` | natureza, siglas e lei de regência de cada procedimento (para não confundir ritos) |
 | `historico_artigo` · `relacoes_norma` | alterações e revogações de um artigo e relações entre normas, com o alcance e a evidência literal |
 | `buscar_dou` · `ler_pagina_dou` | publicações no DOU e o texto da página |
-| `consultar_sancoes` | CEAF, CEIS e CNEP (só com chave) |
+| `consultar_sancoes` · `consultar_servidor` · `remuneracao_servidor` | Portal da Transparência (só com chave; por nome, CNPJ ou id) |
 | `resumir_trecho` | resume um trecho recuperado em até 3 tópicos |
 
 O servidor MCP (`python -m previdia.mcp_servidor`) expõe as ferramentas de consulta ao acervo para outros clientes.
