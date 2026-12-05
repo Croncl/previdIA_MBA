@@ -388,3 +388,21 @@ dialog h2 { margin-top: 0; }
 .sugestao-juncao { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: .85rem;
   padding: .3rem 0; border-bottom: 1px dashed var(--borda); }
 #juntar-sugestoes { margin-bottom: .4rem; }
+
+/* Sobre: espaçamento simples (a fonte de leitura fácil, em Acessibilidade, mantém o espaçamento maior) */
+:root:not(.leitura) #sobre { line-height: 1.4; }
+#sobre p { margin: .4rem 0; }
+#sobre ul, #sobre ol { margin: .25rem 0 .5rem; padding-left: 1.3rem; }
+#sobre li { margin: .1rem 0; }
+#sobre h2, #sobre h3, #sobre h4 { margin: 1rem 0 .3rem; }
+
+/* Texto corrido justificado, com hifenização em português (evita buracos entre palavras). A fonte de leitura
+   fácil (Acessibilidade) volta ao alinhamento à esquerda: justificado atrapalha a leitura com dislexia. */
+#sobre p, #sobre li, .msg p, .msg li, .cabecalho-painel p, .cartao > p.ajuda, .trecho,
+.resultado > div:not(.meta):not(.acoes), dialog p, .aviso, #detalhes p, #rag-resposta p {
+  text-align: justify; hyphens: auto; -webkit-hyphens: auto;
+}
+:root.leitura #sobre p, :root.leitura #sobre li, :root.leitura .msg p, :root.leitura .msg li,
+:root.leitura .cabecalho-painel p, :root.leitura .cartao > p.ajuda, :root.leitura .trecho,
+:root.leitura .resultado > div, :root.leitura dialog p, :root.leitura .aviso, :root.leitura #detalhes p,
+:root.leitura #rag-resposta p { text-align: left; hyphens: manual; }

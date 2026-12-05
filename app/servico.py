@@ -592,7 +592,7 @@ fonte citada no texto oficial antes de usar num documento.
 
 ### Acessibilidade
 * **A− / A+** no topo (ou Alt+Shift+− e Alt+Shift++) mudam o tamanho do texto; a página se reorganiza sem precisar
-  rolar para os lados. O botão ◐ liga o alto contraste. Em **Acessibilidade** há tema escuro, fonte de leitura fácil,
+  rolar para os lados. O botão de contraste (círculo meio preenchido) liga o alto contraste. Em **Acessibilidade** há tema escuro, fonte de leitura fácil,
   links sublinhados e menos animações.
 
 ### Se algo der errado

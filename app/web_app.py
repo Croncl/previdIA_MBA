@@ -52,7 +52,12 @@ def _erro(e: Exception):
 # ---------------------------------------------------------------- página
 @app.get("/", response_class=HTMLResponse)
 def pagina():
-    return (WEB / "index.html").read_text(encoding="utf-8")
+    """index.html com ?v=<data de modificação> nos estáticos: o navegador não usa CSS/JS velho do cache."""
+    html = (WEB / "index.html").read_text(encoding="utf-8")
+    for nome in ("app.css", "app.js"):
+        versao = int((WEB / nome).stat().st_mtime)
+        html = html.replace(f"/estatico/{nome}\"", f"/estatico/{nome}?v={versao}\"")
+    return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/api/estado")

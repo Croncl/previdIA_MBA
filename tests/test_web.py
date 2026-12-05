@@ -24,6 +24,7 @@ def test_pagina_e_estaticos(cliente):
     assert r.status_code == 200 and 'lang="pt-BR"' in r.text and 'role="tablist"' in r.text
     css = cliente.get("/estatico/app.css").text
     assert "html { font-size: var(--tamanho, 100%);" in css  # a letra base vem da preferência do usuário
+    assert "/estatico/app.js?v=" in r.text  # versão nos estáticos: o navegador não usa JS velho do cache
     assert not re.search(r"font-size:\s*[\d.]+px", css)  # nenhuma letra em px fixo: tudo escala
     assert cliente.get("/estatico/app.js").status_code == 200
 
