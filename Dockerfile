@@ -4,7 +4,7 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     HF_HOME=/app/.cache/huggingface WEB_HOST=0.0.0.0 WEB_PORTA=7861
 
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libatomic1 curl \
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libatomic1 curl tesseract-ocr tesseract-ocr-por \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

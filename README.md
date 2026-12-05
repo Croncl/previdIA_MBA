@@ -1,253 +1,173 @@
-# PrevidIA — RAG local sobre normativos do INSS
+# CorregIA — assistente local para a atividade correcional
 
-Protótipo RAG da disciplina de IA Generativa (MBA): responde perguntas sobre a legislação previdenciária **só com base
-no acervo indexado**, cita norma e artigo (citação anexada pelo sistema), abstém-se quando não há evidência e avisa
-quando o artigo tem histórico de alteração. 100% local: LLM no Ollama, embeddings, FAISS e ontologia na sua máquina.
-Roda em **CPU com 16 GB de RAM**; com GPU NVIDIA usa offload automático.
+> **Branch `correicional`** do [PrevidIA](https://github.com/Croncl/previdIA_MBA/tree/main). O `main` continua sendo o
+> assistente de normativos previdenciários (INSS); este branch é especializado em **PAD, sindicâncias, IPS, PAR e TAC**.
 
-Base conceitual: [LegIA0ff](https://github.com/Croncl/LegIA0ff) (busca híbrida BM25 + vetores com RRF, citação pelo
-sistema, guardrails, agente LangGraph, medições registradas). Acréscimos: FAISS, ontologia RDF/SKOS, LLM MoE local,
-container, avaliação separada de recuperação e geração com matriz de confusão. Também traz do LegIA0ff o servidor
-MCP, as skills de resumo, a memória com resumo e as conversas salvas (ver "Agente, skills e MCP").
+O CorregIA responde perguntas sobre a condução de procedimentos correcionais **só com base no acervo indexado**:
+legislação, entendimentos da CGU e da AGU, manuais da CGU, documentos internos que você ingerir e publicações do
+**Diário Oficial**. Ele cita a norma e o dispositivo (a citação é anexada pelo sistema, não escrita pelo modelo),
+avisa quando a base não tem a resposta e diferencia com precisão os procedimentos: o prazo, a comissão e a
+penalidade de um rito não valem para outro.
+
+Tudo roda **localmente**: LLM no Ollama, embeddings, índice FAISS, BM25 e ontologia RDF na sua máquina. Saem da
+máquina apenas as buscas no DOU e, se configuradas, as consultas aos cadastros de sanções.
 
 ```mermaid
 flowchart LR
-  A[fontes.toml<br>Planalto / DOU] --> B[Ingestão<br>remove texto riscado<br>manifesto SHA-256]
-  B --> C[Chunk por artigo<br>+ cabeçalho de contexto]
-  C --> D[bge-m3<br>via Ollama] --> E[(FAISS<br>IndexFlatIP)]
-  C --> F[(BM25)]
-  C --> G[(Ontologia RDF<br>altera/revoga/cita<br>SKOS sinônimos)]
-  Q[Pergunta] --> H[Guardrail<br>PII, injeção] --> I{RRF}
-  E --> I
-  F --> I
-  G -. expansão .-> I
-  I --> J{sim ≥ limiar?}
-  J -- não --> K[Não encontrei]
-  J -- sim --> L[LLM local Ollama<br>JSON Schema] --> M[Citação pelo sistema<br>+ aviso de vigência]
+  P[Planalto<br>leis compiladas] --> I[Ingestão<br>texto riscado removido<br>OCR de PDF escaneado]
+  C[Base de Conhecimento CGU<br>manuais · INs · notas técnicas<br>pareceres · formulações] --> I
+  D[Documentos internos<br>ofícios · notas] --> I
+  I --> K[Trechos por artigo<br>ou por parágrafo]
+  K --> E[(FAISS<br>bge-m3)]
+  K --> B[(BM25)]
+  K --> O[(Ontologia RDF<br>procedimentos SKOS<br>altera/revoga com alcance)]
+  Q[Pergunta] --> A{Agente}
+  A --> E & B
+  O -. sinônimos do<br>procedimento certo .-> A
+  A --> DOU[Busca no DOU]
+  A --> S[CEAF · CEIS · CNEP]
+  A --> R[Resposta + fonte<br>ou 'não encontrei']
 ```
 
-## Testar no Windows (um clique)
-Para quem só quer usar, sem terminal. Precisa de Windows 10/11 com **16 GB de RAM** e uns **30 GB livres** em disco.
+## O que ele faz
 
-1. Instale o [Docker Desktop](https://www.docker.com/products/docker-desktop/) e abra-o uma vez (aceite o WSL2 se
-   ele pedir e reinicie o computador se for o caso).
-2. Baixe só o [`Instalar_PrevidIA.bat`](https://github.com/Croncl/previdIA_MBA/raw/main/Instalar_PrevidIA.bat),
-   coloque-o numa pasta (ex.: `C:\PrevidIA`) e dê **dois cliques**. Se o Windows mostrar o aviso azul do SmartScreen:
-   **Mais informações → Executar assim mesmo**.
-3. Ele baixa o projeto para `previdIA_MBA\` (com Git, ou em ZIP se não houver Git) e chama o
-   `INICIAR_PrevidIA.bat`, que abre o Docker se estiver fechado, baixa os modelos (`bge-m3` e o `LLM_MODEL` do `.env`),
-   baixa as normas, constrói o índice, sobe o app e abre **http://localhost:7860**.
-   **A primeira vez leva de 30 min a 1 h** (vários GB); as seguintes, segundos.
-4. **Mantenha a janela preta aberta** enquanto usa o PrevidIA.
-
-**Abrir e fechar no dia a dia (depois de instalado)**
-
-| Quero… | Faça |
+| | |
 |---|---|
-| Abrir **e atualizar** | Dois cliques no `Instalar_PrevidIA.bat`: ele faz `git pull` e chama o `INICIAR` |
-| Abrir sem atualizar | Dois cliques em `previdIA_MBA\INICIAR_PrevidIA.bat` |
-| Fechar | Aperte **Enter** na janela preta, ou feche-a no **X** (ou Ctrl+C) |
-| Garantir que desligou | Dois cliques em `previdIA_MBA\PARAR_PrevidIA.bat` |
+| **Perguntas fundamentadas** | Responde com trechos da legislação e dos entendimentos, cita norma e dispositivo e se abstém quando não há evidência. |
+| **Precisão entre procedimentos** | IPS, sindicância investigativa, sindicância patrimonial, sindicância acusatória, PAD de rito ordinário, PAD de rito sumário, investigação preliminar e PAR (pessoa jurídica), TAC e acordo de leniência são conceitos distintos na ontologia. A natureza de cada um é **investigativa** (sem acusado, sem contraditório, não pune), **acusatória** (contraditório e ampla defesa, pode punir) ou **consensual**. As esferas disciplinar (Lei 8.112), de pessoa jurídica (Lei 12.846), de improbidade (Lei 8.429) e penal (Código Penal) não se misturam. |
+| **Alterações com alcance** | "Lei X revoga **PARCIALMENTE** a Lei Y — só N dispositivos: art. 3º, § 1º; art. 7º (inteiro)…" em vez de só "revoga". Revogação da norma inteira aparece como **INTEGRALMENTE**. |
+| **Diário Oficial** | Busca textual no DOU (seção 2 = pessoal, onde saem demissões e suspensões; seção 1 = atos normativos e PAR) e leitura do texto da página. |
+| **Cadastros de sanções** | CEAF (expulsões de servidores), CEIS e CNEP (empresas punidas, resultado de PAR), pelo Portal da Transparência. |
+| **Documentos internos** | Ofícios, notas técnicas e orientações locais entram pela interface e ficam só na máquina. |
 
-* Depois da primeira vez, o `INICIAR` pula o que já está pronto (modelos, normas, índice) e o app abre em segundos.
-* Ao fechar a janela, os containers são **parados** (`docker compose stop`) para liberar RAM e GPU. Isso funciona
-  até se a janela for fechada no X: um processo escondido percebe e desliga tudo. Não é `down`: dados, índice e
-  modelos baixados ficam guardados para a próxima vez.
-* O **Docker Desktop continua aberto**. Feche-o pela bandeja do Windows se quiser liberar toda a memória.
+## Acervo
 
-**Desinstalar:** dois cliques em `previdIA_MBA\DESINSTALAR_PrevidIA.bat`. Ele apaga containers, imagens, modelos, a
-pasta do projeto e o `Instalar_PrevidIA.bat` da pasta de cima, e pergunta se deve desinstalar também o Docker Desktop.
-
-Observações:
-* **GPU NVIDIA** é detectada sozinha (`nvidia-smi`) e o modelo de linguagem roda nela; sem GPU, tudo roda na CPU, mais devagar.
-* Se fechar a janela no meio da primeira instalação, rode `PARAR_PrevidIA.bat` para desligar o que ficou ligado.
-  Rodar o instalador de novo retoma de onde parou (corpus e índice já prontos são pulados).
-* A imagem é construída com o Firefox headless (`NAVEGADOR=1`, ~300 MB a mais) para baixar as normas do Portal IN
-  (`navegador = true` no `data/fontes.toml`). Se uma delas falhar, as demais seguem.
-* Instalado pelo ZIP (sem Git), o projeto não se atualiza sozinho: apague `previdIA_MBA\` e rode o instalador de novo.
-* Na aba **Acessibilidade** dá para aumentar o texto, ligar alto contraste e outras opções.
-
-## Início rápido — container (CPU, 16 GB)
-```bash
-cp .env.example .env
-docker compose build app
-docker compose up -d ollama
-docker compose --profile setup run --rm modelos          # baixa bge-m3 gemma4:12b qwen3.5:9b-mtp-q8_0 qwen3.5:4b phi3:mini
-docker compose run --rm app python scripts/baixar_corpus.py
-docker compose run --rm app python scripts/construir_indice.py
-docker compose run --rm app python scripts/avaliar.py --modelos gemma4:12b qwen3.5:9b-mtp-q8_0 qwen3.5:4b phi3:mini
-docker compose up -d app                                 # http://localhost:7860
-docker compose --profile notebook up -d notebook         # http://localhost:8888  (token: previdia)
-```
-Só alguns modelos: `MODELOS="gemma4:12b phi3:mini" docker compose --profile setup run --rm modelos`.
-**GPU NVIDIA** (requer NVIDIA Container Toolkit): acrescente `-f docker-compose.yml -f docker-compose.gpu.yml`.
-**GPU AMD integrada** (ex.: Radeon 780M, via Vulkan): `-f docker-compose.yml -f docker-compose.amd.yml`; sem container, ver
-`docs/MODELOS.md` (gpt-oss:20b: 35 s → 11 s por pergunta).
-
-## Sem container (Debian/WSL, Python 3.11–3.13)
-```bash
-make venv                 # cria .venv, instala torch CPU e requirements, copia .env (pip com retry)
-make navegador            # Firefox headless do Playwright (Portal IN), com retry
-ollama serve &            # Ollama instalado no host
-make modelos              # ollama pull com retry (MODELOS="gemma4:12b phi3:mini" para escolher)
-make corpus indice avaliar app
-```
-
-## Avaliação do agente
-`python scripts/avaliar_agente.py --modelos gemma4:12b qwen3.5:9b-mtp-q8_0` roda os cenários de `data/gabarito/agente.jsonl`
-(conversas de várias mensagens) e verifica: ferramenta escolhida (consultar_normas, historico_artigo,
-relacoes_norma, resumir_trecho, resumir_conversa), conteúdo, fonte citada, aviso de norma revogada, abstenção,
-bloqueio de injeção e máscara de CPF no estado. Resultado em `results/agente_<modelo>.json`.
-
-## Rede instável e suspensão
-* **Retry**: downloads do corpus (Planalto, Portal IN, gov.br, DOU por página) tentam de novo com espera
-  exponencial (5 s, 10 s, 20 s… até 2 min) e retry automático de conexão e de 429/5xx. Ajuste no `.env`:
-  `DOWNLOAD_TENTATIVAS`, `DOWNLOAD_TIMEOUT`, `DOWNLOAD_ESPERA`. Captcha do DOU e âncora não encontrada **não** são
-  repetidos (avisam para baixar à mão). `make venv` usa `pip --retries 10`; `make navegador` e `make modelos` também
-  tentam de novo (o `ollama pull` retoma o download parcial).
-* **Sem suspender**: `make venv/navegador/modelos/corpus/indice/avaliar` rodam dentro de
-  `scripts/manter_acordado.sh` (systemd-inhibit no Linux, caffeinate no macOS): a máquina não entra em suspensão nem
-  em ociosidade enquanto a tarefa dura, e o bloqueio some quando ela termina. Para qualquer outro comando:
-  `scripts/manter_acordado.sh .venv/bin/python scripts/ingerir.py PCONJ-33-2025`.
-
-## Fontes do corpus e o que fazer quando o download falha
-| Fonte | Como entra | Observação |
+| Camada | Origem | Cadastro |
 |---|---|---|
-| Planalto (leis, decretos, EC) | download direto | texto compilado; redação riscada removida, notas viram evidência |
-| Portal IN do INSS (`portalin.inss.gov.br`) | **navegador headless** (`navegador = true`) | IN 128 **consolidada** + Livros I a XII das Normas Procedimentais (Portarias DIRBEN 990–999, 1.208/2024, Conjunta 94/2024) |
-| gov.br/inss (PDFs de portarias conjuntas) | download direto | ex.: Portaria Conjunta MDS/INSS 34/2025 (BPC) |
-| DOU — sistema alternativo da Imprensa Nacional (`pesquisa.in.gov.br`) | download por página (`dou = {data, paginas, ancora}`) | PDF de cada página do jornal; o ato é recortado do título até o próximo ato. Texto **original publicado**: confira republicações e alterações |
-| DOU — portal `in.gov.br/web/dou` | manual, se voltar | estava em manutenção (devolvia 404 a tudo) |
-| Câmara (`legin`, "publicação original") | não usar como texto vigente | é a redação de origem, sem as alterações |
+| **Núcleo que prevalece**: Lei 8.112 (regime disciplinar, PAD, sindicância) · Lei 9.784 (processo administrativo) · Código Penal (crimes contra a administração pública, arts. 312 a 359-H) · Lei 8.429 (improbidade) · Lei 12.846 + Dec 11.129 (PAR, leniência) · Dec 5.480 (Sistema de Correição) · Dec 11.123 (delegação de competência disciplinar) · Dec 1.171 (Código de Ética) · Lei 12.813 e Dec 10.571 (conflito de interesses, declarações de bens) · LINDB · **previdenciário**: Lei 8.213, Dec 3.048, IN 128 | Planalto (texto compilado, com as notas de alteração) e Portal IN | `data_corr/fontes.toml` (curado) |
+| Manuais e guias da CGU e de outros órgãos (ex.: Manual de PAD, Manual de Responsabilização de Entes Privados); INs, portarias normativas (ex.: Portaria Normativa CGU 27/2022), decretos e leis de correição e de combate à corrupção; **notas técnicas** da CGU, **pareceres** da AGU, **formulações** do DASP | [Base de Conhecimento da CGU](https://basedeconhecimento.cgu.gov.br) (API pública, domínio público) — cerca de 650 itens | `data_corr/fontes_cgu.toml` (gerado) |
+| Jurisprudência (627 decisões do STF/STJ) | Base de Conhecimento da CGU | opcional: `--grupos manuais,normativos,entendimentos,jurisprudencia` |
+| Documentos internos | você | aba **Avançado › Ingestão** (fora do Git) |
 
-O Portal IN é uma aplicação Angular: o texto só existe depois do JavaScript. Uma vez por máquina:
+Itens marcados "[Revogada]" na Base e as **edições anteriores de um mesmo manual** (ex.: 14 versões do Manual de PAD)
+entram como camada histórica: ficam fora da busca normal e são usados só quando a pergunta pede a regra de uma
+época passada. PDFs escaneados (ex.: formulações do DASP de 1972) passam por OCR em português (Tesseract local).
+
+## Instalação
+
+Requisitos: 16 GB de RAM, cerca de 10 GB livres para o acervo e o índice, e o [Ollama](https://ollama.com) com os
+modelos `bge-m3` (embeddings) e um LLM com suporte a ferramentas (padrão: `gemma4:12b`).
+
+### Linux / WSL (sem container)
 ```bash
-pip install playwright && python -m playwright install firefox
+git clone -b correicional https://github.com/Croncl/previdIA_MBA.git corregia && cd corregia
+make venv                                              # Python 3.11–3.13
+ollama pull bge-m3 && ollama pull gemma4:12b
+sudo apt install tesseract-ocr tesseract-ocr-por       # OCR de PDF escaneado (opcional, recomendado)
+.venv/bin/python scripts/baixar_cgu.py                 # Base de Conhecimento da CGU (~720 MB)
+.venv/bin/python scripts/baixar_corpus.py              # legislação do Planalto + extração dos textos
+.venv/bin/python scripts/construir_indice.py           # trechos + embeddings + FAISS + ontologia (1 a 4 h na CPU)
+.venv/bin/python app/web_app.py                        # http://127.0.0.1:7861
 ```
-No container: `docker compose build --build-arg NAVEGADOR=1 app` (o Firefox vai para a imagem).
-Para um ato do DOU, ache a data e a página no sistema alternativo (busca ou "Leitura de Jornais" > sumário da
-edição) e cadastre no `fontes.toml`:
-```toml
-dou = { data = "07/08/2025", paginas = [17, 18], ancora = "PORTARIA CONJUNTA MDS/MPS/INSS Nº 33" }
+Já tem o PrevidIA (`main`) baixado na mesma pasta? `scripts/baixar_cgu.py --copiar-previdenciario` reaproveita a IN
+128, a Lei 8.213 e o Dec 3.048 de `data/`, sem baixar de novo. Para tarefas longas, `scripts/manter_acordado.sh
+<comando>` impede que a máquina suspenda.
+
+### Docker
+```bash
+git clone -b correicional https://github.com/Croncl/previdIA_MBA.git corregia && cd corregia
+docker compose build app
+make docker-modelos && make docker-corpus && make docker-indice
+docker compose up -d app                               # http://localhost:7861
 ```
-O script baixa só essas páginas (pausa de 1 s entre elas). Se o sistema pedir captcha, ele para e avisa: não tenta
-contornar; baixe o PDF à mão em `data/normativos/<norma_id>/originais/`. Atenção a **republicações** ("(*)
-Republicado por ter saído com incorreções"): use a edição republicada (ex.: Portaria PRES/INSS 1.919/2026, DOU de
-14/01/2026, não a de 13/01). PDF escaneado: OCR antes (`ocrmypdf`). Em escala, o caminho oficial é o INLABS (XML do
-DOU; ver `docs/SEI_VIABILIDADE.md`).
 
-## Conferência com a Câmara (legislação correlata)
-`python scripts/conferir_camara.py LEI-8742-1993 <URL "norma atualizada" do LegIn>` compara, dispositivo a
-dispositivo, o texto do acervo (Planalto) com a compilação da Câmara e lista as normas que alteraram a lei e ainda
-não estão no acervo. É conferência: divergência = conferir no Planalto/DOU; o acervo continua vindo do Planalto.
+### Windows
+Com o Docker Desktop instalado, baixe o branch (`git clone -b correicional …` ou o ZIP do branch no GitHub) e dê dois
+cliques em `INICIAR_PrevidIA.bat`: ele baixa os modelos, a Base da CGU e a legislação, constrói o índice na primeira
+vez e abre **http://localhost:7861**. O `Instalar_PrevidIA.bat` baixa o `main` (PrevidIA), não este branch.
 
-## Legislação correlata (normas alteradoras)
-`python scripts/correlatas.py LEI-8742-1993` lê as notas "(Redação dada pela Lei nº …)" do Planalto e lista as
-normas que alteraram a lei, com o link oficial; `--registrar` as acrescenta ao `fontes.toml` com
-`papel = "alteradora"` (MPs só com `--incluir-mp`; mínimo de 2 dispositivos alterados, `--min`). Normas alteradoras
-entram na busca com peso 0,35 (`RAG_PESO_ALTERADORA`; sem desconto quando a pergunta cita a própria norma): o texto novo já está na lei consolidada, e elas servem para
-"qual lei alterou…", para a ontologia e para conferir a origem de cada redação.
+## Interface
 
-## Normas revogadas (camada histórica)
-Na previdência vale a norma da data do fato (revisões, processos antigos, direito adquirido), então o acervo pode
-ter normas **revogadas como referência** — hoje a IN 77/2015 (revogada pela IN 128/2022); a IN 45/2010 está
-cadastrada aguardando o texto. No `fontes.toml`: `vigente = false`, `revogada_por`, `vigencia_inicio/fim`.
-* **Busca normal**: só normas vigentes. As revogadas entram quando a pergunta indica época passada ("em 2016",
-  "antes da IN 128", "IN 77", "redação anterior", "direito adquirido"), quando o agente pede `historico=true`, ou
-  com **"Incluir normas revogadas"** ligado na aba Consulta (MCP: parâmetro `historico`).
-* **Citação**: trecho revogado vem marcado `REVOGADA` para o LLM e a resposta leva o aviso
-  "⚠️ … norma revogada pela IN 128/2022 em 2022-03-29. Referência histórica…".
-* **Ontologia**: aresta curada `revoga` (IN 128 → IN 77; IN 77 → IN 45).
-* A IN 77 entra pelo **texto original de 2015** (DOU), sem as alterações posteriores (IN 85/2016, IN 101/2019…).
+`app/web_app.py` (FastAPI) com uma página própria em `app/web/` (HTML, CSS e JavaScript sem bibliotecas externas;
+funciona sem internet). Substitui o Gradio do `main`.
 
-## Incluir normas com o sistema rodando (ingestão incremental)
-Não precisa reindexar o corpus: só os trechos da norma nova são processados (~10–17 s por portaria, contra ~9 min
-do `construir_indice`). Uma norma com o mesmo `norma_id` é **substituída** (nova versão).
-* **Gradio, aba Ingestão**: escolha a origem (arquivo, URL, URL com navegador ou DOU), preencha os metadados,
-  **Pré-visualizar** (mostra os trechos, não mexe no índice) e **Ingerir**. Normas já do `fontes.toml` são
-  preenchidas pela lista. A consulta, o agente e a ontologia passam a ver a norma na hora; a norma nova é
-  acrescentada ao `fontes.toml` (entradas existentes não são reescritas).
-* **Linha de comando** (com o app aberto, use depois "Recarregar do disco" na aba Ingestão):
-  ```bash
-  python scripts/ingerir.py PCONJ-33-2025                    # norma já cadastrada no fontes.toml
-  python scripts/ingerir.py --arquivo portaria.pdf --id PORT-1380-2021 --tipo Portaria --numero 1.380 \
-         --ano 2021 --titulo "Portaria PRES/INSS nº 1.380/2021 - dedução de gastos no BPC"
-  python scripts/ingerir.py --previa PCONJ-33-2025           # só confere os trechos
-  python scripts/ingerir.py --remover PORT-1380-2021
-  ```
-* O **servidor MCP** recarrega sozinho quando o índice muda no disco.
-* Com o codificador LSA (baseline), termos novos ficam fora do vocabulário: reindexe depois.
-
-## Mapa da atividade → arquivos
-| Exigência | Onde |
+| Aba | Para quê |
 |---|---|
-| Notebook executável (9 etapas) | `notebooks/01_previdia_rag.ipynb` |
-| Pasta com os documentos | `data/normativos/*/originais/` + `data/fontes.toml` + `data/manifesto.json` |
-| Índice FAISS | `index/faiss.index`, `vetores.npy`, `indice_meta.json` |
-| Chunks e metadados | `data/chunks/chunks.jsonl`, `chunks_meta.csv` |
-| Interface local | `app/web_app.py` (FastAPI, branch correicional; ver README_CORREICIONAL.md): **Perguntar** (chat único + detalhes de fontes, ferramentas e tempo) e **Avançado** (Consulta RAG com parâmetros, Agente com escolha de modelo, Ontologia interativa, Avaliação, Ingestão, Sobre/Riscos) |
-| Ingestão incremental | `src/previdia/ingestao.py` · aba Ingestão · `scripts/ingerir.py` |
-| Agente, ferramentas e MCP | `src/previdia/agente.py` (LangGraph) · `ferramentas.py` · `mcp_servidor.py` · `web.py` (opcional) |
-| Relatório curto de avaliação (executivo 12 itens + técnico 6 itens) | gerado em `results/relatorio_final.md` a partir de `docs/relatorio_modelo.md` |
-| Apresentação | gráficos em `results/img/` + relatório; ver seção "Apresentação" abaixo |
-| Perguntas de avaliação e não respondíveis | `data/gabarito/perguntas.jsonl` (⚠️ revisar as marcadas `rascunho_revisar`) |
-| Empacotar tudo | `python scripts/empacotar_entrega.py` |
+| **Perguntar** | Chat com o agente. Painel com as fontes citadas, as ferramentas usadas e os trechos consultados; conversas salvas, nova conversa, desfazer o último turno, escolha do modelo. |
+| **Diário Oficial** | Busca por termos, seção, ano e período; link para a página e leitura do texto ali mesmo. Cadastros CEAF/CEIS/CNEP. |
+| **Procedimentos** | Quadro dos procedimentos (siglas, natureza, lei de regência) e atalhos de comparação ("diferença entre sindicância acusatória e PAD"…). |
+| **Avançado** | Consulta RAG com parâmetros (modelo, k, temperatura, modo de busca, limiar) · Ontologia (grafo interativo, relações com alcance e dispositivos afetados, histórico de artigo, SPARQL) · Avaliação · Ingestão de documentos. |
+| **Sobre** | O que é local, o que sai da máquina, limites. |
+
+**Acessibilidade**: o tamanho do texto vai de 80% a 200% (botões A−/A+ ou Alt+Shift+/−). Com letra grande, a página
+se reorganiza em uma coluna em vez de estourar a tela, e o campo de pergunta fica sempre visível. Há também alto
+contraste, tema claro ou escuro, fonte de leitura fácil, links sublinhados, animações reduzidas e navegação completa
+pelo teclado (abas com setas, atalho "pular para o conteúdo"). As preferências ficam salvas no navegador.
+
+## Diário Oficial e cadastros de sanções
+
+* **Busca no DOU**: usa a pesquisa textual pública da Imprensa Nacional (`pesquisa.in.gov.br`); o portal
+  `www.in.gov.br` bloqueia acesso automatizado. O sistema não aceita frase exata entre aspas (as aspas são removidas)
+  e pesquisa um ano por vez. **Os termos da busca saem da máquina**: evite nomes de investigados sem necessidade.
+  `DOU_BUSCA=false` desliga.
+* **CEAF / CEIS / CNEP**: exigem chave gratuita do Portal da Transparência em `TRANSPARENCIA_API_KEY`. Busca por nome
+  ou CNPJ, nunca por CPF.
+* Previsto: acesso ao **INLABS** da Imprensa Nacional (XML diário completo do DOU; exige cadastro).
+
+## Configuração (`.env`)
+
+| Chave | Padrão | Para quê |
+|---|---|---|
+| `LLM_MODEL` | `gemma4:12b` | modelo do Ollama usado nas respostas |
+| `RAG_EMB_MODEL` | `ollama:bge-m3` | embeddings |
+| `DIR_DADOS` / `DIR_INDICE` / `DIR_RESULTADOS` | `data_corr` / `index_corr` / `results_corr` | pastas deste branch (o `main` usa `data`, `index`, `results`; os dois convivem) |
+| `DOU_BUSCA` | `true` | busca no DOU |
+| `TRANSPARENCIA_API_KEY` | vazio | CEAF/CEIS/CNEP |
+| `OCR_PDF` | `true` | OCR em português de PDF escaneado |
+| `WEB_HOST` / `WEB_PORTA` | `127.0.0.1` / `7861` | interface |
+| `SIGILO` | `sigiloso` | recusa LLM fora da máquina ou da rede privada (falha fechada) |
 
 ## Estrutura
 ```
-app/web_app.py + app/web/   interface (FastAPI + HTML/CSS/JS)
-src/previdia/                config · corpus · limpeza · chunking · embeddings · indice · ontologia · llm · rag
-                             avaliacao · nlp · agente · ferramentas · mcp_servidor · web · chats · ingestao · pipeline · relatorio
-scripts/                     baixar_corpus · construir_indice · avaliar · verificar_modelos · empacotar_entrega
-                             testar_mcp · ingerir
-notebooks/01_previdia_rag.ipynb
-data/fontes.toml             o que compõe o corpus (acrescente normas aqui)
-data/gabarito/perguntas.jsonl
-docs/                        MODELOS · ONTOLOGIA · SEI_VIABILIDADE · DECISOES · relatorio_modelo
-tests/                       pytest (rodam sem Ollama e sem internet, com uma lei FICTÍCIA de teste)
+app/web_app.py, app/servico.py   interface (FastAPI) e lógica das abas
+app/web/                         index.html · app.css · app.js
+src/previdia/dominio.py          taxonomia correcional (procedimentos, penalidades, conceitos)
+src/previdia/cgu.py              Base de Conhecimento da CGU (API DSpace) -> fontes_cgu.toml + PDFs
+src/previdia/dou.py              busca no DOU e leitura de página
+src/previdia/sancoes.py          CEAF / CEIS / CNEP (Portal da Transparência)
+src/previdia/ontologia.py        RDF/SKOS: relações com alcance (parcial/integral) e dispositivo afetado
+src/previdia/agente.py, rag.py   agente LangGraph e RAG fundamentado (prompts com as regras de precisão)
+scripts/baixar_cgu.py            acervo da CGU · baixar_corpus.py · construir_indice.py (--so-ontologia)
+data_corr/fontes.toml            núcleo curado (edite aqui para incluir ou corrigir normas)
+docs/ONTOLOGIA.md                modelo da ontologia, incluindo o alcance das alterações
+tests/                           pytest (sem Ollama e sem internet)
 ```
 
-## Agente, skills e MCP (herdados do LegIA0ff)
-```mermaid
-flowchart LR
-  S([pergunta]) --> E[entrada<br>guardrail + máscara PII]
-  E -- bloqueado --> O[saida<br>citação + vigência<br>guardrail de saída]
-  E -- "resuma a conversa" --> RC[resumir_conversa] --> F([fim])
-  E --> M[memoria<br>histórico antigo → resumo] --> R[responder<br>LLM decide]
-  R -- tool_calls --> T[ferramentas] --> R
-  R --> O --> F
-```
-| Peça | O que faz |
+## Ferramentas do agente
+
+| Ferramenta | O que faz |
 |---|---|
-| `consultar_normas` | busca híbrida no índice; o agente é obrigado a consultar ao menos 1 vez (exceto saudação) |
-| `historico_artigo` · `relacoes_norma` | alterações/revogações e relações entre normas, com evidência literal da ontologia |
-| skill `resumir_trecho` | resume em até 3 tópicos um trecho **recuperado** (não resume de memória) |
-| skill resumo da conversa | "resuma a conversa", "o que discutimos" → nó próprio do grafo |
-| skill filtro de prompt | guardrail de entrada: vazia, injeção, mais de 60 palavras úteis; CPF/NIT/NB/e-mail mascarados |
-| memória com resumo | acima de `AGENTE_MAX_MSGS` (10) mensagens, as antigas viram um resumo (contexto, nunca fonte) |
-| `buscar_web` · `buscar_url` | **desligadas**; só com `SIGILO=publico` e `AGENTE_WEB=true`; anti-SSRF; fonte marcada "web" |
-| servidor MCP | `python -m previdia.mcp_servidor` (stdio) expõe as 3 ferramentas do corpus para qualquer cliente MCP |
+| `consultar_normas` | busca híbrida (FAISS + BM25 + sinônimos do procedimento) na legislação, entendimentos e manuais |
+| `quadro_procedimentos` | natureza, siglas e lei de regência de cada procedimento (para não confundir ritos) |
+| `historico_artigo` · `relacoes_norma` | alterações e revogações de um artigo e relações entre normas, com o alcance e a evidência literal |
+| `buscar_dou` · `ler_pagina_dou` | publicações no DOU e o texto da página |
+| `consultar_sancoes` | CEAF, CEIS e CNEP (só com chave) |
+| `resumir_trecho` | resume um trecho recuperado em até 3 tópicos |
 
-Testar o MCP: `make mcp-teste` (ou `python scripts/testar_mcp.py "carência aposentadoria por idade"`).
-Registrar num cliente MCP (Claude Desktop/Code, LangChain MCP adapters etc.):
-```json
-{"mcpServers": {"previdia": {"command": "/caminho/previdIA_MBA/.venv/bin/python",
-  "args": ["-m", "previdia.mcp_servidor"], "env": {"PYTHONPATH": "/caminho/previdIA_MBA/src"}}}}
-```
-No Gradio, as abas **Perguntar** e **Avançado → Agente** salvam cada conversa em `data/historico_chats/` (fora do
-Git); no Agente também: excluir, desfazer último turno e "Resumir conversa". A aba **Ontologia** mostra o grafo interativo (pyvis, funciona offline).
+O servidor MCP (`python -m previdia.mcp_servidor`) expõe as ferramentas de consulta ao acervo para outros clientes.
 
 ## Testes
-`python -m pytest -q tests` — 44 testes (ingestão estilo Planalto, chunking, busca híbrida, RAG com LLM falso,
-guardrails, ontologia, métricas, agente LangGraph com modelo falso: consulta forçada, skills, memória com resumo,
-PII no estado, ferramentas web com falsos; servidor MCP; conversas salvas; anti-SSRF).
+`python -m pytest -q tests` — rodam sem Ollama e sem internet: localização de notas por dispositivo, revogação
+parcial × integral, taxonomia (procedimentos não se misturam, "PAR" só em maiúsculas), conversão de itens da Base da
+CGU, interpretação do resultado do DOU, API web, além dos testes herdados do `main`.
 
-## Princípios (herdados do LegIA0ff)
-O LLM não é fonte de verdade · toda afirmação normativa tem fonte anexada pelo sistema · sem evidência ⇒ "não
-encontrei" · aresta jurídica só com evidência literal · vigência sempre a confirmar no texto oficial · dados pessoais
-mascarados e `SIGILO=sigiloso` (falha fechada para endpoint externo).
+## Limites
+Não é parecer jurídico nem decisão administrativa. A citação aponta a fonte, mas a vigência e a redação devem ser
+conferidas no Planalto e no DOU. A Base da CGU é atualizada pela própria CGU: rode `scripts/baixar_cgu.py
+--atualizar` periodicamente. Modelos pequenos podem errar a síntese mesmo com o trecho certo; os trechos usados ficam
+visíveis no painel de detalhes de cada resposta.
 
-## Apresentação
-Sugestão de roteiro (8–10 slides): problema → público → corpus (gráfico `corpus.png`) → arquitetura (diagrama acima)
-→ chunking (`chunks_tamanho.png`) → recuperação (`recuperacao.png`) → abstenção (`limiar.png` + matriz) → modelos
-(`modelos.png`) → ontologia (`ontologia.png`) → riscos e próxima versão (incl. SEI).
+## Princípios (herdados do PrevidIA e do LegIA0ff)
+O LLM não é fonte de verdade · toda afirmação normativa tem fonte anexada pelo sistema · sem evidência, "não
+encontrei" · relação entre normas só com evidência literal, e sempre com o alcance · dados pessoais mascarados
+(CPF, NIT, e-mail) · `SIGILO=sigiloso` por padrão.

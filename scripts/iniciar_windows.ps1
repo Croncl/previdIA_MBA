@@ -75,12 +75,15 @@ Etapa "Baixando os modelos $env:MODELOS (ja baixados sao pulados; a primeira vez
 Rodar ($compose + @("--profile", "setup", "run", "--rm", "modelos"))
 
 # 6. Corpus e indice (so na primeira vez)
-if (-not (Test-Path "data\manifesto.json")) {
-    Etapa "Baixando as normas (corpus) - pode levar de 10 a 30 minutos"
+# branch correicional: pastas data_corr / index_corr (o main usa data / index)
+if (-not (Test-Path "data_corr\manifesto.json")) {
+    Etapa "Baixando a Base de Conhecimento da CGU (manuais, normativos, entendimentos) - 20 a 60 minutos"
+    Rodar ($compose + @("run", "--rm", "app", "python", "scripts/baixar_cgu.py", "--copiar-previdenciario"))
+    Etapa "Baixando a legislacao do Planalto e extraindo os textos - 10 a 30 minutos"
     Rodar ($compose + @("run", "--rm", "app", "python", "scripts/baixar_corpus.py"))
 } else { Write-Host "Corpus ja baixado." }
-if (-not (Test-Path "index\faiss.index")) {
-    Etapa "Construindo o indice de busca - pode levar de 10 a 40 minutos"
+if (-not (Test-Path "index_corr\faiss.index")) {
+    Etapa "Construindo o indice de busca - pode levar de 1 a 4 horas (acervo grande)"
     Rodar ($compose + @("run", "--rm", "app", "python", "scripts/construir_indice.py"))
 } else { Write-Host "Indice ja construido." }
 
