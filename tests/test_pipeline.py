@@ -128,6 +128,37 @@ def test_ontologia_relacoes_com_evidencia(chunks, tmp_path):
     assert ontologia.desenhar(g, tmp_path / "g.png").exists()
 
 
+def test_localizar_notas_por_dispositivo():
+    from previdia.limpeza import localizar_notas
+    t = ("Art. 3º O Conselho terá como membros:\nI - seis representantes; (Redação dada pela Lei nº 8.619, de 1993)\n"
+         "II - nove, sendo:\na) três aposentados; (Revogado pela Lei nº 9.528, de 1997)\n"
+         "§ 1º Os membros. (Redação dada pela Lei nº 8.619, de 1993)\n"
+         "Parágrafo único. Texto. (Incluído pela Lei nº 1.000, de 2000)")
+    assert localizar_notas(t) == ["inciso I", "inciso II, alínea a", "§ 1º", "parágrafo único"]
+    assert localizar_notas("Art. 20-A. (Revogado pela Lei nº 9.528, de 1997)") == ["artigo inteiro"]
+    assert localizar_notas("Art. 5º A carência é X. (Redação dada pela Lei nº 13.846, de 2019)") == ["caput"]
+
+
+def test_revogacao_parcial_x_integral(chunks):
+    """'revoga' sozinho parece revogação total: a ontologia diz o alcance e QUAIS dispositivos."""
+    from types import SimpleNamespace
+    g = ontologia.construir(chunks)
+    rel = {(r["origem"], r["tipo"]): r for r in ontologia.relacoes_entre_normas(g)}
+    rev = rel[("Lei 13.846/2019", "revoga")]
+    assert rev["alcance"] == "parcial" and rev["dispositivos"] == ["art. 5 (inteiro)"]
+    assert "PARCIALMENTE" in rev["descricao"] and "art. 5" in rev["descricao"]
+    assert rel[("Lei 13.135/2015", "inclui")]["dispositivos"] == ["art. 2, § 2º"]
+    f = SimpleNamespace(norma_id="IN-77-2015", tipo="Instrução Normativa", numero="77", ano=2015, titulo="",
+                        urn="", regulamenta=[], disciplina=[], revogada_por="IN-128-2022", vigencia_fim="")
+    nova = SimpleNamespace(norma_id="IN-128-2022", tipo="Instrução Normativa", numero="128", ano=2022, titulo="",
+                           urn="", regulamenta=[], disciplina=[], revogada_por="", vigencia_fim="")
+    g2 = ontologia.construir([], [nova, f])
+    tot = next(r for r in ontologia.relacoes_entre_normas(g2) if r["tipo"] == "revoga")
+    assert tot["alcance"] == "integral" and "INTEGRALMENTE" in tot["descricao"]
+    h = ontologia.historico_dispositivo(g, "LEI-9999-2020#art2")
+    assert {x["dispositivo"] for x in h} == {"art. 2, caput", "art. 2, § 2º"}
+
+
 # ---------------------------------------------------------------- avaliação
 GAB = [
     {"id": "t1", "pergunta": "carência da aposentadoria programada", "respondivel": True,

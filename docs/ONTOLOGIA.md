@@ -86,8 +86,28 @@ Norma  --revoga-->  Norma                       (curadoria: revogada_por no font
 Norma  --cita-->  Norma                         (menção "Lei nº 8.213, de 24 de julho de 1991", confiança 0.9)
 Artigo --dispoeSobre-->  Beneficio/Conceito     (rótulo SKOS no texto: indício temático, não aresta jurídica)
 
-prev:Relacao (n-ária): origem, destino, tipoRelacao, evidencia, ondeEvidencia (chunk), metodo, confianca, prov:generatedAtTime
+prev:Relacao (n-ária): origem, destino, tipoRelacao, evidencia, ondeEvidencia (chunk), metodo, confianca,
+                      dispositivoAfetado, alcance, prov:generatedAtTime
 ```
+
+### Alcance: revogação parcial x integral
+"X revoga Y" sozinho sugere que Y inteira foi revogada, o que quase nunca é verdade nas notas do Planalto. Por isso
+toda relação de alteração guarda:
+
+* `prev:dispositivoAfetado` — o dispositivo exato, lido da **posição da nota** no texto (`limpeza.localizar_notas`):
+  `art. 16, inciso III`, `art. 32, § 1º`, `art. 11, inciso V, alínea f`, `art. 12, parágrafo único`, `art. 20-A (inteiro)`
+  (nota na linha do próprio artigo, sem texto = artigo inteiro; com texto = `caput`);
+* `prev:alcance` — `integral` (a norma toda: curadoria `revogada_por` no fontes.toml) ou `parcial` (só os dispositivos
+  listados: notas "(Revogado pela...)", "(Redação dada...)", "(Incluído...)").
+
+A agregação (`relacoes_entre_normas`) devolve `dispositivos`, `alcance` e uma `descricao` pronta, usada na aba
+Ontologia, na ferramenta `relacoes_norma` do agente e no grafo:
+
+    Lei 9.032/1995 revoga PARCIALMENTE Lei 8.213/1991 — só 12 dispositivo(s): art. 16, inciso III; art. 30 (inteiro); ...
+    Instrução Normativa 128/2022 revoga INTEGRALMENTE Instrução Normativa 77/2015 (a norma inteira)
+    Lei 13.846/2019 altera Lei 8.213/1991 (nova redação, sem revogar a norma) em 37 dispositivo(s): art. 15, inciso I; ...
+
+Regenerar só a ontologia (sem refazer embeddings): `python scripts/construir_indice.py --so-ontologia`.
 
 ## Usos no sistema
 1. **Expansão de consulta** (`Expansor`): "auxílio-doença" ↔ "auxílio por incapacidade temporária".

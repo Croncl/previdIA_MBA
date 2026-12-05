@@ -16,7 +16,7 @@ import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-from .limpeza import mascarar_pii, normalizar, separar_notas
+from .limpeza import localizar_notas, mascarar_pii, normalizar, separar_notas
 
 MAX_CAR = 1600   # ~400 tokens: cabe na janela de 512 tokens do e5 com folga para o cabeçalho
 MIN_CAR = 40       # janelas/preâmbulo
@@ -56,6 +56,7 @@ class Chunk:
     texto: str                 # texto limpo exibido ao usuário (sem notas de alteração)
     texto_indexado: str        # cabeçalho + texto: o que vira embedding e entra no BM25
     notas: list = field(default_factory=list)  # "(Redação dada pela Lei nº ...)" -> evidência p/ ontologia
+    notas_local: list = field(default_factory=list)  # dispositivo de cada nota: "caput", "§ 2º, inciso II"...
     estrategia: str = "artigo"
     parte: int = 1
     url: str = ""
@@ -224,7 +225,7 @@ def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
                 if len(parte) >= MIN_CAR:
                     n_anexo += 1
                     saida.append(_novo_chunk(doc, None, None, hier, _pagina(pos, mapa), parte, notas, "anexo",
-                                             n_anexo))
+                                             n_anexo, localizar_notas(bloco)))
 
     anexos(fora)
     for m, prox in zip(marcas, marcas[1:] + [None]):
@@ -239,6 +240,7 @@ def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
             anexos(fora)
             continue
         limpo, notas = separar_notas(bruto)
+        locais = localizar_notas(bruto)
         if any("revogad" in n.lower() for n in notas) and len(limpo) < MIN_CAR:
             limpo = f"{limpo} (dispositivo revogado)"  # mantém o artigo: a revogação é informação útil
         elif len(limpo) < MIN_CAR_ART:
@@ -255,7 +257,7 @@ def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
         partes = _dividir_longo(limpo, max_car)
         n0 = len(saida)
         for i, parte in enumerate(partes, 1):
-            saida.append(_novo_chunk(doc, art, art_id, hier, pag, parte, notas, "artigo", i))
+            saida.append(_novo_chunk(doc, art, art_id, hier, pag, parte, notas, "artigo", i, locais))
         if limpo.endswith("(dispositivo revogado)"):  # dispositivo revogado = texto não vigente: camada histórica
             for c in saida[n0:]:
                 c.vigente = False
@@ -321,11 +323,12 @@ def chunks_por_janela(doc: dict, max_car: int = 1000, sobreposicao: int = 200,
         for i, ped in enumerate(pedacos, 1):
             limpo, notas = separar_notas(ped)
             if len(limpo) >= MIN_CAR:
-                saida.append(_novo_chunk(doc, None, None, "", p["pagina"], limpo, notas, estrategia, i))
+                saida.append(_novo_chunk(doc, None, None, "", p["pagina"], limpo, notas, estrategia, i,
+                                         localizar_notas(ped, com_artigo=True)))
     return saida
 
 
-def _novo_chunk(doc, art, art_id, hier, pag, texto, notas, estrategia, parte) -> Chunk:
+def _novo_chunk(doc, art, art_id, hier, pag, texto, notas, estrategia, parte, locais=None) -> Chunk:
     texto, _ = mascarar_pii(texto)
     disp = f"{doc['norma_id']}#art{art_id}" if art_id else None
     cid = f"{disp or doc['documento_id']}#p{pag or 0}#{estrategia}{parte}"
@@ -334,6 +337,7 @@ def _novo_chunk(doc, art, art_id, hier, pag, texto, notas, estrategia, parte) ->
     return Chunk(chunk_id=cid, norma_id=doc["norma_id"], documento_id=doc["documento_id"], tipo=doc["tipo"],
                  numero=doc["numero"], ano=doc["ano"], artigo=art, dispositivo_id=disp, hierarquia=hier,
                  pagina=pag, texto=texto, texto_indexado=f"[{cab}]\n{texto}", notas=notas,
+                 notas_local=list(locais) if locais and len(locais) == len(notas) else [""] * len(notas),
                  estrategia=estrategia, parte=parte, url=doc.get("url", ""), tema=doc.get("tema", []),
                  vigente=doc.get("vigente", True), revogada_por=doc.get("revogada_por", ""),
                  vigencia_fim=doc.get("vigencia_fim", ""), papel=doc.get("papel", "principal"))

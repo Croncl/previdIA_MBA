@@ -54,7 +54,8 @@ def historico_artigo(grafo, norma_id: str, artigo: str) -> str:
     h = ontologia.historico_dispositivo(grafo, f"{norma_id.strip()}#art{artigo}")
     if not h:
         return f"Nenhuma alteração registrada para {norma_id}, art. {artigo} (isso não garante vigência)."
-    return "\n".join(f"- {x['tipo']} por {x['norma']}: {x['evidencia']}" for x in h[:12])
+    return "\n".join(f"- {x['dispositivo'] or 'dispositivo não identificado'}: {x['tipo']} por {x['norma']} — "
+                     f"{x['evidencia']}" for x in h[:15])
 
 
 def relacoes_norma(grafo, norma_id: str) -> str:
@@ -66,5 +67,5 @@ def relacoes_norma(grafo, norma_id: str) -> str:
 
     rotulo = str(grafo.value(ontologia.RES[f"norma/{norma_id.strip()}"], RDFS.label) or norma_id)
     rel = [r for r in ontologia.relacoes_entre_normas(grafo) if rotulo in (r["origem"], r["destino"])]
-    return "\n".join(f"- {r['origem']} {r['tipo']} {r['destino']} ({r['n']} dispositivos)"
-                     for r in rel[:20]) or "Nenhuma relação registrada."
+    # frase precisa: "revoga PARCIALMENTE ... : art. 3, § 1º" x "revoga INTEGRALMENTE" (nunca só "revoga")
+    return "\n".join(f"- {r['descricao']}" for r in rel[:20]) or "Nenhuma relação registrada."

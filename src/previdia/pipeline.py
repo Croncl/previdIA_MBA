@@ -43,6 +43,21 @@ def construir(estrategia: str = "artigo", emb: str | None = None, docs: list[dic
     return chunks, buscador, grafo
 
 
+def construir_ontologia(estrategia: str = "artigo", salvar: bool = True):
+    """Só documentos -> chunks -> ontologia (sem embeddings nem FAISS): para regenerar o grafo depois de mudar a
+    extração de relações, sem refazer o índice. Os chunk_id são determinísticos, então casam com o índice salvo."""
+    docs = corpus.carregar_documentos()
+    try:
+        fontes = corpus.carregar_fontes()
+    except FileNotFoundError:
+        fontes = []
+    vigencia.aplicar_metadados(docs, fontes)
+    grafo = ontologia.construir(chunking.gerar_chunks(docs, estrategia), fontes)
+    if salvar:
+        ontologia.salvar(grafo, CFG.arq_ontologia)
+    return grafo
+
+
 def carregar(pasta_indice: Path | None = None, llm=None, limiar: float | None = None):
     """Abre o índice salvo + ontologia. Devolve (rag, grafo)."""
     pasta = pasta_indice or CFG.dir_indice

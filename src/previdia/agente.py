@@ -59,6 +59,9 @@ PROMPT_AGENTE = """Você é o PrevidIA, assistente de normativos do INSS. Respon
 - Pergunta sobre a regra de uma época passada (ex.: "em 2016", "antes da IN 128"): consultar_normas com
   historico=true; trecho marcado REVOGADA é regra antiga — diga isso na resposta.
 - Perguntas sobre como as normas se relacionam: use relacoes_norma.
+- Ao falar de alteração ou revogação, seja específico: diga QUAIS dispositivos (art., §, inciso) foram alterados
+  ou revogados e se a revogação é PARCIAL (só esses dispositivos) ou INTEGRAL (a norma toda). Nunca escreva só
+  "revoga" sem dizer o alcance, como vier da ferramenta.
 - Pedido de resumo de um trecho ou artigo: consultar_normas e depois resumir_trecho com o texto recuperado.
 - Use SOMENTE o que as ferramentas devolveram NESTE turno. Nunca invente artigo, número, prazo ou data.
 - O resumo da conversa é só contexto: não é fonte; consulte de novo para afirmar algo.
@@ -118,7 +121,8 @@ def criar_ferramentas(buscador, grafo=None, k: int = 4, modelo=None, web: bool |
 
     @tool
     def relacoes_norma(norma_id: str) -> str:
-        """Relações de uma norma (regulamenta, altera, revoga, inclui, cita) extraídas com evidência literal."""
+        """Relações de uma norma (regulamenta, altera, revoga, inclui, cita) extraídas com evidência literal.
+        Cada linha diz o alcance (revogação PARCIAL x INTEGRAL) e quais dispositivos foram afetados."""
         return F.relacoes_norma(grafo, norma_id)
 
     lista = [consultar_normas, historico_artigo, relacoes_norma]

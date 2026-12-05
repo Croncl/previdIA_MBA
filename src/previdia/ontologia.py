@@ -103,7 +103,17 @@ RX_NOTA = re.compile(
     r"\(\s*(?P<acao>Reda[çc][ãa]o\s+dada|Inclu[íi]d[oa]|Alterad[oa]|Acrescid[oa]|Revogad[oa]|Vide)\s*"
     rf"(?:pel[oa]s?|n[ao]s?)?\s*(?P<tipo>{TIPOS_NOTA})"
     r"(?:\s+[A-Z][A-Za-z]*(?:\s*[/-]\s*[A-Z][A-Za-z]*)+|\s+[A-Z]{2,})?"  # órgão emissor: PRES/INSS, DIRBEN/PFE/INSS
-    r"\s*(?:n[º°o.]*\s*)?(?P<num>\d[\d.]*)\s*,?\s*(?:de\s*(?:\d{1,2}[^,)]*?)?(?P<ano>\d{4}))?", re.IGNORECASE)
+    r"\s*(?:n[º°o.]*\s*)?(?P<num>\d[\d.]*)\s*,?\s*"
+    r"(?:de\s*\d{1,2}\.\d{1,2}\.(?P<ano2>\d{2})\b|de\s*(?:\d{1,2}[^,)]*?)?(?P<ano>\d{4}))?", re.IGNORECASE)
+
+
+def _ano_nota(m: re.Match) -> str | None:
+    """"de 2019" -> 2019; "de 26.11.99" (Planalto antigo) -> 1999."""
+    if m.group("ano"):
+        return m.group("ano")
+    if a2 := m.group("ano2"):
+        return ("19" if int(a2) >= 30 else "20") + a2
+    return None
 RX_CITA = re.compile(
     r"\b(?P<tipo>Lei Complementar|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional)\s*n[º°o.]*\s*"
     r"(?P<num>\d{1,3}(?:\.\d{3})*|\d+)\s*,\s*de\s*(?:\d{1,2}[º°]?\s*de\s*\w+\s*de\s*)?(?P<ano>\d{4})",
@@ -174,6 +184,14 @@ def esquema(g: Graph) -> None:
     g.add((PREV.FonteInterpretativa, RDF.type, OWL.Class))
     for c in ("Sumula", "Parecer", "Precedente", "DecisaoControleConcentrado", "DecisaoJudicial"):
         g.add((PREV[c], RDFS.subClassOf, PREV.FonteInterpretativa))
+    g.add((PREV.alcance, RDF.type, OWL.DatatypeProperty))
+    g.add((PREV.alcance, RDFS.comment, Literal(
+        "Alcance da alteração/revogação: 'integral' (a norma inteira) ou 'parcial' (só os dispositivos em "
+        "prev:dispositivoAfetado).", lang="pt")))
+    g.add((PREV.dispositivoAfetado, RDF.type, OWL.DatatypeProperty))
+    g.add((PREV.dispositivoAfetado, RDFS.comment, Literal(
+        "Dispositivo exato afetado pela relação (art., caput, §, inciso, alínea), lido da posição da nota.",
+        lang="pt")))
     for p_ in ("forcaVinculante", "fundamentoForca"):
         g.add((PREV[p_], RDF.type, OWL.DatatypeProperty))
     g.add((PREV.nivelHierarquico, RDF.type, OWL.DatatypeProperty))
@@ -200,8 +218,10 @@ def taxonomia(g: Graph) -> None:
 
 
 def _relacao(g: Graph, origem: URIRef, destino: URIRef, tipo: str, evidencia: str, metodo: str,
-             confianca: float, onde: str = "") -> None:
-    """Grava a aresta direta (para consultas simples) e o nó n-ário com a proveniência."""
+             confianca: float, onde: str = "", dispositivo: str = "", alcance: str = "") -> None:
+    """Grava a aresta direta (para consultas simples) e o nó n-ário com a proveniência.
+    dispositivo = o que exatamente é afetado ("art. 3º, § 1º, inciso II"); alcance = "integral" (a norma toda)
+    ou "parcial" (só os dispositivos listados). Sem isso, "X revoga Y" parece revogação total."""
     g.add((origem, PREV[tipo], destino))
     r = BNode()
     g.add((r, RDF.type, PREV.Relacao))
@@ -212,6 +232,10 @@ def _relacao(g: Graph, origem: URIRef, destino: URIRef, tipo: str, evidencia: st
     g.add((r, PREV.ondeEvidencia, Literal(onde)))
     g.add((r, PREV.metodo, Literal(metodo)))
     g.add((r, PREV.confianca, Literal(confianca, datatype=XSD.decimal)))
+    if dispositivo:
+        g.add((r, PREV.dispositivoAfetado, Literal(dispositivo, lang="pt")))
+    if alcance:
+        g.add((r, PREV.alcance, Literal(alcance)))
     g.add((r, PROV.generatedAtTime, Literal(time.strftime("%Y-%m-%dT%H:%M:%S"), datatype=XSD.dateTime)))
 
 
@@ -285,6 +309,52 @@ def conceitos_do_texto(texto: str) -> set[str]:
     return achados
 
 
+ALTERACOES = {"altera", "revoga", "inclui", "examina"}
+
+
+def rotulo_dispositivo(artigo: str | None, local: str) -> str:
+    """("3", "§ 1º, inciso II") -> "art. 3, § 1º, inciso II"; ("20-A", "artigo inteiro") -> "art. 20-A (inteiro)"."""
+    local = (local or "").strip()
+    if not artigo:
+        return local or "dispositivo não identificado"
+    if local == "artigo inteiro":
+        return f"art. {artigo} (inteiro)"
+    return f"art. {artigo}, {local}" if local else f"art. {artigo}"
+
+
+_ROMANOS = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
+
+
+def _romano(r: str) -> int:
+    v = [_ROMANOS[c] for c in r]
+    return sum(-x if i + 1 < len(v) and x < v[i + 1] else x for i, x in enumerate(v))
+
+
+def _chave_disp(d: str):
+    """Ordem natural: art. 2 < art. 10 < art. 10-A; caput < incisos < §§ (§ 3º < § 22); inciso V < inciso IX."""
+    m = re.match(r"art\.\s*(\d+)[º°o]?(?:-([A-Z]+))?(.*)", d)
+    if not m:
+        return (1, 0, "", ((9, d),))
+    resto = []
+    for parte in m.group(3).split(","):
+        parte = parte.strip()
+        if not parte or parte.startswith("("):
+            resto.append((0, 0))
+        elif parte == "caput":
+            resto.append((0, 0))
+        elif mi := re.match(r"inciso\s+([IVXLCDM]+)", parte):
+            resto.append((1, _romano(mi.group(1))))
+        elif mp := re.match(r"§\s*(\d+)", parte):
+            resto.append((2, int(mp.group(1))))
+        elif parte.startswith("parágrafo único"):
+            resto.append((2, 0))
+        elif ma := re.match(r"alínea\s+(\w)", parte):
+            resto.append((3, ord(ma.group(1))))
+        else:
+            resto.append((9, 0))
+    return (0, int(m.group(1)), m.group(2) or "", tuple(resto))
+
+
 def orientativo(tipo: str) -> bool:
     """Guias, manuais e perguntas e respostas: embasam a resposta na busca, mas não são norma."""
     return CLASSE_TIPO.get(canon(tipo or "")) == "MaterialOrientativo"
@@ -309,7 +379,8 @@ def construir(chunks: list[Chunk], fontes: list | None = None) -> Graph:
             _relacao(g, _iri_norma(f.revogada_por), n, "revoga",
                      f"fontes.toml: {f.revogada_por} revoga {f.norma_id}"
                      + (f" (vigência até {f.vigencia_fim})" if getattr(f, "vigencia_fim", "") else ""),
-                     "curadoria", 1.0, "data/fontes.toml")
+                     "curadoria", 1.0, "data/fontes.toml", dispositivo="norma inteira", alcance="integral")
+    vistas = set()  # trechos longos viram várias partes com as mesmas notas: uma relação por (nota, dispositivo)
     for c in chunks:
         n = _garantir_norma(g, c.norma_id, c.tipo, c.numero, c.ano, True)
         alvo = n
@@ -319,16 +390,24 @@ def construir(chunks: list[Chunk], fontes: list | None = None) -> Graph:
             g.add((alvo, RDFS.label, Literal(c.rotulo(), lang="pt")))
             g.add((n, PREV.temDispositivo, alvo))
             g.add((alvo, PREV.chunk, Literal(c.chunk_id)))
-        for nota in c.notas:  # evidência literal de alteração
+        locais = list(getattr(c, "notas_local", None) or [])
+        for i, nota in enumerate(c.notas):  # evidência literal de alteração
             m = RX_NOTA.search(nota)
             if not m:
                 continue
             tipo_rel = ACAO_REL.get(" ".join(m.group("acao").lower().split()), "cita")
             if canon(m.group("tipo")) in CONTROLE_CONCENTRADO:  # "(Vide ADI 2110)": o STF examinou o dispositivo
                 tipo_rel = "examina"
-            nid = norma_id_de(m.group("tipo"), m.group("num"), m.group("ano"))
-            origem = _garantir_norma(g, nid, m.group("tipo"), m.group("num"), m.group("ano"), False)
-            _relacao(g, origem, alvo, tipo_rel, nota, "regex-nota-planalto", 0.95, c.chunk_id)
+            disp = rotulo_dispositivo(c.artigo, locais[i] if i < len(locais) else "")
+            ano = _ano_nota(m)
+            nid = norma_id_de(m.group("tipo"), m.group("num"), ano)
+            chave = (nid, str(alvo), tipo_rel, disp, " ".join(nota.split()))
+            if chave in vistas:
+                continue
+            vistas.add(chave)
+            origem = _garantir_norma(g, nid, m.group("tipo"), m.group("num"), ano, False)
+            _relacao(g, origem, alvo, tipo_rel, nota, "regex-nota-planalto", 0.95, c.chunk_id,
+                     dispositivo=disp, alcance="parcial" if tipo_rel in ALTERACOES else "")
         for m in RX_CITA.finditer(c.texto):  # menção a outra norma no texto
             nid = norma_id_de(m.group("tipo"), m.group("num"), m.group("ano"))
             if nid == c.norma_id:
@@ -364,27 +443,72 @@ PREFIX dct: <http://purl.org/dc/terms/>
 
 
 def relacoes_entre_normas(g: Graph) -> list[dict]:
-    """Agrega por norma: quem altera/revoga/inclui dispositivos de quem, quem regulamenta/cita quem."""
+    """Agrega por norma: quem altera/revoga/inclui dispositivos de quem, quem regulamenta/cita quem.
+    Cada linha traz `dispositivos` (QUAIS foram afetados), `alcance` ("integral" = a norma toda; "parcial" = só
+    os dispositivos listados) e `descricao`, a frase pronta e precisa ("revoga PARCIALMENTE ...: art. 3, § 1º")."""
     q = PREFIXOS + """
-    SELECT ?ol ?tipo ?dl (COUNT(*) AS ?n) WHERE {
+    SELECT ?ol ?tipo ?dl (COUNT(*) AS ?n) (GROUP_CONCAT(DISTINCT ?disp; separator="||") AS ?disps)
+           (GROUP_CONCAT(DISTINCT ?alc; separator="||") AS ?alcs) WHERE {
       ?r a prev:Relacao ; prev:origem ?o ; prev:destino ?x ; prev:tipoRelacao ?tipo .
+      OPTIONAL { ?r prev:dispositivoAfetado ?disp0 }
+      OPTIONAL { ?r prev:alcance ?alc0 }
+      BIND(COALESCE(STR(?disp0), "") AS ?disp)
+      BIND(COALESCE(STR(?alc0), "") AS ?alc)
       OPTIONAL { ?dn prev:temDispositivo ?x }
       BIND(COALESCE(?dn, ?x) AS ?dd)
       ?o rdfs:label ?ol . ?dd rdfs:label ?dl .
     } GROUP BY ?ol ?tipo ?dl ORDER BY DESC(?n)"""
-    return [{"origem": str(r.ol), "tipo": str(r.tipo), "destino": str(r.dl), "n": int(r.n)} for r in g.query(q)]
+    saida = []
+    for r in g.query(q):
+        disps = sorted({d for d in str(r.disps or "").split("||") if d and d != "norma inteira"}, key=_chave_disp)
+        alcs = set(str(r.alcs or "").split("||"))
+        alcance = "integral" if "integral" in alcs else "parcial" if "parcial" in alcs else ""
+        item = {"origem": str(r.ol), "tipo": str(r.tipo), "destino": str(r.dl), "n": int(r.n),
+                "alcance": alcance, "dispositivos": disps}
+        item["descricao"] = descrever_relacao(item)
+        saida.append(item)
+    return saida
+
+
+def _lista(disps: list[str], maximo: int) -> str:
+    if not disps:
+        return "dispositivos não identificados"
+    extra = len(disps) - maximo
+    return "; ".join(disps[:maximo]) + (f"; e mais {extra}" if extra > 0 else "")
+
+
+def descrever_relacao(r: dict, maximo: int = 15) -> str:
+    """Frase precisa: diz se a revogação é da norma inteira ou só de dispositivos, e quais."""
+    o, d, t, disps = r["origem"], r["destino"], r["tipo"], r.get("dispositivos") or []
+    lista = _lista(disps, maximo)
+    if t == "revoga":
+        if r.get("alcance") == "integral":
+            extra = f" (antes, já revogara dispositivos: {lista})" if disps else ""
+            return f"{o} revoga INTEGRALMENTE {d} (a norma inteira){extra}"
+        return f"{o} revoga PARCIALMENTE {d} — só {len(disps)} dispositivo(s): {lista}"
+    if t == "altera":
+        return f"{o} altera {d} (nova redação, sem revogar a norma) em {len(disps)} dispositivo(s): {lista}"
+    if t == "inclui":
+        return f"{o} acrescenta a {d} {len(disps)} dispositivo(s): {lista}"
+    if t == "examina":
+        return f"{o} examina (controle de constitucionalidade) dispositivos de {d}: {lista}"
+    if t == "cita":
+        return f"{o} cita {d} ({r['n']} menção(ões))"
+    return f"{o} {t} {d}"
 
 
 def historico_dispositivo(g: Graph, dispositivo_id: str) -> list[dict]:
     """Alterações registradas para um artigo, com a evidência literal (base da ferramenta de vigência)."""
     q = PREFIXOS + f"""
-    SELECT ?ol ?tipo ?ev ?metodo ?conf WHERE {{
+    SELECT ?ol ?tipo ?ev ?metodo ?conf ?disp WHERE {{
       ?r a prev:Relacao ; prev:destino <{_iri_disp(dispositivo_id)}> ; prev:origem ?o ;
          prev:tipoRelacao ?tipo ; prev:evidencia ?ev ; prev:metodo ?metodo ; prev:confianca ?conf .
+      OPTIONAL {{ ?r prev:dispositivoAfetado ?disp }}
       ?o rdfs:label ?ol .
     }}"""
-    return [{"norma": str(r.ol), "tipo": str(r.tipo), "evidencia": str(r.ev), "metodo": str(r.metodo),
-             "confianca": float(r.conf)} for r in g.query(q)]
+    return sorted(({"norma": str(r.ol), "tipo": str(r.tipo), "evidencia": " ".join(str(r.ev).split()),
+                    "metodo": str(r.metodo), "confianca": float(r.conf), "dispositivo": str(r.disp or "")}
+                   for r in g.query(q)), key=lambda x: (_chave_disp(x["dispositivo"]), x["norma"]))
 
 
 def dispositivos_sobre(g: Graph, conceito_id: str, limite: int = 30) -> list[str]:
@@ -421,7 +545,8 @@ def grafo_networkx(g: Graph, so_corpus: bool = False):
     for r in relacoes_entre_normas(g):
         if r["origem"] == r["destino"]:
             continue
-        G.add_edge(r["origem"], r["destino"], tipo=r["tipo"], peso=r["n"])
+        G.add_edge(r["origem"], r["destino"], tipo=r["tipo"], peso=r["n"], alcance=r.get("alcance", ""),
+                   descricao=r.get("descricao", ""))
     if so_corpus:
         rotulos_corpus = {str(l) for n, l in g.subject_objects(RDFS.label)
                           if (n, PREV.noCorpus, Literal(True)) in g}
@@ -500,6 +625,7 @@ def html_interativo(g: Graph, so_corpus: bool = False, max_nos: int = 60, filtro
         net.add_node(n, label=n, title=f"{n} · grau ponderado {grau[n]}", size=min(30, 10 + 4 * math.log1p(grau[n])),  # log + teto: hubs com centenas de dispositivos não dominam
                      color="#f59e0b" if n == filtro else "#cbd5e1")
     for u, v, d in G.edges(data=True):
-        net.add_edge(u, v, title=f"{d['tipo']} ({d['peso']} dispositivos)", label=d["tipo"],
+        rot = f"{d['tipo']} ({d['alcance']})" if d.get("alcance") else d["tipo"]
+        net.add_edge(u, v, title=d.get("descricao") or f"{d['tipo']} ({d['peso']})", label=rot,
                      color=CORES_RELACAO.get(d["tipo"], "#9ca3af"), width=0.6 + min(d["peso"], 30) ** 0.5)
     return net.generate_html(notebook=False)
