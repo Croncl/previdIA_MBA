@@ -367,10 +367,10 @@ async function filtrarOntologia() {
   $("#onto-grafo").srcdoc = "<p style='font-family:sans-serif'>Carregando o grafo…</p>";
   try { $("#onto-grafo").srcdoc = await api("/api/ontologia/grafo?" + new URLSearchParams({ norma: v })); } catch (e) { $("#onto-grafo").srcdoc = esc(e.message); }
   const rel = await api("/api/ontologia/relacoes?" + new URLSearchParams({ norma: v }));
-  $("#onto-rel").innerHTML = rel.length ? rel.map((r) => `<tr><td>${esc(r.origem)} <strong>${esc(r.tipo)}</strong> ${esc(r.destino)}</td>
-    <td>${esc(r.alcance || "—")}</td><td class="num">${r.dispositivos.length || r.n}</td>
-    <td class="ajuda">${esc(r.dispositivos.slice(0, 60).join("; "))}${r.dispositivos.length > 60 ? " …" : ""}</td></tr>`).join("")
-    : '<tr><td colspan="4" class="ajuda">Nenhuma relação.</td></tr>';
+  $("#onto-rel").innerHTML = rel.length ? rel.map((r) => `<tr><td>${esc(r.origem)}</td><td><strong>${esc(r.tipo)}</strong></td>
+    <td>${esc(r.alcance || "—")}</td><td>${esc(r.norma)}</td>
+    <td>${r.dispositivo === "norma inteira" ? '<strong class="revogado">norma inteira</strong>' : esc(r.dispositivo)}</td></tr>`).join("")
+    : '<tr><td colspan="5" class="ajuda">Nenhuma relação.</td></tr>';
 }
 async function carregarOntologia() {
   if (ESTADO.normasCarregadas) return;

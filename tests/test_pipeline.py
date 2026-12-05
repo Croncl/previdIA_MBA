@@ -301,3 +301,15 @@ def test_citacao_aceita_inclui_fontes_alternativas():
     assert avaliacao.citacao_aceita(it, {"norma_id": "DEC-3048-1999", "artigo": "305"})  # alternativa aceita
     assert not avaliacao.citacao_aceita(it, {"norma_id": "DEC-3048-1999", "artigo": "306"})
     assert avaliacao.citacao_aceita({"normas": ["LEI-8213-1991"], "artigos": []}, {"norma_id": "LEI-8213-1991"})
+
+
+def test_aba_ontologia_exibe_dispositivos_nao_a_norma(chunks):
+    """Tabela e grafo da aba Ontologia: a revogação parcial aparece no ARTIGO, não como norma -> norma."""
+    g = ontologia.construir(chunks)
+    linhas = ontologia.relacoes_por_dispositivo(g, "Lei 9.999/2020")
+    rev = [r for r in linhas if r["tipo"] == "revoga"]
+    assert rev and rev[0]["artigo"] == "art. 5" and rev[0]["dispositivo"] == "art. 5 (artigo inteiro)"
+    inc = next(r for r in linhas if r["tipo"] == "inclui")
+    assert inc["dispositivo"] == "art. 2: § 2º"
+    html = ontologia.html_interativo(g, filtro="Lei 9.999/2020")
+    assert '"shape": "box"' in html and "art. 5" in html  # nó do artigo, não só da norma

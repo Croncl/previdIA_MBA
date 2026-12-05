@@ -199,8 +199,8 @@ class Servico:
     def relacoes(self, rotulo: str = "", limite: int = 300) -> list[dict]:
         if self.grafo is None:
             return []
-        return [r for r in ontologia.relacoes_entre_normas(self.grafo)
-                if not rotulo or rotulo in (r["origem"], r["destino"])][:limite]
+        # uma linha por ARTIGO afetado (não norma -> norma: daria a impressão de revogação da norma inteira)
+        return ontologia.relacoes_por_dispositivo(self.grafo, rotulo)[:limite]
 
     def grafo_html(self, rotulo: str = "") -> str:
         if self.grafo is None:
