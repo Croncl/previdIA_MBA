@@ -16,7 +16,8 @@ from __future__ import annotations
 
 from . import ferramentas as F
 
-INSTRUCOES = ("Servidor RAG local de normativos do INSS e da Previdência (Lei 8.213, Dec 3.048, EC 103, IN 128...). "
+INSTRUCOES = ("Servidor RAG local da legislação correcional (Lei 8.112, Lei 9.784, Código Penal, Lei 12.846, "
+              "Portaria Normativa CGU 27/2022, notas técnicas CGU) e do núcleo previdenciário (Lei 8.213, IN 128). "
               "Use consultar_normas com frases curtas e termos técnicos; cite norma e artigo pelo campo 'rotulo' "
               "dos trechos. historico_artigo mostra alterações com evidência literal; a vigência deve ser "
               "confirmada no texto oficial (Planalto/DOU). Não é parecer jurídico.")

@@ -62,9 +62,21 @@ class Fonte:
 
 
 def carregar_fontes(caminho: Path | None = None) -> list[Fonte]:
-    dados = tomllib.loads(Path(caminho or CFG.arq_fontes).read_text(encoding="utf-8"))
+    """fontes.toml (curado) + fontes_*.toml do mesmo diretório (gerados, ex.: fontes_cgu.toml da Base de
+    Conhecimento da CGU). Mesmo norma_id em dois arquivos: vale o curado (fontes.toml), depois a ordem alfabética."""
+    principal = Path(caminho or CFG.arq_fontes)
+    arquivos = [principal] + ([] if caminho else sorted(principal.parent.glob("fontes_*.toml")))
     campos = Fonte.__dataclass_fields__
-    return [Fonte(**{k: v for k, v in n.items() if k in campos}) for n in dados.get("norma", [])]
+    vistas, saida = set(), []
+    for arq in arquivos:
+        if arq != principal and not arq.exists():
+            continue
+        for n in tomllib.loads(arq.read_text(encoding="utf-8")).get("norma", []):
+            if n.get("norma_id") in vistas:
+                continue
+            vistas.add(n.get("norma_id"))
+            saida.append(Fonte(**{k: v for k, v in n.items() if k in campos}))
+    return saida
 
 
 def sha256(caminho: Path) -> str:

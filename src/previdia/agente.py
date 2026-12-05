@@ -52,16 +52,29 @@ RX_FONTE_MODELO = re.compile(r"^\s*[*_]*\s*fontes?\s*(?:\(web\))?\s*[*_]*\s*:.*$
 SAUDACOES = {"oi", "ola", "olá", "bom dia", "boa tarde", "boa noite", "obrigado", "obrigada", "valeu", "tudo bem",
              "tchau", "ate logo", "até logo"}
 
-PROMPT_AGENTE = """Você é o PrevidIA, assistente de normativos do INSS. Responda em português, até 5 frases.
-- Para QUALQUER pergunta sobre benefícios, requisitos, prazos ou regras: chame consultar_normas antes de responder.
+PROMPT_AGENTE = """Você é o CorregIA, assistente de legislação e entendimentos correcionais (PAD, sindicâncias, IPS,
+PAR, TAC) para servidores de corregedoria. Responda em português, até 6 frases.
+- Para QUALQUER pergunta sobre procedimentos, prazos, penalidades, competência ou regras: chame consultar_normas
+  antes de responder.
   Se o resultado não responder, reformule com sinônimos e consulte de novo (no máximo 3 vezes).
 - Perguntas sobre vigência, alteração ou revogação de um artigo: use historico_artigo.
 - Pergunta sobre a regra de uma época passada (ex.: "em 2016", "antes da IN 128"): consultar_normas com
   historico=true; trecho marcado REVOGADA é regra antiga — diga isso na resposta.
 - Perguntas sobre como as normas se relacionam: use relacoes_norma.
-- Ao falar de alteração ou revogação, seja específico: diga QUAIS dispositivos (art., §, inciso) foram alterados
-  ou revogados e se a revogação é PARCIAL (só esses dispositivos) ou INTEGRAL (a norma toda). Nunca escreva só
-  "revoga" sem dizer o alcance, como vier da ferramenta.
+- PRECISÃO ENTRE PROCEDIMENTOS: identifique de qual procedimento a pergunta trata — investigação preliminar
+  sumária (IPS), sindicância investigativa, sindicância patrimonial, sindicância acusatória (punitiva), PAD de rito
+  ordinário, PAD de rito sumário, PAR (pessoa jurídica, Lei 12.846), TAC — e responda só com trechos sobre ESSE
+  procedimento. Prazo, composição da comissão, fases e penalidade de um NÃO valem para outro. Se o trecho for de
+  outro procedimento, diga isso em vez de transpor a regra. Procedimento investigativo não tem acusado nem
+  contraditório e não aplica penalidade; o acusatório tem.
+- Servidor (Lei 8.112: PAD/sindicância) ≠ pessoa jurídica (Lei 12.846: PAR) ≠ improbidade (Lei 8.429, via judicial)
+  ≠ crime (Código Penal, via penal): não misture as esferas; se a pergunta envolver mais de uma, separe.
+- Ao falar de alteração ou revogação, diga QUAIS dispositivos foram alterados/revogados e se foi PARCIAL ou
+  INTEGRAL, como vier da ferramenta. Nunca escreva só "revoga".
+- Publicações no Diário Oficial (portaria de demissão, aplicação de penalidade, instauração, designação de
+  comissão): use buscar_dou. Diga a data, a seção e a página e que o texto deve ser conferido no link.
+- Diferença entre procedimentos ("qual a diferença entre..."): use quadro_procedimentos e depois consultar_normas
+  para cada um.
 - Pedido de resumo de um trecho ou artigo: consultar_normas e depois resumir_trecho com o texto recuperado.
 - Use SOMENTE o que as ferramentas devolveram NESTE turno. Nunca invente artigo, número, prazo ou data.
 - O resumo da conversa é só contexto: não é fonte; consulte de novo para afirmar algo.
@@ -108,14 +121,17 @@ def criar_ferramentas(buscador, grafo=None, k: int = 4, modelo=None, web: bool |
 
     @tool(response_format="content_and_artifact")
     def consultar_normas(consulta: str, historico: bool = False):
-        """Busca trechos (artigos) nos normativos do INSS e da Previdência: leis, decretos, IN 128, EC 103.
-        Use frases curtas com termos técnicos (ex.: 'carência aposentadoria por idade').
-        historico=true inclui normas REVOGADAS (ex.: IN 77/2015) para perguntas sobre a regra de uma época passada."""
+        """Busca trechos na legislação correcional (Lei 8.112, Lei 9.784, Código Penal, Lei 12.846, Dec 11.129,
+        Lei 8.429, Portaria Normativa CGU 27/2022...), nos entendimentos (notas técnicas CGU, pareceres AGU,
+        formulações DASP), nos manuais da CGU e no núcleo previdenciário (Lei 8.213, Dec 3.048, IN 128).
+        Inclua na consulta o NOME do procedimento (ex.: "prazo sindicância acusatória").
+        Use frases curtas com termos técnicos (ex.: 'prazo conclusão PAD rito sumário').
+        historico=true inclui normas REVOGADAS e edições anteriores de manuais (regra de uma época passada)."""
         return F.consultar_normas(buscador, consulta, k, historico=True if historico else None)
 
     @tool
     def historico_artigo(norma_id: str, artigo: str) -> str:
-        """Alterações, inclusões e revogações registradas para um artigo (ex.: norma_id='LEI-8213-1991', artigo='25').
+        """Alterações, inclusões e revogações registradas para um artigo (ex.: norma_id='LEI-8112-1990', artigo='132').
         Mostra a evidência literal. Sempre recomende confirmar a vigência no texto oficial."""
         return F.historico_artigo(grafo, norma_id, artigo)
 
@@ -125,7 +141,24 @@ def criar_ferramentas(buscador, grafo=None, k: int = 4, modelo=None, web: bool |
         Cada linha diz o alcance (revogação PARCIAL x INTEGRAL) e quais dispositivos foram afetados."""
         return F.relacoes_norma(grafo, norma_id)
 
-    lista = [consultar_normas, historico_artigo, relacoes_norma]
+    @tool
+    def quadro_procedimentos() -> str:
+        """Quadro dos procedimentos correcionais (IPS, sindicância investigativa/patrimonial/acusatória, PAD
+        ordinário e sumário, PAR, TAC, acordo de leniência): natureza (investigativo x acusatório x consensual),
+        siglas e lei de regência. Use para não confundir procedimentos; as regras (prazos, comissão, penalidade)
+        devem vir de consultar_normas."""
+        from .dominio import procedimentos
+        return "\n".join(f"- {p['nome']}" + (f" ({', '.join(p['siglas'])})" if p["siglas"] else "")
+                         + f": {p['natureza']}" + (f"; base: {p['base']}" if p["base"] else "")
+                         for p in procedimentos())
+
+    lista = [consultar_normas, historico_artigo, relacoes_norma, quadro_procedimentos]
+    from .config import CFG as _CFG
+    if _CFG.dou_busca:
+        lista += criar_ferramentas_dou()
+    from . import sancoes
+    if sancoes.disponivel():
+        lista.append(criar_ferramenta_sancoes())
     if modelo is not None:
         lista.append(criar_skill_resumir_trecho(modelo))
     if web is None:
@@ -134,6 +167,53 @@ def criar_ferramentas(buscador, grafo=None, k: int = 4, modelo=None, web: bool |
     if web:
         lista += criar_ferramentas_web()
     return lista
+
+
+def criar_ferramentas_dou():
+    from langchain_core.tools import tool
+
+    from . import dou
+
+    @tool
+    def buscar_dou(termos: str, secao: str = "2", ano: int = 0) -> str:
+        """Busca publicações no Diário Oficial da União (pesquisa textual da Imprensa Nacional): portarias de
+        demissão, cassação, destituição, suspensão, instauração de PAD/PAR, designação de comissão, julgamento.
+        termos: palavras-chave SEM aspas (ex.: 'demissão INSS 132 inciso IV'); secao: '1' (atos normativos, PAR),
+        '2' (pessoal: penalidades de servidor, padrão), '3' ou 'todas'; ano: 0 = ano corrente.
+        Devolve data, seção, página, trecho e link. Os termos saem da máquina: evite dados pessoais."""
+        try:
+            return dou.formatar(dou.buscar(termos, secao or "2", ano or None))
+        except Exception as e:
+            return f"Busca no DOU indisponível: {e}"
+
+    @tool
+    def ler_pagina_dou(data: str, pagina: int, jornal: int, trecho: str = "") -> str:
+        """Lê o texto da página do DOU de um resultado de buscar_dou (data 'DD/MM/AAAA', pagina, jornal = número do
+        link 'jornal=529'). trecho = o trecho do resultado, para focar no ato certo da página."""
+        try:
+            return dou.ler_pagina(data, pagina, jornal, foco=trecho)
+        except Exception as e:
+            return f"Não foi possível ler a página (abra o link do resultado): {e}"
+
+    return [buscar_dou, ler_pagina_dou]
+
+
+def criar_ferramenta_sancoes():
+    from langchain_core.tools import tool
+
+    from . import sancoes
+
+    @tool
+    def consultar_sancoes(cadastro: str, nome: str = "", cnpj: str = "") -> str:
+        """Cadastros de sanções do Portal da Transparência: cadastro='ceaf' (expulsões de servidores federais:
+        demissão, cassação, destituição), 'ceis' (empresas inidôneas/suspensas) ou 'cnep' (empresas punidas pela
+        Lei 12.846, resultado de PAR). Busque por nome (servidor/empresa) ou CNPJ; nunca por CPF."""
+        try:
+            return sancoes.formatar(cadastro, sancoes.consultar(cadastro, nome, cnpj))
+        except Exception as e:
+            return f"Consulta indisponível: {e}"
+
+    return consultar_sancoes
 
 
 def criar_skill_resumir_trecho(modelo):

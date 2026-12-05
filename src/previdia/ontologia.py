@@ -39,6 +39,9 @@ CLASSE_TIPO = {
     "Súmula Vinculante": "Sumula", "Súmula": "Sumula", "Enunciado": "Sumula", "Parecer": "Parecer",
     # material orientativo (não é ato normativo nem fonte interpretativa: explica e orienta; a regra está na norma)
     "Guia": "MaterialOrientativo", "Perguntas e Respostas": "MaterialOrientativo", "Manual": "MaterialOrientativo",
+    # branch correicional
+    "Constituição": "Constituicao", "Portaria Normativa": "Portaria", "Orientação Normativa": "AtoInterno",
+    "Formulação": "Parecer", "Decisão Judicial": "DecisaoJudicial", "Acórdão": "DecisaoJudicial",
     "Tema": "Precedente", "ADI": "DecisaoControleConcentrado", "ADC": "DecisaoControleConcentrado",
     "ADPF": "DecisaoControleConcentrado", "ADO": "DecisaoControleConcentrado", "ACP": "DecisaoJudicial",
 }
@@ -47,8 +50,11 @@ SIGLA_TIPO = {"lei complementar": "LC", "lei": "LEI", "decreto": "DEC", "medida 
               "portaria": "PORT", "portaria conjunta": "PCONJ", "decreto-lei": "DL", "decreto legislativo": "DLG",
               "resolução": "RES", "nota técnica": "NT", "ofício-circular": "OFC", "memorando-circular": "MEMC",
               "despacho": "DESP", "súmula vinculante": "SV", "súmula": "SUM", "enunciado": "ENUN",
-              "parecer": "PAR", "tema": "TEMA", "adi": "ADI", "adc": "ADC", "adpf": "ADPF", "ado": "ADO",
-              "acp": "ACP", "guia": "GUIA", "perguntas e respostas": "FAQ", "manual": "MAN"}
+              "parecer": "PARC",  # não "PAR": PAR é o processo de responsabilização
+              "tema": "TEMA", "adi": "ADI", "adc": "ADC", "adpf": "ADPF", "ado": "ADO",
+              "acp": "ACP", "guia": "GUIA", "perguntas e respostas": "FAQ", "manual": "MAN",
+              "portaria normativa": "PORTN", "orientação normativa": "ON", "formulação": "FORM",
+              "decisão judicial": "DJ", "acórdão": "ACO", "constituição": "CF"}
 
 # Taxonomia SKOS de benefícios e conceitos. pref = nome vigente; alt = sinônimos e nomes anteriores à EC 103.
 TAXONOMIA = {
@@ -95,10 +101,15 @@ TAXONOMIA = {
                          "conceito": True},
 }
 
+# branch correicional: procedimentos (IPS, sindicâncias, PAD ordinário/sumário, PAR, TAC), penalidades e conceitos
+from .dominio import TAXONOMIA_CORREICIONAL  # noqa: E402
+
+TAXONOMIA = {**TAXONOMIA, **TAXONOMIA_CORREICIONAL}
+
 # "(Redação dada pela Lei nº 13.846, de 2019)" / "(Revogado pelo Decreto nº 10.410, de 2020)" / "(Incluído pela ...)"
 # Portal IN (INSS): "(alterado pela Instrução Normativa PRES/INSS nº 170, de 4 de Julho de 2024)"
-TIPOS_NOTA = (r"Lei Complementar|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional|Instru[çc][ãa]o Normativa|"
-              r"Portaria Conjunta|Portaria|ADPF|ADI|ADC|ADO")
+TIPOS_NOTA = (r"Lei Complementar|Decreto-Lei|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional|"
+              r"Instru[çc][ãa]o Normativa|Portaria Normativa|Portaria Conjunta|Portaria|ADPF|ADI|ADC|ADO")
 RX_NOTA = re.compile(
     r"\(\s*(?P<acao>Reda[çc][ãa]o\s+dada|Inclu[íi]d[oa]|Alterad[oa]|Acrescid[oa]|Revogad[oa]|Vide)\s*"
     rf"(?:pel[oa]s?|n[ao]s?)?\s*(?P<tipo>{TIPOS_NOTA})"
@@ -115,7 +126,7 @@ def _ano_nota(m: re.Match) -> str | None:
         return ("19" if int(a2) >= 30 else "20") + a2
     return None
 RX_CITA = re.compile(
-    r"\b(?P<tipo>Lei Complementar|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional)\s*n[º°o.]*\s*"
+    r"\b(?P<tipo>Lei Complementar|Decreto-Lei|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional)\s*n[º°o.]*\s*"
     r"(?P<num>\d{1,3}(?:\.\d{3})*|\d+)\s*,\s*de\s*(?:\d{1,2}[º°]?\s*de\s*\w+\s*de\s*)?(?P<ano>\d{4})",
     re.IGNORECASE)
 ACAO_REL = {"redação dada": "altera", "redacao dada": "altera", "incluído": "inclui", "incluido": "inclui",
@@ -134,7 +145,11 @@ CANON = {"lei": "Lei", "lei complementar": "Lei Complementar", "decreto": "Decre
          "súmula vinculante": "Súmula Vinculante", "sumula vinculante": "Súmula Vinculante", "súmula": "Súmula",
          "sumula": "Súmula", "enunciado": "Enunciado", "parecer": "Parecer", "tema": "Tema", "adi": "ADI",
          "adc": "ADC", "adpf": "ADPF", "ado": "ADO", "acp": "ACP", "guia": "Guia",
-         "perguntas e respostas": "Perguntas e Respostas", "manual": "Manual"}
+         "perguntas e respostas": "Perguntas e Respostas", "manual": "Manual",
+         "portaria normativa": "Portaria Normativa", "orientação normativa": "Orientação Normativa",
+         "orientacao normativa": "Orientação Normativa", "formulação": "Formulação", "formulacao": "Formulação",
+         "decisão judicial": "Decisão Judicial", "decisao judicial": "Decisão Judicial", "acórdão": "Acórdão",
+         "acordao": "Acórdão", "constituição": "Constituição", "constituicao": "Constituição"}
 
 
 def canon(tipo: str) -> str:
@@ -161,7 +176,8 @@ def esquema(g: Graph) -> None:
     for c in set(CLASSE_TIPO.values()):
         g.add((PREV[c], RDF.type, OWL.Class))
         g.add((PREV[c], RDFS.subClassOf, PREV.Norma))
-    for c in ("Dispositivo", "Relacao", "Beneficio", "Conceito"):
+    for c in ("Dispositivo", "Relacao", "Beneficio", "Conceito", "Procedimento", "Penalidade",
+              "ConceitoCorreicional", "Constituicao"):
         g.add((PREV[c], RDF.type, OWL.Class))
     g.add((PREV.Artigo, RDFS.subClassOf, PREV.Dispositivo))
     props = {"temDispositivo": ("Norma", "Dispositivo"), "altera": ("Norma", "Dispositivo"),
@@ -204,11 +220,15 @@ def esquema(g: Graph) -> None:
 def taxonomia(g: Graph) -> None:
     esq = RES["taxonomia/beneficios"]
     g.add((esq, RDF.type, SKOS.ConceptScheme))
-    g.add((esq, SKOS.prefLabel, Literal("Benefícios e conceitos do RGPS/BPC", lang="pt")))
+    g.add((esq, SKOS.prefLabel, Literal("Procedimentos correcionais, penalidades e conceitos (e benefícios do RGPS)",
+                                        lang="pt")))
     for cid, d in TAXONOMIA.items():
         c = RES[f"conceito/{cid}"]
         g.add((c, RDF.type, SKOS.Concept))
-        g.add((c, RDF.type, PREV.Conceito if d.get("conceito") else PREV.Beneficio))
+        g.add((c, RDF.type, PREV[d["classe"]] if d.get("classe") else
+               PREV.Conceito if d.get("conceito") else PREV.Beneficio))
+        if d.get("natureza"):
+            g.add((c, PREV.natureza, Literal(d["natureza"])))
         g.add((c, SKOS.inScheme, esq))
         g.add((c, SKOS.prefLabel, Literal(d["pref"], lang="pt")))
         for a in d["alt"]:
@@ -246,6 +266,7 @@ def _relacao(g: Graph, origem: URIRef, destino: URIRef, tipo: str, evidencia: st
 NIVEL_HIERARQUICO = {"Constituição": 1, "Emenda Constitucional": 1, "Lei Complementar": 2, "Lei": 2,
                      "Medida Provisória": 2, "Decreto-Lei": 2, "Decreto Legislativo": 2, "Decreto": 3,
                      "Instrução Normativa": 4, "Resolução": 4, "Portaria": 5, "Portaria Conjunta": 5,
+                     "Portaria Normativa": 4, "Orientação Normativa": 6,
                      # atos internos orientativos: não inovam na ordem jurídica, orientam a aplicação
                      "Nota Técnica": 6, "Ofício-Circular": 6, "Memorando-Circular": 6, "Despacho": 6}
 CONTROLE_CONCENTRADO = {"ADI", "ADC", "ADPF", "ADO"}
@@ -293,18 +314,31 @@ def _garantir_norma(g: Graph, nid: str, tipo: str, numero: str, ano, no_corpus: 
     return n
 
 
+SIGLAS_AMBIGUAS = {"PAR", "SER", "TEMA"}  # sigla que também é palavra comum: só casa em maiúsculas
+
+
+def _sigla(r: str) -> bool:
+    """"PAR" casa só em maiúsculas ("a par de", "par de"); PAD, IPS, SINAC, TAC casam em qualquer caixa."""
+    return r in SIGLAS_AMBIGUAS
+
+
 def _rotulos_conceitos() -> list[tuple[str, str]]:
-    """(rótulo normalizado, id do conceito), rótulos mais longos primeiro (evita casar 'pensão' antes de 'pensão por morte')."""
-    pares = [(sem_acento(r.lower()), cid) for cid, d in TAXONOMIA.items() for r in [d["pref"], *d["alt"]]
-             if len(r) >= 3]
+    """(rótulo normalizado, id do conceito), rótulos mais longos primeiro (evita casar 'pensão' antes de 'pensão por morte').
+    Siglas ficam como estão (maiúsculas, sem normalizar) e casam com o texto original."""
+    pares = [(r if _sigla(r) else sem_acento(r.lower()), cid) for cid, d in TAXONOMIA.items()
+             for r in [d["pref"], *d["alt"]] if len(r) >= 3]
     return sorted(pares, key=lambda x: -len(x[0]))
 
 
 def conceitos_do_texto(texto: str) -> set[str]:
     t = sem_acento(texto.lower())
+    original = sem_acento(texto)
     achados = set()
     for rot, cid in _rotulos_conceitos():
-        if re.search(rf"(?<![a-z]){re.escape(rot)}(?![a-z])", t):
+        if _sigla(rot):
+            if re.search(rf"(?<![A-Za-z]){re.escape(rot)}(?![A-Za-z])", original):
+                achados.add(cid)
+        elif re.search(rf"(?<![a-z]){re.escape(rot)}(?![a-z])", t):
             achados.add(cid)
     return achados
 

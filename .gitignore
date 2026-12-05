@@ -24,3 +24,15 @@ results_e5small_bak/
 # graphify: caminhos desta máquina
 graphify-out/.graphify_python
 graphify-out/.graphify_root
+
+# branch correicional: mesmos padrões para data_corr/, index_corr/, results_corr/
+data_corr/normativos/*/originais/
+data_corr/normativos/*/documentos/
+data_corr/manifesto.json
+data_corr/chunks/
+data_corr/ontologia/
+data_corr/historico_chats/
+data_corr/cgu_cache/
+data_corr/internos/
+index_corr/
+results_corr/

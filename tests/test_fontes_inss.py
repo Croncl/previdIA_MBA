@@ -87,7 +87,9 @@ def test_fontes_toml_valido():
     fontes = corpus.carregar_fontes()
     ids = [f.norma_id for f in fontes]
     assert len(ids) == len(set(ids))
-    assert {"IN-128-2022", "PORT-990-2022", "PCONJ-94-2024", "PCONJ-34-2025"} <= set(ids)
+    # branch correicional: núcleo que prevalece (Lei 8.112, Lei 9.784, CP, Lei 12.846 + IN 128, Dec 3.048, Lei 8.213)
+    assert {"IN-128-2022", "DEC-3048-1999", "LEI-8213-1991", "LEI-8112-1990", "LEI-9784-1999", "DL-2848-1940",
+            "LEI-12846-2013", "DEC-11129-2022"} <= set(ids)
     assert all(f.url or f.obs or f.dou for f in fontes)
 
 

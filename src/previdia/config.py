@@ -68,16 +68,28 @@ class Config:
     k: int = field(default_factory=lambda: int(_env("RAG_K", "5")))
     limiar_abstencao: float = field(default_factory=lambda: float(_env("RAG_LIMIAR", "0.0")))
     # hierarquia normativa na fusão híbrida: "Tipo=peso;Tipo=peso" (vazio = desligado). Ver D-25.
+    # Branch correicional: lei/decreto/IN/portaria normativa no topo; entendimentos (nota técnica, parecer,
+    # enunciado, formulação, jurisprudência) logo abaixo; manuais e guias como apoio.
     pesos_tipo_txt: str = field(default_factory=lambda: _env(
-        "RAG_PESOS_TIPO", "Instrução Normativa=0.9;Resolução=0.9;Parecer=0.9;Tema=0.9;Portaria=0.8;Portaria Conjunta=0.8;Enunciado=0.8;Nota Técnica=0.7;Súmula=0.7;Ofício-Circular=0.6;Memorando-Circular=0.6;Despacho=0.6;Guia=0.5;Perguntas e Respostas=0.5;Manual=0.5"))
+        "RAG_PESOS_TIPO", "Instrução Normativa=0.9;Portaria Normativa=0.9;Resolução=0.9;Parecer=0.85;Enunciado=0.85;Súmula Vinculante=0.9;Súmula=0.8;Tema=0.85;Portaria=0.8;Portaria Conjunta=0.8;Orientação Normativa=0.8;Nota Técnica=0.75;Formulação=0.7;Decisão Judicial=0.7;Acórdão=0.7;Ofício-Circular=0.6;Memorando-Circular=0.6;Despacho=0.6;Guia=0.55;Perguntas e Respostas=0.55;Manual=0.6;Ementário=0.6;Cartilha=0.5"))
     # diversidade no top-k (0 = sem limite): partes do mesmo artigo (D-32) e trechos da mesma norma (D-27)
     max_por_artigo: int = field(default_factory=lambda: int(_env("RAG_MAX_POR_ARTIGO", "1")))
     max_por_norma: int = field(default_factory=lambda: int(_env("RAG_MAX_POR_NORMA", "0")))
     peso_alteradora: float = field(default_factory=lambda: float(_env("RAG_PESO_ALTERADORA", "0.35")))
-    # Caminhos
-    dir_dados: Path = field(default_factory=lambda: RAIZ / _env("DIR_DADOS", "data"))
-    dir_indice: Path = field(default_factory=lambda: RAIZ / _env("DIR_INDICE", "index"))
-    dir_resultados: Path = field(default_factory=lambda: RAIZ / _env("DIR_RESULTADOS", "results"))
+    # Busca no DOU (pesquisa.in.gov.br, sistema público da Imprensa Nacional). Os TERMOS da busca saem da máquina:
+    # não pesquise nome de investigado em processo sigiloso sem necessidade. DOU_BUSCA=false desliga.
+    dou_busca: bool = field(default_factory=lambda: _env("DOU_BUSCA", "true").lower() == "true")
+    # Portal da Transparência (CEAF = expulsões de servidores; CEIS/CNEP = empresas sancionadas, PAR). Chave
+    # gratuita: https://portaldatransparencia.gov.br/api-de-dados/cadastrar-email . Vazia = ferramenta desligada.
+    transparencia_chave: str = field(default_factory=lambda: _env("TRANSPARENCIA_API_KEY", ""))
+    # Interface web (FastAPI): endereço e porta
+    web_host: str = field(default_factory=lambda: _env("WEB_HOST", "127.0.0.1"))
+    web_porta: int = field(default_factory=lambda: int(_env("WEB_PORTA", "7861")))
+    # Caminhos. Branch correicional: diretórios próprios (data_corr/, index_corr/, results_corr/), para não
+    # misturar com o índice previdenciário do branch main na mesma pasta de trabalho.
+    dir_dados: Path = field(default_factory=lambda: RAIZ / _env("DIR_DADOS", "data_corr"))
+    dir_indice: Path = field(default_factory=lambda: RAIZ / _env("DIR_INDICE", "index_corr"))
+    dir_resultados: Path = field(default_factory=lambda: RAIZ / _env("DIR_RESULTADOS", "results_corr"))
 
     @property
     def dir_normativos(self) -> Path:

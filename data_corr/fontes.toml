@@ -1,0 +1,178 @@
+# Manifesto de FONTES do acervo CORREICIONAL (branch `correicional`).
+# Núcleo curado aqui: leis e decretos que prevalecem nas consultas de PAD, sindicância, IPS e PAR.
+# Fonte oficial preferida: Planalto (texto COMPILADO: as notas "(Redação dada pela...)" / "(Revogado pela...)"
+# viram evidência na ontologia, com o dispositivo exato e o alcance parcial/integral).
+#
+# O restante do acervo vem da Base de Conhecimento da CGU (manuais, INs, portarias normativas, notas técnicas,
+# pareceres AGU, formulações DASP, jurisprudência): `python scripts/baixar_cgu.py` gera data_corr/fontes_cgu.toml.
+# Documentos internos (ofícios, notas técnicas da corregedoria local): coloque o arquivo em
+# data_corr/internos/ e ingira pela interface (aba Ingestão) ou por `scripts/ingerir.py` — ficam fora do Git.
+#
+# tema = macrotema correicional (filtros da interface e análise de tópicos):
+#   disciplinar_servidor · responsabilizacao_pj · improbidade · penal_adm_publica · processo_administrativo ·
+#   etica_conflito_interesses · sistema_correicao · previdenciario
+
+# ---------------------------------------------------------------- regime disciplinar do servidor
+[[norma]]
+norma_id = "LEI-8112-1990"
+tipo = "Lei"
+numero = "8.112"
+ano = 1990
+data = "1990-12-11"
+titulo = "Regime Jurídico dos Servidores Públicos Civis da União (deveres, proibições, penalidades, PAD e sindicância)"
+urn = "urn:lex:br:federal:lei:1990-12-11;8112"
+url = "https://www.planalto.gov.br/ccivil_03/leis/l8112cons.htm"
+tema = ["disciplinar_servidor", "processo_administrativo"]
+
+[[norma]]
+norma_id = "LEI-9784-1999"
+tipo = "Lei"
+numero = "9.784"
+ano = 1999
+data = "1999-01-29"
+titulo = "Processo administrativo no âmbito da Administração Pública Federal (aplicação subsidiária ao PAD)"
+urn = "urn:lex:br:federal:lei:1999-01-29;9784"
+url = "https://www.planalto.gov.br/ccivil_03/leis/l9784.htm"
+tema = ["processo_administrativo"]
+
+[[norma]]
+norma_id = "DL-2848-1940"
+tipo = "Decreto-Lei"
+numero = "2.848"
+ano = 1940
+data = "1940-12-07"
+titulo = "Código Penal (crimes contra a administração pública: arts. 312 a 359-H)"
+urn = "urn:lex:br:federal:decreto.lei:1940-12-07;2848"
+url = "https://www.planalto.gov.br/ccivil_03/decreto-lei/del2848compilado.htm"
+tema = ["penal_adm_publica"]
+
+[[norma]]
+norma_id = "LEI-8429-1992"
+tipo = "Lei"
+numero = "8.429"
+ano = 1992
+data = "1992-06-02"
+titulo = "Lei de Improbidade Administrativa"
+urn = "urn:lex:br:federal:lei:1992-06-02;8429"
+url = "https://www.planalto.gov.br/ccivil_03/leis/l8429.htm"
+tema = ["improbidade"]
+
+[[norma]]
+norma_id = "DEC-11123-2022"
+tipo = "Decreto"
+numero = "11.123"
+ano = 2022
+data = "2022-07-07"
+titulo = "Sistema de Correição do Poder Executivo Federal (SisCor)"
+urn = "urn:lex:br:federal:decreto:2022-07-07;11123"
+url = "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/decreto/D11123.htm"
+tema = ["sistema_correicao"]
+
+[[norma]]
+norma_id = "DEC-1171-1994"
+tipo = "Decreto"
+numero = "1.171"
+ano = 1994
+data = "1994-06-22"
+titulo = "Código de Ética Profissional do Servidor Público Civil do Poder Executivo Federal"
+urn = "urn:lex:br:federal:decreto:1994-06-22;1171"
+url = "https://www.planalto.gov.br/ccivil_03/decreto/d1171.htm"
+tema = ["etica_conflito_interesses"]
+
+[[norma]]
+norma_id = "LEI-12813-2013"
+tipo = "Lei"
+numero = "12.813"
+ano = 2013
+data = "2013-05-16"
+titulo = "Conflito de interesses no exercício de cargo ou emprego do Poder Executivo federal"
+urn = "urn:lex:br:federal:lei:2013-05-16;12813"
+url = "https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/lei/l12813.htm"
+tema = ["etica_conflito_interesses"]
+
+[[norma]]
+norma_id = "DEC-10571-2020"
+tipo = "Decreto"
+numero = "10.571"
+ano = 2020
+data = "2020-12-09"
+titulo = "Declarações de bens e de conflito de interesses dos agentes públicos (base da sindicância patrimonial)"
+urn = "urn:lex:br:federal:decreto:2020-12-09;10571"
+url = "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2020/decreto/D10571.htm"
+tema = ["etica_conflito_interesses", "sistema_correicao"]
+
+[[norma]]
+norma_id = "DL-4657-1942"
+tipo = "Decreto-Lei"
+numero = "4.657"
+ano = 1942
+data = "1942-09-04"
+titulo = "Lei de Introdução às Normas do Direito Brasileiro (LINDB: arts. 20 a 30, decisão e responsabilização)"
+urn = "urn:lex:br:federal:decreto.lei:1942-09-04;4657"
+url = "https://www.planalto.gov.br/ccivil_03/decreto-lei/del4657compilado.htm"
+tema = ["processo_administrativo"]
+
+# ---------------------------------------------------------------- responsabilização de pessoa jurídica (PAR)
+[[norma]]
+norma_id = "LEI-12846-2013"
+tipo = "Lei"
+numero = "12.846"
+ano = 2013
+data = "2013-08-01"
+titulo = "Lei Anticorrupção: responsabilização administrativa e civil de pessoas jurídicas (PAR)"
+urn = "urn:lex:br:federal:lei:2013-08-01;12846"
+url = "https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/lei/l12846.htm"
+tema = ["responsabilizacao_pj"]
+
+[[norma]]
+norma_id = "DEC-11129-2022"
+tipo = "Decreto"
+numero = "11.129"
+ano = 2022
+data = "2022-07-11"
+titulo = "Regulamenta a Lei Anticorrupção (PAR, investigação preliminar, multa, acordo de leniência)"
+urn = "urn:lex:br:federal:decreto:2022-07-11;11129"
+url = "https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/decreto/D11129.htm"
+tema = ["responsabilizacao_pj"]
+regulamenta = ["LEI-12846-2013"]
+
+# ---------------------------------------------------------------- previdenciário (núcleo que permanece)
+# Em PAD no INSS, a conduta costuma envolver concessão/manutenção de benefício: a regra de negócio vem daqui.
+[[norma]]
+norma_id = "LEI-8213-1991"
+tipo = "Lei"
+numero = "8.213"
+ano = 1991
+data = "1991-07-24"
+titulo = "Planos de Benefícios da Previdência Social"
+urn = "urn:lex:br:federal:lei:1991-07-24;8213"
+url = "https://www.planalto.gov.br/ccivil_03/leis/l8213cons.htm"
+tema = ["previdenciario"]
+
+[[norma]]
+norma_id = "DEC-3048-1999"
+tipo = "Decreto"
+numero = "3.048"
+ano = 1999
+data = "1999-05-06"
+titulo = "Regulamento da Previdência Social"
+urn = "urn:lex:br:federal:decreto:1999-05-06;3048"
+url = "https://www.planalto.gov.br/ccivil_03/decreto/d3048.htm"
+tema = ["previdenciario"]
+regulamenta = ["LEI-8213-1991"]
+
+[[norma]]
+norma_id = "IN-128-2022"
+tipo = "Instrução Normativa"
+numero = "128"
+ano = 2022
+data = "2022-03-28"
+titulo = "IN PRES/INSS nº 128/2022 - regras, procedimentos e rotinas de benefícios"
+urn = "urn:lex:br:instituto.nacional.seguro.social:instrucao.normativa:2022-03-28;128"
+# Portal IN do INSS (texto consolidado; Angular: precisa de navegador — pip install playwright &&
+# python -m playwright install firefox). scripts/baixar_cgu.py --copiar-previdenciario reaproveita o
+# arquivo já baixado no branch main (data/normativos/IN-128-2022/originais/).
+url = "https://portalin.inss.gov.br/in"
+navegador = true
+tema = ["previdenciario"]
+disciplina = ["LEI-8213-1991", "DEC-3048-1999"]
