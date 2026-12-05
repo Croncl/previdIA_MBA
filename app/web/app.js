@@ -312,7 +312,7 @@ function estadoTransparencia(definida, mascarada) {
   $("#cfg-estado").textContent = definida ? `Chave salva neste computador (${mascarada}).` : "Nenhuma chave salva.";
 }
 const soDigitos = (v) => (v || "").replace(/\D/g, "");
-function mesPadrao() { const d = new Date(); d.setMonth(d.getMonth() - 2); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}`; }
+function mesPadrao() { const d = new Date(); d.setMonth(d.getMonth() - 3); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}`; }
 async function consultaT(consulta, params, destino, botao) {
   const caixa = $(destino);
   caixa.innerHTML = '<p class="pensando">Consultando o Portal da Transparência…</p>';
@@ -343,11 +343,28 @@ function desenharT(r, caixa) {
 }
 function iniciarTransparencia() {
   $("#ts-mes").value = mesPadrao();
+  let espera;
+  $("#ts-orgao").addEventListener("input", (e) => {
+    clearTimeout(espera);
+    const q = e.target.value.trim();
+    if (q.length < 2 || /^\d{5}\s/.test(q)) return;
+    espera = setTimeout(async () => {
+      try {
+        const lista = await api("/api/transparencia/orgaos?" + new URLSearchParams({ q }));
+        $("#lista-orgaos").innerHTML = lista.map((o) => `<option value="${esc(o.codigo)} — ${esc(o.descricao)}">`).join("");
+      } catch (err) {}
+    }, 300);
+  });
   $("#t-ir-config").onclick = () => $("#aba-config").click();
   $("#form-serv").addEventListener("submit", (e) => {
     e.preventDefault();
-    const p = { nome: $("#ts-nome").value.trim(), cpf: soDigitos($("#ts-cpf").value), orgaoServidorLotacao: $("#ts-orgao").value.trim() };
-    if (!p.nome && !p.cpf) { $("#ts-res").innerHTML = '<p class="erro">Informe o nome ou o CPF.</p>'; return; }
+    const p = { nome: $("#ts-nome").value.trim(), cpf: soDigitos($("#ts-cpf").value) };
+    const orgao = $("#ts-orgao").value.trim();
+    if (orgao) p[$("#ts-vinculo").value] = orgao;
+    if (!p.cpf && !/^\d{3,6}/.test(orgao)) {
+      $("#ts-res").innerHTML = '<p class="erro">A API do Portal exige o <strong>CPF</strong> ou o <strong>órgão</strong>. Digite o órgão (ex.: INSS) e escolha na lista.</p>';
+      $("#ts-orgao").focus(); return;
+    }
     consultaT("servidores", p, "#ts-res", e.submitter);
   });
   const porCpf = (consulta, campo, botao) => {

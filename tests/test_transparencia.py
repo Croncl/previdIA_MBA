@@ -56,3 +56,84 @@ def test_resumo_ceaf_legivel():
             "fundamentacao": [{"codigo": "1", "descricao": "Lei 8.112, art. 132, IV"}]}
     r = dict(T.resumir("ceaf", item))
     assert r["Punição"] == "Demissão" and r["DOU"] == "seção 2 pág. 45" and "132" in r["Fundamentação"]
+
+
+def test_busca_de_servidor_por_nome_nao_colide_com_o_nome_da_consulta(monkeypatch):
+    """Regressão: consultar('servidores', nome=...) dava 'got multiple values for argument nome'."""
+    monkeypatch.setattr(T, "chave", lambda: "k" * 20)
+    monkeypatch.setattr(T.LIMITADOR, "aguardar", lambda rota, espera_max=65.0: 0)
+    pedidos = []
+
+    class Resp:
+        status_code, content, headers = 200, b"[]", {}
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return []
+
+    class Sessao:
+        def get(self, url, params=None, timeout=None, headers=None):
+            pedidos.append((url, params, headers))
+            return Resp()
+
+    assert T.consultar("servidores", nome="FULANO DE TAL", orgaoServidorLotacao="57202", sessao=Sessao()) == []
+    url, params, headers = pedidos[0]
+    assert url.endswith("/servidores")
+    assert params == {"nome": "FULANO DE TAL", "orgaoServidorLotacao": "57202", "pagina": 1}
+    assert headers["chave-api-dados"] == "k" * 20
+
+
+def test_ferramenta_do_agente_busca_servidor_por_nome(monkeypatch):
+    import pytest
+    pytest.importorskip("langchain_core")
+    from previdia import agente
+    monkeypatch.setattr(T, "consultar", lambda _consulta, pagina=1, sessao=None, **p: [{"servidor": {"pessoa": {"nome": p["nome"]}}}])
+    monkeypatch.setattr(T, "resolver_orgao", lambda texto: "57202" if texto == "INSS" else None)
+    ferr = {f.name: f for f in agente.criar_ferramentas_transparencia()}
+    assert "FULANO" in ferr["consultar_servidor"].invoke({"nome": "FULANO", "orgao": "INSS"})
+    assert "não encontrado" in ferr["consultar_servidor"].invoke({"nome": "FULANO", "orgao": "XYZ"})
+
+
+ORGAOS = [{"codigo": "57202", "descricao": "Instituto Nacional do Seguro Social"},
+          {"codigo": "20125", "descricao": "Controladoria-Geral da União"},
+          {"codigo": "23000", "descricao": "Ministério da Previdência Social"}]
+
+
+def test_busca_de_orgao_aproximada_e_por_sigla():
+    assert T.buscar_orgaos("seguro social", lista=ORGAOS)[0]["codigo"] == "57202"
+    assert T.buscar_orgaos("inss", lista=ORGAOS)[0]["codigo"] == "57202"
+    assert T.buscar_orgaos("previdencia", lista=ORGAOS)[0]["codigo"] == "23000"   # sem acento
+    assert T.buscar_orgaos("572", lista=ORGAOS)[0]["codigo"] == "57202"
+    assert T._sigla("Controladoria-Geral da União") == "cgu"
+
+
+def test_servidor_sem_orgao_nem_cpf_explica_antes_de_chamar_a_api(monkeypatch):
+    import pytest
+    monkeypatch.setattr(T, "chave", lambda: "k" * 20)
+    with pytest.raises(ValueError, match="exige o CPF ou o órgão"):
+        T.consultar("servidores", nome="FULANO")
+
+
+def test_orgao_escolhido_na_lista_vira_codigo_e_erro_400_vira_texto(monkeypatch):
+    import pytest
+    monkeypatch.setattr(T, "chave", lambda: "k" * 20)
+    monkeypatch.setattr(T.LIMITADOR, "aguardar", lambda rota, espera_max=65.0: 0)
+    pedidos = []
+
+    class Resp:
+        status_code, content, headers, text = 400, b"x", {}, ""
+
+        def json(self):
+            return {"Erro na API": "Filtros mínimos: <a href='#'>Código Órgão Lotação</a> OU CPF;"}
+
+    class Sessao:
+        def get(self, url, params=None, timeout=None, headers=None):
+            pedidos.append(params)
+            return Resp()
+
+    with pytest.raises(ValueError, match="recusou a consulta: Filtros mínimos: Código Órgão Lotação OU CPF;"):
+        T.consultar("servidores", nome="X", orgaoServidorLotacao="57202 — Instituto Nacional do Seguro Social",
+                    sessao=Sessao())
+    assert pedidos[0]["orgaoServidorLotacao"] == "57202"

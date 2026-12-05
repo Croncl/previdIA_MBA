@@ -51,7 +51,15 @@ CONSULTAS = {
               "params": ["cnpjSancionado", "nomeSancionado", "orgaoEntidade"]},
     "leniencia": {"rota": "acordos-leniencia", "rotulo": "Acordos de leniência",
                   "params": ["cnpjSancionado", "nomeSancionado", "situacao"]},
+    "orgaos_siape": {"rota": "orgaos-siape", "rotulo": "Órgãos do SIAPE", "params": ["codigo", "descricao"]},
 }
+# regras de "filtros mínimos" da própria API (resposta 400 sem elas): conferidas na documentação do endpoint
+FILTROS_MINIMOS = {
+    "servidores": (("cpf", "orgaoServidorLotacao", "orgaoServidorExercicio"),
+                   "a API exige o CPF ou o órgão (lotação ou exercício). Escolha o órgão no campo Órgão "
+                   "(ex.: digite 'Seguro Social')."),
+}
+ORGAO = {"orgaoServidorLotacao", "orgaoServidorExercicio", "orgaoLotacao", "codigoOrgao"}
 SANCOES = ("ceaf", "ceis", "cnep", "cepim", "leniencia")
 SO_DIGITOS = {"cpf", "cpfSancionado", "cpfPortador", "cnpj", "cpfCnpj", "codigoSancionado", "cnpjSancionado",
               "cpfCnpjFavorecido", "nis"}
@@ -112,7 +120,9 @@ LIMITADOR = Limitador()
 # ---------------------------------------------------------------- chave (só no .env local)
 def chave() -> str:
     """Lida a cada chamada: a chave salva pela interface vale sem reiniciar."""
-    return (os.environ.get("TRANSPARENCIA_API_KEY") or CFG.transparencia_chave or "").strip()
+    if "TRANSPARENCIA_API_KEY" in os.environ:  # inclusive vazia: "remover" na interface tem de valer na hora
+        return os.environ["TRANSPARENCIA_API_KEY"].strip()
+    return (CFG.transparencia_chave or "").strip()
 
 
 def disponivel() -> bool:
@@ -145,20 +155,29 @@ def salvar_chave(valor: str, env: Path | None = None) -> None:
 
 
 # ---------------------------------------------------------------- consulta
-def consultar(nome: str, pagina: int = 1, sessao=None, **params) -> list | dict:
-    if nome not in CONSULTAS:
-        raise ValueError(f"consulta desconhecida: {nome!r}")
+def consultar(_consulta: str, pagina: int = 1, sessao=None, **params) -> list | dict:
+    """_consulta = chave de CONSULTAS ("servidores", "ceaf"...). O nome tem sublinhado porque os parâmetros da API
+    vêm por **params e um deles se chama `nome` (busca de servidor por nome)."""
+    if _consulta not in CONSULTAS:
+        raise ValueError(f"consulta desconhecida: {_consulta!r}")
     if not disponivel():
         raise SemChave("Portal da Transparência: cadastre a chave em Configurações (fica só no .env local).")
-    c = CONSULTAS[nome]
+    c = CONSULTAS[_consulta]
     q = {}
     for k, v in params.items():
         if k not in c["params"] or v in (None, ""):
             continue
         v = str(v).strip()
-        q[k] = re.sub(r"\D", "", v) if k in SO_DIGITOS else v
-    if not q:
+        if k in SO_DIGITOS:
+            v = re.sub(r"\D", "", v)
+        elif k in ORGAO and re.match(r"^\d{3,6}\b", v):  # "57202 — Instituto Nacional do Seguro Social" -> 57202
+            v = re.match(r"^\d{3,6}", v).group(0)
+        q[k] = v
+    if not q and _consulta != "orgaos_siape":
         raise ValueError(f"informe ao menos um destes campos: {', '.join(c['params'])}")
+    minimos, explicacao = FILTROS_MINIMOS.get(_consulta, ((), ""))
+    if minimos and not any(q.get(m) for m in minimos):
+        raise ValueError(f"Para esta consulta, {explicacao}")
     rota = c["rota"]
     if "{id}" in rota:
         rota = rota.replace("{id}", q.pop("id"))
@@ -179,8 +198,67 @@ def consultar(nome: str, pagina: int = 1, sessao=None, **params) -> list | dict:
         raise SemChave("a API recusou a chave (confira em Configurações)")
     if r.status_code == 429:
         raise RuntimeError("limite de requisições da API atingido; aguarde um minuto")
+    if r.status_code == 400:  # a API explica o motivo em {"Erro na API": "..."}: mostra em texto limpo
+        try:
+            motivo = r.json().get("Erro na API", "")
+        except ValueError:
+            motivo = r.text[:200]
+        raise ValueError("o Portal da Transparência recusou a consulta: "
+                         + " ".join(re.sub(r"<[^>]+>", "", str(motivo)).split()))
     r.raise_for_status()
     return r.json() if r.content else []
+
+
+def orgaos_siape(atualizar: bool = False, max_paginas: int = 300) -> list[dict]:
+    """Lista completa de órgãos do SIAPE (código + descrição), baixada uma vez e guardada em cache local por 30 dias.
+    O filtro `descricao` da API só aceita o nome EXATO; a busca aproximada é feita aqui (buscar_orgaos)."""
+    arq = CFG.dir_dados / "cgu_cache" / "orgaos_siape.json"
+    if arq.exists() and not atualizar and time.time() - arq.stat().st_mtime < 30 * 86400:
+        return json.loads(arq.read_text(encoding="utf-8"))
+    todos, vistos = [], set()
+    for pag in range(1, max_paginas + 1):
+        lote = consultar("orgaos_siape", pagina=pag) or []
+        novos = [o for o in lote if o.get("codigo") not in vistos]
+        if not novos:
+            break
+        vistos.update(o["codigo"] for o in novos)
+        todos += [{"codigo": o["codigo"], "descricao": o.get("descricao", "")} for o in novos]
+    arq.parent.mkdir(parents=True, exist_ok=True)
+    arq.write_text(json.dumps(todos, ensure_ascii=False), encoding="utf-8")
+    return todos
+
+
+def buscar_orgaos(texto: str, limite: int = 15, lista: list[dict] | None = None) -> list[dict]:
+    """Busca aproximada (sem acento, por palavras) na lista do SIAPE: 'seguro social' acha o INSS (57202)."""
+    from .indice import sem_acento
+
+    t = sem_acento((texto or "").lower()).strip()
+    if not t:
+        return []
+    lista = lista if lista is not None else orgaos_siape()
+    if t.isdigit():
+        return [o for o in lista if o["codigo"].startswith(t)][:limite]
+    palavras = [p for p in re.split(r"\W+", t) if len(p) >= 2]
+    achados = [o for o in lista if all(p in sem_acento(o["descricao"].lower()) for p in palavras)]
+    if len(palavras) == 1 and 2 <= len(t) <= 8:  # sigla: "inss" = Instituto Nacional do Seguro Social
+        achados += [o for o in lista if _sigla(o["descricao"]) == t and o not in achados]
+    return sorted(achados, key=lambda o: len(o["descricao"]))[:limite]
+
+
+def _sigla(descricao: str) -> str:
+    from .indice import sem_acento
+
+    vazias = {"de", "do", "da", "dos", "das", "e", "em", "para", "a", "o"}
+    return "".join(p[0] for p in re.split(r"[\s\-/]+", sem_acento(descricao.lower())) if p and p not in vazias)
+
+
+def resolver_orgao(texto: str) -> str | None:
+    """Código SIAPE a partir de código ou nome do órgão (o mais curto que contém todas as palavras)."""
+    t = (texto or "").strip()
+    if re.match(r"^\d{3,6}\b", t):
+        return re.match(r"^\d{3,6}", t).group(0)
+    achados = buscar_orgaos(t, 1)
+    return achados[0]["codigo"] if achados else None
 
 
 def testar_chave() -> str:
@@ -239,9 +317,12 @@ CAMPOS = {
         ("Ingresso no serviço público", _ficha(it).get("dataIngressoServicoPublico")),
         ("Ingresso no órgão", _ficha(it).get("dataIngressoOrgao")),
         ("Afastado", "sim" if _v(it, "servidor.flagAfastado") == 1 else None),
-        ("id (para remuneração)", _v(it, "servidor.id")),
+        # a remuneração é consultada pelo idServidorAposentadoPensionista (servidor.id devolve vazio)
+        ("id (para remuneração)", _v(it, "servidor.idServidorAposentadoPensionista") or _v(it, "servidor.id")),
     ],
-    "remuneracao": lambda it: [("Servidor", _v(it, "servidor.pessoa.nome"))] + [
+    "remuneracao": lambda it: [("Servidor", _v(it, "servidor.pessoa.nome"))] + (
+        [] if it.get("remuneracoesDTO") else
+        [("Aviso", "sem remuneração publicada para este mês (o Portal publica com cerca de 3 meses de atraso)")]) + [
         x for r in (it.get("remuneracoesDTO") or []) for x in [
             ("Mês", r.get("mesAnoPorExtenso") or r.get("mesAno")),
             ("Remuneração básica bruta", r.get("remuneracaoBasicaBruta")),

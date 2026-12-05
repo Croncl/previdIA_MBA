@@ -205,9 +205,9 @@ def criar_ferramentas_transparencia():
 
     from . import transparencia as T
 
-    def _rodar(nome, **params):
+    def _rodar(_consulta, **params):  # sublinhado: `nome` é parâmetro da API (busca de servidor por nome)
         try:
-            return T.formatar(nome, T.consultar(nome, **params))
+            return T.formatar(_consulta, T.consultar(_consulta, **params))
         except Exception as e:
             return f"Consulta indisponível: {e}"
 
@@ -226,11 +226,21 @@ def criar_ferramentas_transparencia():
         return _rodar(cadastro, **p)
 
     @tool
-    def consultar_servidor(nome: str, orgao_lotacao: str = "") -> str:
-        """Servidores do Poder Executivo Federal por NOME (vínculo, cargo, função, lotação, exercício, situação,
-        afastamento, datas de ingresso). orgao_lotacao = código SIAPE do órgão (opcional). Devolve o id usado em
-        remuneracao_servidor."""
-        return _rodar("servidores", nome=nome, orgaoServidorLotacao=orgao_lotacao)
+    def consultar_servidor(nome: str, orgao: str) -> str:
+        """Servidores do Poder Executivo Federal por NOME + ÓRGÃO (a API exige o órgão): vínculo, cargo, função,
+        lotação, exercício, situação, afastamento, datas de ingresso. orgao = nome, sigla ou código SIAPE
+        (ex.: 'INSS', 'Instituto Nacional do Seguro Social', '57202'). Procura na lotação e, se não achar, no
+        exercício. Devolve o id usado em remuneracao_servidor."""
+        try:
+            cod = T.resolver_orgao(orgao)
+        except Exception as e:
+            return f"Consulta indisponível: {e}"
+        if not cod:
+            return f"Órgão não encontrado no SIAPE: {orgao!r}. Peça ao usuário o nome completo ou o código SIAPE."
+        r = _rodar("servidores", nome=nome, orgaoServidorLotacao=cod)
+        if r.startswith("Nenhum registro"):
+            r = _rodar("servidores", nome=nome, orgaoServidorExercicio=cod)
+        return r
 
     @tool
     def remuneracao_servidor(id_servidor: str, mes_ano: str) -> str:

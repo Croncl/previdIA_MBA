@@ -194,6 +194,10 @@ class Servico:
         return transparencia.para_json(consulta, transparencia.consultar(consulta, pagina, **params))
 
     @staticmethod
+    def buscar_orgaos(texto: str) -> list[dict]:
+        return transparencia.buscar_orgaos(texto)
+
+    @staticmethod
     def consultas_transparencia() -> dict:
         return {k: {"rotulo": v["rotulo"], "params": v["params"]} for k, v in transparencia.CONSULTAS.items()}
 

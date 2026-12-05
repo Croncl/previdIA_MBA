@@ -156,6 +156,15 @@ def consultas_transparencia():
     return srv().consultas_transparencia()
 
 
+@app.get("/api/transparencia/orgaos")
+def orgaos(q: str = ""):
+    """Busca aproximada na lista de órgãos do SIAPE (baixada uma vez, cache local de 30 dias)."""
+    try:
+        return srv().buscar_orgaos(q)
+    except Exception as e:
+        _erro(e)
+
+
 @app.post("/api/transparencia/{consulta}")
 def transparencia(consulta: str, c: ConsultaTransparencia):
     """POST (não GET): CPF/CNPJ vão no corpo, nunca na URL (que pode parar em log ou histórico)."""

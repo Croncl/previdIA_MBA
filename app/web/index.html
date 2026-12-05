@@ -267,7 +267,11 @@
             <div class="linha">
               <div class="campo" style="flex:2 1 16rem"><label for="ts-nome">Nome</label><input id="ts-nome" autocomplete="off"></div>
               <div class="campo"><label for="ts-cpf">CPF</label><input id="ts-cpf" inputmode="numeric" autocomplete="off" placeholder="só números"></div>
-              <div class="campo"><label for="ts-orgao">Órgão de lotação <span class="ajuda">(código SIAPE, opcional)</span></label><input id="ts-orgao"></div>
+              <div class="campo" style="flex:2 1 16rem"><label for="ts-orgao">Órgão <span class="ajuda">(obrigatório sem CPF)</span></label>
+                <input id="ts-orgao" list="lista-orgaos" autocomplete="off" placeholder="digite: INSS, Seguro Social, 57202…">
+                <datalist id="lista-orgaos"></datalist></div>
+              <div class="campo curto"><label for="ts-vinculo">Órgão de</label>
+                <select id="ts-vinculo"><option value="orgaoServidorLotacao">lotação</option><option value="orgaoServidorExercicio">exercício</option></select></div>
               <div class="campo curto"><label for="ts-mes">Mês da remuneração</label><input id="ts-mes" placeholder="AAAAMM" inputmode="numeric"></div>
             </div>
             <div class="acoes"><button class="primario" type="submit">Buscar servidor</button>
