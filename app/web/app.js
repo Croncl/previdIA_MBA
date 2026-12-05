@@ -812,8 +812,38 @@ function iniciarIngestao() {
   };
 }
 
+// ---------------------------------------------------------------- uma aba por vez
+/* Web Locks: a aba que tem a trava "corregia-aba" funciona; outra aba do mesmo navegador mostra o aviso e só
+   inicia (sem disparar nenhuma chamada à API) se a pessoa clicar em "Usar nesta aba" — aí a aba antiga solta a
+   trava e fica desativada. Navegador sem Web Locks: segue sem a trava (o servidor já atende um pedido por vez). */
+function umaAbaPorVez(iniciar) {
+  if (!navigator.locks) { iniciar(); return; }
+  const canal = "BroadcastChannel" in window ? new BroadcastChannel("corregia-aba") : null;
+  const caixa = $("#aba-bloqueada"), texto = $("#aba-bloqueada-texto");
+  let iniciado = false, soltar = null;
+  const pegar = (opcoes) => navigator.locks.request("corregia-aba", opcoes, (trava) => {
+    if (!trava) { caixa.hidden = false; $("#aba-usar-aqui").focus(); return; }
+    if (iniciado) { location.reload(); return; }  // aba que tinha sido desativada: recarrega com o estado atual
+    caixa.hidden = true; iniciado = true; iniciar();
+    return new Promise((r) => (soltar = r));  // segura a trava enquanto a aba estiver aberta
+  });
+  if (canal) canal.onmessage = (e) => {
+    if (e.data !== "assumir" || !soltar) return;
+    soltar(); soltar = null;
+    $("#t-aba-bloqueada").textContent = "Esta aba foi desativada";
+    texto.textContent = "O CorregIA passou a ser usado em outra aba. Para voltar a usar esta, clique abaixo (a outra fica desativada).";
+    $("#aba-usar-aqui").disabled = false; caixa.hidden = false;
+  };
+  $("#aba-usar-aqui").onclick = () => {
+    $("#aba-usar-aqui").disabled = true;
+    if (canal) canal.postMessage("assumir");
+    pegar({});  // espera a outra aba soltar a trava
+  };
+  pegar({ ifAvailable: true });
+}
+
 // ---------------------------------------------------------------- início
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", () => umaAbaPorVez(() => {
   iniciarA11y();
   iniciarAbas($(".abas"), (id) => {
     if (id === "aba-sobre") api("/api/sobre").then((t) => ($("#sobre").innerHTML = md(t))).catch(() => {});
@@ -831,4 +861,4 @@ document.addEventListener("DOMContentLoaded", () => {
   api("/api/pedido").then((p) => { if (p && !p.cancelado) aviso(`Há um pedido em andamento em outra aba ou janela: ${p.rotulo} (há ${p.segundos} s).`, "alerta"); }).catch(() => {});
   iniciarPerguntar(); iniciarDou(); iniciarProcedimentos(); iniciarRag(); iniciarOntologia(); iniciarAvaliacao(); iniciarIngestao();
   carregarEstado();
-});
+}));

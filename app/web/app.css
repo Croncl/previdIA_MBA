@@ -406,3 +406,12 @@ dialog h2 { margin-top: 0; }
 :root.leitura .cabecalho-painel p, :root.leitura .cartao > p.ajuda, :root.leitura .trecho,
 :root.leitura .resultado > div, :root.leitura dialog p, :root.leitura .aviso, :root.leitura #detalhes p,
 :root.leitura #rag-resposta p { text-align: left; hyphens: manual; }
+
+/* uma aba por vez: aviso que cobre a página na aba sem a trava */
+.aba-bloqueada { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 1rem;
+  background: color-mix(in srgb, var(--fundo) 88%, transparent); backdrop-filter: blur(3px); }
+.aba-bloqueada[hidden] { display: none; }
+.aba-bloqueada-caixa { max-width: 32rem; background: var(--superficie); color: var(--texto); border: 1px solid var(--borda);
+  border-radius: var(--raio-p); padding: 1.5rem; box-shadow: 0 10px 30px rgb(0 0 0 / .18); }
+.aba-bloqueada-caixa h2 { margin-top: 0; font-size: 1.15rem; }
+.aba-bloqueada-caixa p { color: var(--texto-suave); }

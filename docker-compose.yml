@@ -6,7 +6,7 @@
 #   docker compose up -d app                           # http://localhost:7861
 #   docker compose --profile notebook up -d notebook   # http://localhost:8888 (JupyterLab)
 # GPU NVIDIA: docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
-name: previdia
+name: corregia
 
 services:
   ollama:
@@ -37,7 +37,7 @@ services:
 
   app:
     build: .
-    image: previdia:latest
+    image: corregia:latest
     depends_on: [ollama]
     ports: ["127.0.0.1:7861:7861"]
     env_file:
@@ -57,7 +57,7 @@ services:
     restart: unless-stopped
 
   notebook:
-    image: previdia:latest
+    image: corregia:latest
     depends_on: [ollama]
     profiles: ["notebook"]
     ports: ["127.0.0.1:8888:8888"]

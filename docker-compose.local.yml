@@ -4,8 +4,13 @@
 services:
   app:
     network_mode: host
+    mem_limit: 8g                    # 3 GB não cabe índice (36 mil trechos) + BM25 + reranker: o container morria por OOM
     ports: !reset []
     depends_on: !reset []
     environment:
       LLM_BASE_URL: http://127.0.0.1:11434
       WEB_HOST: 127.0.0.1
+      HF_HUB_OFFLINE: "1"            # reranker já no volume hf-cache: não consulta o HuggingFace (o download pelo Python travava)
+    volumes:                         # código da pasta do projeto: mudou o código, basta reiniciar o container
+      - ./app:/app/app:ro
+      - ./src:/app/src:ro
