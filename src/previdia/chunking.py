@@ -25,7 +25,10 @@ MIN_CAR_ANEXO = 40  # texto sob um título/seção que não é artigo (ex.: list
 
 # "Art. 25.", "Art. 41-A.", "Art. 1º", "Art. 2o", "Art. 1.000." — só no início da linha e SEM aspas antes
 # (texto entre aspas é redação nova de OUTRA norma, ex.: EC 103 reescrevendo a Constituição)
-RX_ARTIGO = re.compile(r"^Art\.?\s*(\d{1,4}(?:\.\d{3})?)\s*(?:[ºo°])?\s*(-\s?[A-Z]{1,2})?\s*[\.\-–—]?\s*", re.M)
+# sufixo ("41-A", "2º-A") só COLADO ao número e sem ser início de palavra: no Código Penal o traço é separador
+# ("Art. 312 - Apropriar-se ..."), e antes "312 - A" virava o artigo "312-A".
+RX_ARTIGO = re.compile(r"^Art\.?\s*(\d{1,4}(?:\.\d{3})?)(?:\s*[ºo°])?(-\s?[A-Z]{1,2}(?![a-zà-ÿ]))?\s*[\.\-–—]?\s*",
+                       re.M)
 # Cabeçalho de divisão: "CAPÍTULO II", "Subseção IV-A", "Seção Única", "LIVRO I - DOS ...", "Seção III (Redação...)".
 # O lookahead recusa linha que é continuação de frase quebrada ("Seção III, especialmente no art. 33 desta Lei"),
 # que antes cortava o artigo no meio.

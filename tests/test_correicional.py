@@ -232,3 +232,14 @@ def test_coletanea_fica_fora_da_busca():
     f = cgu.para_fonte(_item("Coletânea de Legislação [versão atualizada até outubro de 2019]", "Coletânea", "1/7142"),
                        set())
     assert f["tipo"] == "Coletânea" and f["vigente"] is False and ontologia.orientativo("Coletânea")
+
+
+def test_traco_separador_nao_vira_sufixo_de_artigo():
+    """Código Penal: 'Art. 312 - Apropriar-se ...' é o art. 312 (antes virava '312-A'); '313-A.' continua 313-A."""
+    from previdia import chunking
+    t = ("Art. 312 - Apropriar-se o funcionário público de dinheiro.\nPena - reclusão.\n"
+         "Art. 313-A. Inserir ou facilitar a inserção de dados falsos.\n"
+         "Art. 5º - A lei penal aplica-se ao crime cometido no território.\n"
+         "Art. 2º-A. Texto do artigo acrescido.\n")
+    d = {**_doc(t, tipo="Decreto-Lei", numero="2.848", ano=1940), "norma_id": "DL-2848-1940"}
+    assert [c.artigo for c in chunking.gerar_chunks([d]) if c.artigo] == ["312", "313-A", "5", "2-A"]
