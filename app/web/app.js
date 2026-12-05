@@ -181,7 +181,7 @@ let VAZIO;
 function ligarExemplos() {
   const ex = $("#exemplos");
   if (!ex) return;
-  ex.innerHTML = EXEMPLOS.map((e) => `<button type="button">${esc(e)}</button>`).join("");
+  ex.innerHTML = EXEMPLOS.slice(0, 6).map((e) => `<button type="button">${esc(e)}</button>`).join("");
   $$("button", ex).forEach((b) => (b.onclick = () => { $("#pergunta").value = b.textContent; $("#pergunta").focus(); }));
 }
 function desenharDetalhes(d) {
@@ -230,7 +230,7 @@ async function enviarPergunta(e) {
   const caixa = $("#mensagens");
   if ($("#vazio", caixa)) caixa.innerHTML = "";
   caixa.insertAdjacentHTML("beforeend", `<div class="msg user"><span class="autor">Você</span>${md(msg)}</div>
-    <div class="msg assistant pensando" id="pensando"><span class="autor">CorregIA</span>Consultando a base… <span id="seg">0</span> s</div>`);
+    <div class="msg assistant pensando" id="pensando"><span class="autor">CorregIA</span><span class="pontos" aria-hidden="true"><i></i><i></i><i></i></span>Consultando a legislação e os entendimentos… <span id="seg">0</span> s</div>`);
   caixa.scrollTop = caixa.scrollHeight;
   campo.value = "";
   const t0 = Date.now(), relogio = setInterval(() => { const s = $("#seg"); if (s) s.textContent = Math.round((Date.now() - t0) / 1000); }, 1000);
@@ -250,6 +250,7 @@ function iniciarPerguntar() {
   VAZIO = $("#vazio").cloneNode(true);
   ligarExemplos();
   $("#form-pergunta").addEventListener("submit", enviarPergunta);
+  $("#pergunta").addEventListener("input", (e) => { const t = e.target; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, window.innerHeight * 0.3) + "px"; });
   $("#pergunta").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) enviarPergunta(e); });
   $("#ver-lateral").onclick = () => {
     const l = $(".chat-layout"), aberta = l.classList.toggle("lateral-aberta");

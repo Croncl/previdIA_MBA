@@ -20,23 +20,25 @@
 <a class="pular" href="#conteudo">Pular para o conteúdo</a>
 
 <header class="topo">
-  <div class="marca"><h1>CorregIA</h1><span>legislação e entendimentos correcionais · IA local</span></div>
-  <div class="status" id="status" role="status"><span class="ponto" aria-hidden="true"></span><span id="status-texto">carregando…</span></div>
-  <div class="ferramentas-a11y" role="group" aria-label="Tamanho do texto e acessibilidade">
-    <button class="pequeno" id="a-menos" title="Diminuir o texto" aria-label="Diminuir o texto">A−</button>
-    <button class="pequeno" id="a-mais" title="Aumentar o texto" aria-label="Aumentar o texto">A+</button>
-    <button class="pequeno" id="a-contraste" aria-pressed="false" title="Alto contraste">Contraste</button>
-    <button class="pequeno" id="a-abrir">Acessibilidade…</button>
+  <div class="marca"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-3 7a4 3 0 0 0 6 0z"/><path d="M19 7l-3 7a4 3 0 0 0 6 0z"/><path d="M8 21h8"/></svg></span>
+    <span class="marca-texto"><h1>CorregIA</h1><small>legislação e entendimentos correcionais · IA local</small></span></div>
+  <nav class="abas" role="tablist" aria-label="Seções">
+    <button role="tab" id="aba-perguntar" aria-controls="p-perguntar" aria-selected="true">Perguntar</button>
+    <button role="tab" id="aba-dou" aria-controls="p-dou" aria-selected="false" tabindex="-1">Diário Oficial</button>
+    <button role="tab" id="aba-proc" aria-controls="p-proc" aria-selected="false" tabindex="-1">Procedimentos</button>
+    <button role="tab" id="aba-avancado" aria-controls="p-avancado" aria-selected="false" tabindex="-1">Avançado</button>
+    <button role="tab" id="aba-sobre" aria-controls="p-sobre" aria-selected="false" tabindex="-1">Sobre</button>
+  </nav>
+  <div class="ferramentas">
+    <div class="status" id="status" role="status"><span class="ponto" aria-hidden="true"></span><span id="status-texto">carregando…</span></div>
+    <div class="grupo-a11y" role="group" aria-label="Tamanho do texto e contraste">
+      <button id="a-menos" title="Diminuir o texto (Alt+Shift+−)" aria-label="Diminuir o texto">A−</button>
+      <button id="a-mais" title="Aumentar o texto (Alt+Shift++)" aria-label="Aumentar o texto">A+</button>
+      <button id="a-contraste" aria-pressed="false" title="Alto contraste" aria-label="Alto contraste"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" style="display:block"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></button>
+    </div>
+    <button class="pequeno fantasma" id="a-abrir">Acessibilidade</button>
   </div>
 </header>
-
-<nav class="abas" role="tablist" aria-label="Seções">
-  <button role="tab" id="aba-perguntar" aria-controls="p-perguntar" aria-selected="true">Perguntar</button>
-  <button role="tab" id="aba-dou" aria-controls="p-dou" aria-selected="false" tabindex="-1">Diário Oficial</button>
-  <button role="tab" id="aba-proc" aria-controls="p-proc" aria-selected="false" tabindex="-1">Procedimentos</button>
-  <button role="tab" id="aba-avancado" aria-controls="p-avancado" aria-selected="false" tabindex="-1">Avançado</button>
-  <button role="tab" id="aba-sobre" aria-controls="p-sobre" aria-selected="false" tabindex="-1">Sobre</button>
-</nav>
 
 <main id="conteudo">
   <!-- ============================================================ PERGUNTAR -->
@@ -45,23 +47,26 @@
       <div class="chat">
         <div class="mensagens" id="mensagens" role="log" aria-live="polite" aria-label="Conversa">
           <div class="vazio" id="vazio">
-            <p><strong>Pergunte sobre PAD, sindicâncias, IPS, PAR, TAC, penalidades e prazos.</strong></p>
-            <p>As respostas vêm só da legislação e dos entendimentos indexados, com a fonte citada. Quando a base não
-              tem a resposta, o assistente avisa. Não substitui parecer jurídico.</p>
-            <div class="chips" id="exemplos"></div>
+            <span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M5 7h14"/><path d="M5 7l-3 7a4 3 0 0 0 6 0z"/><path d="M19 7l-3 7a4 3 0 0 0 6 0z"/><path d="M8 21h8"/></svg></span>
+            <h2>Como posso ajudar no procedimento?</h2>
+            <p>PAD, sindicâncias, IPS, PAR, TAC, penalidades, prazos e publicações no DOU. As respostas vêm só da
+              legislação e dos entendimentos indexados, com a fonte citada — e o assistente avisa quando a base não
+              tem a resposta. Não substitui parecer jurídico.</p>
+            <div class="sugestoes" id="exemplos"></div>
           </div>
         </div>
         <form class="composicao" id="form-pergunta">
-          <label for="pergunta" class="oculto-leitor">Sua pergunta</label>
-          <textarea id="pergunta" rows="2" placeholder="Ex.: Qual a diferença entre sindicância investigativa e acusatória?  (Enter envia · Shift+Enter quebra linha)"></textarea>
-          <div class="acoes">
+          <div class="caixa-texto">
+            <label for="pergunta" class="oculto-leitor">Sua pergunta</label>
+            <textarea id="pergunta" rows="1" placeholder="Pergunte sobre PAD, sindicância, PAR, prazos…" title="Enter envia · Shift+Enter quebra linha"></textarea>
             <button type="submit" class="primario" id="enviar">Enviar</button>
-            <button type="button" id="nova">Nova conversa</button>
-            <button type="button" id="desfazer" title="Remove a última pergunta e resposta">Desfazer último turno</button>
-            <button type="button" id="ver-lateral" aria-expanded="false" aria-controls="lateral">Detalhes e conversas</button>
+          </div>
+          <div class="acoes">
+            <button type="button" class="pequeno fantasma" id="nova">＋ Nova conversa</button>
+            <button type="button" class="pequeno fantasma" id="desfazer" title="Remove a última pergunta e resposta">↶ Desfazer último turno</button>
+            <button type="button" class="pequeno" id="ver-lateral" aria-expanded="false" aria-controls="lateral">Detalhes e conversas</button>
             <span class="espaco"></span>
-            <label class="checagem" for="modelo-chat"><span class="ajuda">Modelo</span></label>
-            <select id="modelo-chat" style="width:auto;max-width:14rem"></select>
+            <span class="seletor-modelo"><label for="modelo-chat">Modelo</label><select id="modelo-chat"></select></span>
           </div>
         </form>
       </div>
@@ -81,10 +86,10 @@
   <!-- ============================================================ DOU -->
   <section class="painel" id="p-dou" role="tabpanel" aria-labelledby="aba-dou" hidden>
     <div class="limite">
-      <h2>Busca no Diário Oficial da União</h2>
+      <div class="cabecalho-painel"><h2>Busca no Diário Oficial da União</h2>
       <p class="ajuda">Penalidades (demissão, cassação, destituição, suspensão), instauração de PAD/PAR e designação de
         comissão. Pesquisa textual do sistema da Imprensa Nacional. <strong>Os termos da busca saem da máquina</strong>:
-        evite dados pessoais. Frase exata (aspas) não é aceita pelo sistema; a busca é pelas palavras.</p>
+        evite dados pessoais. Frase exata (aspas) não é aceita pelo sistema; a busca é pelas palavras.</p></div>
       <div id="dou-desligado" class="aviso" hidden>Busca no DOU desligada (DOU_BUSCA=false no .env).</div>
       <form id="form-dou" class="cartao">
         <div class="linha">
@@ -100,9 +105,9 @@
         <div class="acoes"><button class="primario" type="submit">Buscar no DOU</button>
           <span class="ajuda" id="dou-info" role="status"></span></div>
       </form>
-      <div id="dou-resultados" class="cartao" hidden></div>
+      <div id="dou-resultados" class="cartao" hidden aria-live="polite"></div>
 
-      <section class="cartao" id="sancoes" style="margin-top:1rem">
+      <section class="cartao" id="sancoes">
         <h2>Cadastros de sanções (Portal da Transparência)</h2>
         <p class="ajuda">CEAF: expulsões de servidores federais · CEIS: empresas inidôneas/suspensas · CNEP: empresas
           punidas pela Lei 12.846 (resultado de PAR). Busca por nome ou CNPJ, nunca por CPF.</p>
@@ -123,9 +128,9 @@
   <!-- ============================================================ PROCEDIMENTOS -->
   <section class="painel" id="p-proc" role="tabpanel" aria-labelledby="aba-proc" hidden>
     <div class="limite">
-      <h2>Procedimentos correcionais</h2>
+      <div class="cabecalho-painel"><h2>Procedimentos correcionais</h2>
       <p class="ajuda">Cada procedimento é um conceito distinto na ontologia: o assistente não transpõe prazo, comissão
-        ou penalidade de um para outro. Prazos e regras concretas vêm sempre da norma citada na resposta.</p>
+        ou penalidade de um para outro. Prazos e regras concretas vêm sempre da norma citada na resposta.</p></div>
       <div class="tabela"><table><thead><tr><th scope="col">Procedimento</th><th scope="col">Siglas</th>
         <th scope="col">Natureza</th><th scope="col">Lei de regência</th><th scope="col">Outros nomes</th>
         <th scope="col"><span class="oculto-leitor">Ação</span></th></tr></thead><tbody id="proc-corpo"></tbody></table></div>
