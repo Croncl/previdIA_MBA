@@ -1,0 +1,11 @@
+# Só o app em container, usando o Ollama já instalado na máquina (com os modelos baixados).
+#   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --no-deps app
+# Rede do host: o container enxerga o Ollama em 127.0.0.1:11434; o app escuta só em 127.0.0.1:7861.
+services:
+  app:
+    network_mode: host
+    ports: !reset []
+    depends_on: !reset []
+    environment:
+      LLM_BASE_URL: http://127.0.0.1:11434
+      WEB_HOST: 127.0.0.1
