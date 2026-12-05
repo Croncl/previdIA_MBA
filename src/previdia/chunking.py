@@ -607,9 +607,22 @@ def chunks_por_pergunta(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
     return saida
 
 
+TIPOS_ORIENTATIVOS = {"Manual", "Guia", "Estudo Técnico", "Ementário", "Coletânea", "Perguntas e Respostas", "Cartilha"}
+
+
+def fora_do_indice(doc: dict) -> bool:
+    """Material orientativo histórico (edição anterior de manual, coletânea datada): não entra no índice (D-64).
+    Norma revogada continua: é a camada histórica que responde 'qual era a regra na época'."""
+    from .config import CFG
+    return (not doc.get("vigente", True) and doc.get("tipo") in TIPOS_ORIENTATIVOS
+            and not CFG.indexar_orientativo_historico)
+
+
 def gerar_chunks(docs: list[dict], estrategia: str = "artigo", **kw) -> list[Chunk]:
     saida = []
     for d in docs:
+        if fora_do_indice(d):
+            continue
         if d.get("tipo") in TIPOS_PERGUNTA_RESPOSTA:
             texto_qa = "\n".join(p["texto"] for p in d["paginas"])
             saida += (chunks_por_pergunta(d) if RX_QUESTAO.search(texto_qa)

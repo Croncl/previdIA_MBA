@@ -536,6 +536,7 @@ function iniciarTransparencia() {
   $("#form-sanc").addEventListener("submit", (e) => {
     e.preventDefault();
     const cad = $("#tc-cad").value, doc = soDigitos($("#tc-doc").value), p = { nomeSancionado: $("#tc-nome").value.trim() };
+    if (cad === "ceaf" && $("#tc-orgao").value.trim()) p.orgaoLotacao = $("#tc-orgao").value.trim();
     if (doc) p[cad === "ceaf" ? "cpfSancionado" : (cad === "cepim" || cad === "leniencia") ? "cnpjSancionado" : "codigoSancionado"] = doc;
     consultaT(cad, p, "#tc-res", e.submitter);
   });

@@ -17,6 +17,9 @@ def configurar_buscador(buscador: Buscador) -> Buscador:
     buscador.pesos_tipo, buscador.max_por_norma, buscador.max_por_artigo = \
         CFG.pesos_tipo, CFG.max_por_norma, CFG.max_por_artigo
     buscador.peso_alteradora = CFG.peso_alteradora
+    if CFG.reranker and buscador.reordenador is None:
+        from .rerank import Reordenador
+        buscador.reordenador = Reordenador(CFG.reranker, CFG.rerank_n, peso_tipo=CFG.rerank_peso_tipo)
     return buscador
 
 

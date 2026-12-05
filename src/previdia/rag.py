@@ -199,6 +199,19 @@ def _fonte(c, n: int, indicado: bool, via: str = "") -> dict:
             **({"via": via} if via else {})}
 
 
+# fontes interpretativas: citáveis, mas a regra vem do artigo que elas transcrevem (D-67)
+ENTENDIMENTOS = {"Nota Técnica", "Parecer", "Formulação", "Despacho", "Decisão Judicial", "Acórdão", "Ofício-Circular",
+                 "Memorando-Circular"}
+
+
+def _artigo_mais_proximo(normas: list, alvo: set):
+    """Entre os artigos citados pelo entendimento, o que mais se parece com a resposta (ou None)."""
+    if not normas:
+        return None
+    melhor = max(normas, key=lambda n: len(alvo & set(tokenizar(n.texto))))
+    return melhor if alvo & set(tokenizar(melhor.texto)) else None
+
+
 def montar_fontes(resultados: list[Resultado], usados: list[int], resposta: str, maximo: int = 3,
                   buscador=None) -> tuple[list[dict], list[dict]]:
     """(fontes, apoio). Fontes = trechos de NORMA indicados pelo modelo; sem indicação, o de maior sobreposição
@@ -219,6 +232,13 @@ def montar_fontes(resultados: list[Resultado], usados: list[int], resposta: str,
             fontes.append(f)
     for u in validos:
         c = resultados[u - 1].chunk
+        if c.tipo in ENTENDIMENTOS and buscador is not None:
+            # nota técnica/parecer que transcreve artigo de lei: o artigo vem primeiro, o entendimento junto (D-67)
+            lei = _artigo_mais_proximo(buscador.normas_da_orientacao(c, 5), alvo)
+            if lei is not None:
+                add(_fonte(lei, u, bool(usados), via=c.rotulo()))
+            add(_fonte(c, u, bool(usados)))
+            continue
         if not orientativo(c.tipo):
             add(_fonte(c, u, bool(usados)))
             continue

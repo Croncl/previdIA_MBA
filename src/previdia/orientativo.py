@@ -18,10 +18,26 @@ NORMAS = [
     (r"Lei Complementar\s*n?[º°o.]*\s*142|\bLC\s*(?:n[º°o.]*\s*)?142", "LC-142-2013"),
     (r"Decreto\s*n?[º°o.]*\s*6\.?214", "DEC-6214-2007"),
 ]
+# branch correicional: leis e decretos da área (a nota técnica que diz "art. 152 da Lei nº 8.112/1990" aponta a lei)
+NORMAS += [
+    (r"Lei\s*n?[º°o.]*\s*8\.?112|\bRJU\b|Regime Jur[íi]dico (?:[ÚU]nico|dos Servidores)", "LEI-8112-1990"),
+    (r"Lei\s*n?[º°o.]*\s*9\.?784|Lei (?:Geral )?do Processo Administrativo", "LEI-9784-1999"),
+    (r"C[óo]digo Penal|\bCP\b|Decreto[- ]Lei\s*n?[º°o.]*\s*2\.?848", "DL-2848-1940"),
+    (r"Lei\s*n?[º°o.]*\s*8\.?429|Lei de Improbidade|\bLIA\b", "LEI-8429-1992"),
+    (r"Lei\s*n?[º°o.]*\s*12\.?846|Lei Anticorrup[çc][ãa]o|\bLAC\b", "LEI-12846-2013"),
+    (r"Decreto\s*n?[º°o.]*\s*11\.?129", "DEC-11129-2022"),
+    (r"Decreto\s*n?[º°o.]*\s*11\.?123", "DEC-11123-2022"),
+    (r"Decreto\s*n?[º°o.]*\s*5\.?480", "DEC-5480-2005"),
+    (r"Decreto\s*n?[º°o.]*\s*1\.?171|C[óo]digo de [ÉE]tica Profissional", "DEC-1171-1994"),
+    (r"Decreto\s*n?[º°o.]*\s*10\.?571", "DEC-10571-2020"),
+    (r"Lei\s*n?[º°o.]*\s*12\.?813|Lei de Conflito de Interesses", "LEI-12813-2013"),
+    (r"\bLINDB\b|Decreto[- ]Lei\s*n?[º°o.]*\s*4\.?657", "DL-4657-1942"),
+    (r"Portaria Normativa(?: CGU)?\s*n?[º°o.]*\s*27(?:\b|/)", "PORTN-27-2022"),
+]
 for _n in ("990", "991", "992", "993", "994", "995", "996", "997", "998", "999"):
     NORMAS.append((rf"Portaria\s*(?:DIRBEN/INSS\s*)?n?[º°o.]*\s*{_n}", f"PORT-{_n}-2022"))
 RX_NORMAS = [(re.compile(p, re.I), nid) for p, nid in NORMAS]
-RX_ART = re.compile(r"\bart(?:igo)?s?\.?\s*(\d{1,4}(?:\.\d{3})?(?:\s*-\s*[A-Z]{1,2})?)", re.I)
+RX_ART = re.compile(r"\bart(?:igo)?s?\.?\s*(\d{1,4}(?:\.\d{3})?(?:-\s?[A-Z]{1,2}(?![a-zà-ÿ]))?)", re.I)
 
 
 def citacoes(texto: str) -> list[tuple[str, str]]:

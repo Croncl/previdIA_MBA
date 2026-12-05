@@ -242,3 +242,21 @@ Modelo de bloco:
 - Sintoma: 5 padrões; texto vindo de ferramentas/documentos chegava ao modelo sem marcação.
 - Correcao: `seguranca.py` (normalização contra ofuscação, 6 categorias, conteúdo externo como DADO, vazamento do
   prompt, registro de eventos) e endurecimento do servidor web. Ver docs/SEGURANCA.md.
+
+## 2026-12-05 - M36 - avaliação: resposta certa, citação da nota técnica em vez da lei
+- Sintoma: citação 73 %; prazo do PAD citado pela "Nota Técnica 2.189/2025" e não pela Lei 8.112, art. 152.
+- Causa: o reconhecedor de "art. X da Lei Y" só conhecia leis previdenciárias; entendimentos não eram trocados pela lei.
+- Correcao: D-67.
+
+## 2026-12-05 - M37 - pergunta "fora do escopo" do gabarito tinha resposta no acervo
+- Sintoma: abstenção 75 % (3 de 4); a "falha" foi "senha do CGU-PAD", respondida com a Portaria CGU 1.043/2007.
+- Causa: gabarito mal rotulado (o acervo trata do acesso ao CGU-PAD).
+- Correcao: n04 trocada por pergunta realmente fora do escopo; motivo registrado no próprio item.
+
+## 2026-12-05 - M38 - CEAF filtrado por órgão sempre vazio
+- Causa: no CEAF, `orgaoLotacao` é o nome da unidade ("INSS"), não o código SIAPE; o app convertia para dígitos.
+- Correcao: só parâmetros de código são convertidos; campo "Órgão / unidade" na aba Sanções.
+
+## 2026-12-05 - M39 - sinônimos da taxonomia que não eram sinônimos
+- Sintoma: expansão de consulta tirava o trecho certo do top-10 em 3 perguntas (c01, c10, c15).
+- Correcao: D-68.

@@ -73,6 +73,10 @@ class Config:
     pesos_tipo_txt: str = field(default_factory=lambda: _env(
         "RAG_PESOS_TIPO", "Instrução Normativa=0.9;Portaria Normativa=0.9;Resolução=0.9;Parecer=0.85;Enunciado=0.85;Súmula Vinculante=0.9;Súmula=0.8;Tema=0.85;Portaria=0.8;Portaria Conjunta=0.8;Orientação Normativa=0.8;Nota Técnica=0.75;Formulação=0.7;Decisão Judicial=0.7;Acórdão=0.7;Ofício-Circular=0.6;Memorando-Circular=0.6;Despacho=0.6;Guia=0.55;Perguntas e Respostas=0.55;Manual=0.6;Estudo Técnico=0.6;Ementário=0.6;Cartilha=0.5"))
     # diversidade no top-k (0 = sem limite): partes do mesmo artigo (D-32) e trechos da mesma norma (D-27)
+    # Reordenação por cross-encoder (vazio = desligado): modelo do Hugging Face, quantos candidatos, peso da hierarquia
+    reranker: str = field(default_factory=lambda: _env("RAG_RERANKER", "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"))
+    rerank_n: int = field(default_factory=lambda: int(_env("RAG_RERANK_N", "20")))
+    rerank_peso_tipo: bool = field(default_factory=lambda: _env("RAG_RERANK_PESO_TIPO", "true").lower() == "true")
     max_por_artigo: int = field(default_factory=lambda: int(_env("RAG_MAX_POR_ARTIGO", "1")))
     max_por_norma: int = field(default_factory=lambda: int(_env("RAG_MAX_POR_NORMA", "0")))
     peso_alteradora: float = field(default_factory=lambda: float(_env("RAG_PESO_ALTERADORA", "0.35")))
@@ -82,6 +86,10 @@ class Config:
     # Portal da Transparência (CEAF = expulsões de servidores; CEIS/CNEP = empresas sancionadas, PAR). Chave
     # gratuita: https://portaldatransparencia.gov.br/api-de-dados/cadastrar-email . Vazia = ferramenta desligada.
     transparencia_chave: str = field(default_factory=lambda: _env("TRANSPARENCIA_API_KEY", ""))
+    # Edições antigas de manuais/guias/ementários e coletâneas (material orientativo histórico): fora do índice por
+    # padrão — a regra da época vem da norma revogada, que continua na camada histórica (D-64). true = indexa.
+    indexar_orientativo_historico: bool = field(
+        default_factory=lambda: _env("INDEXAR_ORIENTATIVO_HISTORICO", "false").lower() == "true")
     # Interface web (FastAPI): endereço e porta
     web_host: str = field(default_factory=lambda: _env("WEB_HOST", "127.0.0.1"))
     web_porta: int = field(default_factory=lambda: int(_env("WEB_PORTA", "7861")))

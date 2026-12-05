@@ -27,6 +27,7 @@ def consultar_normas(buscador, consulta: str, k: int = 4, max_car: int = MAX_CAR
     Material orientativo (perguntas e respostas, guias) vai marcado como apoio, com os artigos de norma que ele cita
     no artefato (`normas`): a fonte anexada é sempre a norma (D-50)."""
     from .orientativo import orientativo
+    from .rag import ENTENDIMENTOS
 
     res = buscador.buscar(consulta, k, historico=historico)
     if not res:
@@ -35,6 +36,8 @@ def consultar_normas(buscador, consulta: str, k: int = 4, max_car: int = MAX_CAR
     for i, r in enumerate(res, 1):
         c, a = r.chunk, _artefato(r.chunk, max_car)
         marca = _marca(c)
+        if c.tipo in ENTENDIMENTOS:  # nota técnica/parecer: guarda os artigos que transcreve (D-67)
+            a.update(entendimento=True, normas=[_artefato(n, max_car) for n in buscador.normas_da_orientacao(c, 5)])
         if orientativo(c.tipo):
             normas = buscador.normas_da_orientacao(c)
             a.update(orientativo=True, normas=[_artefato(n, max_car) for n in normas])

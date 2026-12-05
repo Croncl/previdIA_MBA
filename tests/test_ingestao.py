@@ -123,3 +123,14 @@ def test_registrar_no_toml_grava_papel_e_vigencia(tmp_path):
     lidas = {x.norma_id: x for x in corpus.carregar_fontes(toml)}
     assert lidas["LEI-14176-2021"].papel == "alteradora" and lidas["LEI-14176-2021"].vigente is True
     assert lidas["IN-45-2010"].vigente is False and lidas["IN-45-2010"].revogada_por == "IN-77-2015"
+
+
+def test_ingestao_e_remocao_preservam_a_reordenacao(ambiente):
+    """A ingestão incremental recria o buscador: a reordenação (cross-encoder) tem de continuar ligada."""
+    b, g, fonte, arq, base = ambiente
+    marcador = object()
+    b.reordenador = type("R", (), {"reordenar": lambda self, p, ordem, *a, **k: ordem, "marca": marcador})()
+    _ingerir(b, g, fonte, arq, base)
+    assert getattr(b.reordenador, "marca", None) is marcador
+    ingestao.remover(b, "PORT-1380-2021", g, salvar=False)
+    assert getattr(b.reordenador, "marca", None) is marcador

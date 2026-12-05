@@ -35,6 +35,55 @@ def tokenizar(texto: str) -> list[str]:
     return [w for w in re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)?", t) if w not in STOP and len(w) > 1]
 
 
+class BM25Rapido:
+    """BM25 Okapi com a MESMA fórmula do rank_bm25 (k1=1,5, b=0,75, IDF negativo -> epsilon x IDF médio), em matriz
+    esparsa pré-calculada: get_scores vira uma multiplicação matriz x vetor em vez de um laço Python por documento.
+    Resultados idênticos ao rank_bm25 (tests/test_indice_rapido.py), dezenas de vezes mais rápido em corpus grande."""
+
+    def __init__(self, corpus: list[list[str]], k1: float = 1.5, b: float = 0.75, epsilon: float = 0.25):
+        from scipy.sparse import csc_matrix
+
+        self.vocab: dict[str, int] = {}
+        linhas, cols, tfs = [], [], []
+        tamanhos = np.zeros(len(corpus), dtype=np.float64)
+        df = []
+        for d, toks in enumerate(corpus):
+            tamanhos[d] = len(toks)
+            contagem: dict[int, int] = {}
+            for w in toks:
+                j = self.vocab.setdefault(w, len(self.vocab))
+                contagem[j] = contagem.get(j, 0) + 1
+            for j, tf in contagem.items():
+                linhas.append(d)
+                cols.append(j)
+                tfs.append(tf)
+                if j >= len(df):
+                    df.extend([0] * (j - len(df) + 1))
+                df[j] += 1
+        n = max(len(corpus), 1)
+        media = tamanhos.mean() if len(corpus) else 0.0
+        df = np.asarray(df, dtype=np.float64)
+        idf = np.log(n - df + 0.5) - np.log(df + 0.5)
+        idf_medio = idf.sum() / len(idf) if len(idf) else 0.0
+        self.idf = np.where(idf < 0, epsilon * idf_medio, idf)
+        tf = np.asarray(tfs, dtype=np.float64)
+        dl = tamanhos[np.asarray(linhas, dtype=np.int64)] if linhas else np.zeros(0)
+        pesos = tf * (k1 + 1) / (tf + k1 * (1 - b + b * dl / (media or 1.0)))
+        self.matriz = csc_matrix((pesos, (linhas, cols)), shape=(len(corpus), len(self.vocab)))
+        self.n_docs = len(corpus)
+
+    def get_scores(self, consulta: list[str]) -> np.ndarray:
+        pesos: dict[int, float] = {}
+        for w in consulta:  # palavra repetida na consulta soma de novo (como no rank_bm25)
+            j = self.vocab.get(w)
+            if j is not None:
+                pesos[j] = pesos.get(j, 0.0) + self.idf[j]
+        if not pesos:
+            return np.zeros(self.n_docs)
+        cols = np.fromiter(pesos.keys(), dtype=np.int64)
+        return np.asarray(self.matriz[:, cols] @ np.fromiter(pesos.values(), dtype=np.float64)).ravel()
+
+
 @dataclass
 class Resultado:
     chunk: Chunk
@@ -93,13 +142,14 @@ def referencias(pergunta: str, chunks: list[Chunk]) -> tuple[set[str], str | Non
 class Buscador:
     def __init__(self, chunks: list[Chunk], codificador, vetores: np.ndarray | None = None, expansor=None):
         import faiss
-        from rank_bm25 import BM25Okapi
+        BM25Okapi = BM25Rapido  # noqa: N806 (mesma fórmula do rank_bm25, em matriz esparsa)
 
         self.chunks, self.cod, self.expansor = chunks, codificador, expansor
         self.pesos_tipo: dict[str, float] = {}  # vazio = sem peso por tipo de norma
         self.max_por_norma = 0  # 0 = sem limite de trechos da mesma norma no top-k
         self.max_por_artigo = 0  # 0 = sem limite de partes do mesmo artigo no top-k
         self.peso_alteradora = 1.0  # < 1 rebaixa normas com papel "alteradora"
+        self.reordenador = None  # rerank.Reordenador (cross-encoder) ou None
         t0 = time.time()
         self.vetores = vetores if vetores is not None else codificador.passagens([c.texto_indexado for c in chunks])
         self.t_embed = time.time() - t0
@@ -219,6 +269,9 @@ class Buscador:
                              and self.chunks[i].norma_id not in citadas else 1.0)
                      for i, v in fusao.items()}
         ordem = sorted(fusao.items(), key=lambda x: -x[1])
+        if self.reordenador is not None:  # cross-encoder relê pergunta + trecho e reordena os N primeiros (D-65)
+            ordem = self.reordenador.reordenar(pergunta, ordem, self.chunks, self.pesos_tipo,
+                                               self.normas_citadas(pergunta))
         if self.max_por_norma or self.max_por_artigo:
             # diversidade: no máximo N trechos por norma e M partes do mesmo artigo (as partes de um artigo longo
             # repetem o caput e ocupariam várias vagas); o excedente vai para o fim, não some

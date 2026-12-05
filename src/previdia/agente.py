@@ -328,7 +328,12 @@ def citadas(resposta: str, artefatos: list[dict], max_n: int = 3) -> list[dict]:
     if escolhidos:
         return escolhidos[:max_n]
     alvo = set(tokenizar(resposta))
-    return [max(artefatos, key=lambda a: len(alvo & set(tokenizar(a["texto"]))))]
+    melhor = max(artefatos, key=lambda a: len(alvo & set(tokenizar(a["texto"]))))
+    if melhor.get("entendimento") and melhor.get("normas"):  # D-67: o artigo transcrito vem antes do entendimento
+        lei = max(melhor["normas"], key=lambda n: len(alvo & set(tokenizar(n["texto"]))))
+        if alvo & set(tokenizar(lei["texto"])):
+            return [lei, melhor]
+    return [melhor]
 
 
 def _fonte(resposta: str, artefatos: list[dict]) -> str:

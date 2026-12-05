@@ -59,7 +59,9 @@ FILTROS_MINIMOS = {
                    "a API exige o CPF ou o órgão (lotação ou exercício). Escolha o órgão no campo Órgão "
                    "(ex.: digite 'Seguro Social')."),
 }
-ORGAO = {"orgaoServidorLotacao", "orgaoServidorExercicio", "orgaoLotacao", "codigoOrgao"}
+# parâmetros que são CÓDIGO de órgão (SIAPE/SIAFI): "57202 — Instituto ..." vira 57202. Atenção: no CEAF,
+# orgaoLotacao é TEXTO do nome da unidade ("INSS" acha; "57202" não) e por isso fica fora desta lista.
+ORGAO = {"orgaoServidorLotacao", "orgaoServidorExercicio", "codigoOrgao"}
 SANCOES = ("ceaf", "ceis", "cnep", "cepim", "leniencia")
 SO_DIGITOS = {"cpf", "cpfSancionado", "cpfPortador", "cnpj", "cpfCnpj", "codigoSancionado", "cnpjSancionado",
               "cpfCnpjFavorecido", "nis"}

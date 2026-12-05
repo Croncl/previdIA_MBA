@@ -11,7 +11,8 @@ def test_procedimentos_nao_se_misturam():
     c = ontologia.conceitos_do_texto
     assert c("qual o prazo do pad?") == {"pad_ordinario"}
     assert c("prazo da sindicância acusatória") == {"sindicancia_acusatoria"}
-    assert c("abandono de cargo") == {"pad_sumario"}
+    assert c("abandono de cargo") == {"abandono_cargo"}   # hipótese do rito sumário: conceito próprio, não sinônimo
+    assert c("rito sumário") == {"pad_sumario"}
     assert "ips" in c("instaurar IPS") and "pad_ordinario" not in c("instaurar IPS")
     assert c("a par disso, nada") == set()          # "par" minúsculo é palavra comum
     assert c("instaurar PAR contra a empresa") == {"par"}

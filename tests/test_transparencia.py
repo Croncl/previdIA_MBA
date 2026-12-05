@@ -137,3 +137,27 @@ def test_orgao_escolhido_na_lista_vira_codigo_e_erro_400_vira_texto(monkeypatch)
         T.consultar("servidores", nome="X", orgaoServidorLotacao="57202 — Instituto Nacional do Seguro Social",
                     sessao=Sessao())
     assert pedidos[0]["orgaoServidorLotacao"] == "57202"
+
+
+def test_ceaf_orgao_e_texto_nao_codigo(monkeypatch):
+    """No CEAF, orgaoLotacao é o NOME da unidade ('INSS'); não pode virar só dígitos como nos servidores."""
+    monkeypatch.setattr(T, "chave", lambda: "k" * 20)
+    monkeypatch.setattr(T.LIMITADOR, "aguardar", lambda rota, espera_max=65.0: 0)
+    pedidos = []
+
+    class Resp:
+        status_code, content, headers = 200, b"[]", {}
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return []
+
+    class Sessao:
+        def get(self, url, params=None, timeout=None, headers=None):
+            pedidos.append(params)
+            return Resp()
+
+    T.consultar("ceaf", orgaoLotacao="INSS", sessao=Sessao())
+    assert pedidos[-1]["orgaoLotacao"] == "INSS"

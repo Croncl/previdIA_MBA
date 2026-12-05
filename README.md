@@ -61,7 +61,8 @@ flowchart LR
 | Manual, guia, estudo | Manual de PAD, estudos sobre assédio | por página e seção, **sem as páginas de sumário** → "Manual de Processo Administrativo Disciplinar […], p. 123" |
 | Coletânea | coletâneas de legislação | fora da busca normal (cópia datada de leis que já estão no acervo pelo Planalto) |
 
-Itens marcados "[Revogada]" na Base e as **edições anteriores de um mesmo manual** (ex.: 14 versões do Manual de PAD)
+**Edições anteriores de manuais, guias, ementários e estudos, e as coletâneas, ficam fora do índice** (eram 84 mil
+dos 120 mil trechos e competiam com a versão vigente): o índice tem ~36 mil trechos. Itens marcados "[Revogada]" na Base e as **edições anteriores de um mesmo manual** (ex.: 14 versões do Manual de PAD)
 entram como camada histórica: ficam fora da busca normal e são usados só quando a pergunta pede a regra de uma
 época passada. PDFs escaneados (ex.: formulações do DASP de 1972) passam por OCR em português (Tesseract local).
 
@@ -138,6 +139,18 @@ pelo teclado (abas com setas, atalho "pular para o conteúdo"). As preferências
   `Retry-After`. Na aba, CPF/CNPJ vão direto para a API oficial (não passam pelo modelo de IA e não são gravados);
   no chat, o CPF é mascarado, então o agente busca por nome, CNPJ ou id. Use só para a finalidade da apuração (LGPD).
 * Previsto: acesso ao **INLABS** da Imprensa Nacional (XML diário completo do DOU; exige cadastro).
+
+## Busca: como a resposta é encontrada
+
+1. **Busca híbrida**: por significado (FAISS com `bge-m3`) e por palavras (BM25 em matriz esparsa, mesma fórmula do
+   rank_bm25, ~0,2 ms por consulta), com sinônimos do procedimento citado, fundidas por posição (RRF), com peso da
+   hierarquia normativa (lei antes de IN, IN antes de portaria, norma antes de manual).
+2. **Reordenação**: os 20 primeiros candidatos são relidos junto com a pergunta por um cross-encoder multilíngue
+   (`cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`, CPU, ~0,8 s), mantendo o peso da hierarquia. No gabarito: acerto no
+   1º lugar de 0,35 para 0,65 e MRR de 0,41 para 0,68 (`scripts/comparar_reranker.py`, D-65). O modelo é baixado do
+   Hugging Face na primeira vez (~470 MB); sem ele, a busca funciona sem reordenar. `RAG_RERANKER=` (vazio) desliga.
+3. **Abstenção**: se a similaridade máxima fica abaixo do limiar calibrado no gabarito, o assistente diz que não
+   encontrou em vez de arriscar.
 
 ## Segurança
 

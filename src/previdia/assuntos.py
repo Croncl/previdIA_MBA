@@ -21,8 +21,10 @@ GENERICAS = {"qual", "quais", "como", "quando", "onde", "pode", "posso", "deve",
 
 
 def _procedimento(cid: str) -> bool:
+    """Procedimento instaurável (IPS, PAD sumário, PAR...); os agrupadores ("procedimento acusatório") não contam."""
+    from .dominio import _AGRUPADORES
     d = TAXONOMIA_CORREICIONAL.get(cid)
-    return bool(d and d.get("classe") == "Procedimento" and d.get("broader"))
+    return bool(d and d.get("classe") == "Procedimento" and d.get("broader") and cid not in _AGRUPADORES)
 
 
 def assuntos(conversa: dict) -> dict:
@@ -31,6 +33,10 @@ def assuntos(conversa: dict) -> dict:
     for ln in perguntas.split("\n"):
         for c in conceitos_do_texto(ln):
             conceitos[c] += 1
+    for c in list(conceitos):  # hipótese (abandono de cargo) herda o procedimento (rito sumário)
+        pai = TAXONOMIA_CORREICIONAL.get(c, {}).get("broader")
+        if pai and _procedimento(pai) and pai not in conceitos:
+            conceitos[pai] = conceitos[c]
     palavras = {w for w in tokenizar(perguntas) if w not in GENERICAS and len(w) > 3 and not w.isdigit()}
     return {"id": conversa.get("id"), "titulo": conversa.get("titulo", ""),
             "conceitos": [c for c, _ in conceitos.most_common()],
