@@ -186,7 +186,7 @@
           <datalist id="lista-normas"></datalist>
           <div class="campo curto"><button id="onto-filtrar">Aplicar</button></div>
         </div>
-        <iframe class="grafo" id="onto-grafo" title="Grafo das relações entre normas (arraste, aproxime, passe o mouse)"></iframe>
+        <iframe class="grafo" id="onto-grafo" sandbox="allow-scripts" title="Grafo das relações entre normas (arraste, aproxime, passe o mouse)"></iframe>
         <h3>Dispositivos alterados, incluídos e revogados</h3>
         <p class="ajuda">Uma linha por artigo afetado. "Norma inteira" só aparece quando a revogação é integral.</p>
         <div class="tabela"><table><thead><tr><th>Norma que altera</th><th>Relação</th><th>Alcance</th><th>Norma afetada</th><th>Dispositivo afetado</th></tr></thead>
@@ -360,6 +360,14 @@
           <div class="campo curto"><button type="button" class="perigo" id="cfg-remover">Remover</button></div>
         </form>
         <p id="cfg-estado" class="ajuda" role="status"></p>
+      </section>
+      <section class="cartao" aria-labelledby="t-cfg-seg">
+        <h3 id="t-cfg-seg">Eventos de segurança</h3>
+        <p class="ajuda">Tentativas bloqueadas de manipular o assistente, documentos com frases que parecem ordens,
+          acessos recusados e alterações de configuração. Ficam só neste computador; dados pessoais aparecem mascarados.</p>
+        <div class="acoes"><button type="button" class="pequeno" id="cfg-eventos">Ver eventos recentes</button></div>
+        <div class="tabela" id="cfg-eventos-tab" hidden><table><thead><tr><th>Quando</th><th>Tipo</th><th>Detalhe</th></tr></thead>
+          <tbody id="cfg-eventos-corpo"></tbody></table></div>
       </section>
       <section class="cartao" aria-labelledby="t-cfg-outros">
         <h3 id="t-cfg-outros">Outras opções (editar o .env e reiniciar)</h3>

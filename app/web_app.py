@@ -24,6 +24,48 @@ from previdia.config import CFG  # noqa: E402
 
 WEB = RAIZ / "app" / "web"
 app = FastAPI(title="CorregIA", docs_url="/api/docs", redoc_url=None)
+MAX_UPLOAD = 100 * 1024 * 1024  # 100 MB por arquivo na ingestão
+
+# ---------------------------------------------------------------- segurança do servidor (ver docs/SEGURANCA.md)
+# Nomes aceitos no cabeçalho Host: protege contra DNS rebinding (um site malicioso apontando um domínio para
+# 127.0.0.1 para falar com esta API pelo navegador da vítima). WEB_HOSTS_PERMITIDOS acrescenta nomes (vírgula).
+HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]", "testserver", CFG.web_host} | {
+    h.strip() for h in __import__("os").environ.get("WEB_HOSTS_PERMITIDOS", "").split(",") if h.strip()}
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'none'; "
+       "form-action 'self'; frame-ancestors 'none'")
+CABECALHOS = {"Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+              "Referrer-Policy": "no-referrer", "Cross-Origin-Opener-Policy": "same-origin",
+              "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"}
+
+
+def _nome_host(valor: str) -> str:
+    valor = (valor or "").strip().lower()
+    if valor.startswith("["):  # [::1]:7861
+        return valor.split("]")[0] + "]"
+    return valor.rsplit(":", 1)[0] if valor.count(":") == 1 else valor
+
+
+@app.middleware("http")
+async def seguranca_http(request, call_next):
+    from fastapi.responses import JSONResponse
+    from previdia.seguranca import registrar
+
+    host = _nome_host(request.headers.get("host", ""))
+    if host and host not in HOSTS and host.strip("[]") not in HOSTS:
+        registrar("host_recusado", host=host, caminho=request.url.path)
+        return JSONResponse({"detail": "host não permitido"}, status_code=400)
+    if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+        origem = request.headers.get("origin")
+        if origem and origem != "null":  # pedido de alteração vindo de OUTRO site (CSRF): recusado
+            from urllib.parse import urlparse
+            if (urlparse(origem).hostname or "") not in HOSTS:
+                registrar("origem_recusada", origem=origem, caminho=request.url.path)
+                return JSONResponse({"detail": "origem não permitida"}, status_code=403)
+    resposta = await call_next(request)
+    for k, v in CABECALHOS.items():
+        resposta.headers.setdefault(k, v)
+    return resposta
 app.mount("/estatico", StaticFiles(directory=WEB), name="estatico")
 _SERVICO = None
 
@@ -290,6 +332,15 @@ def salvar_chave(c: Chave, request: Request):
         _erro(e)
 
 
+@app.get("/api/seguranca/eventos")
+def eventos_seguranca(request: Request, limite: int = 30):
+    """Eventos de segurança registrados nesta máquina (injeção bloqueada, conteúdo suspeito, host/origem recusados,
+    configuração alterada). Só da própria máquina."""
+    _so_local(request)
+    from previdia.seguranca import eventos
+    return eventos(min(max(limite, 1), 200))
+
+
 @app.post("/api/config/transparencia/testar", response_class=PlainTextResponse)
 def testar_chave(request: Request):
     _so_local(request)
@@ -385,8 +436,13 @@ def ingerir(acao: str = Form("previa"), norma_id: str = Form(""), tipo: str = Fo
     try:
         if arquivo is not None and arquivo.filename:
             tmp = Path(tempfile.mkdtemp()) / Path(arquivo.filename).name  # nome original: vira o documento_id
+            total = 0
             with tmp.open("wb") as f:
-                shutil.copyfileobj(arquivo.file, f)
+                while bloco := arquivo.file.read(1 << 20):
+                    total += len(bloco)
+                    if total > MAX_UPLOAD:
+                        raise HTTPException(413, f"arquivo maior que {MAX_UPLOAD // (1024 * 1024)} MB")
+                    f.write(bloco)
         return srv().ingerir(acao, campos, tmp, pid=_pid(request) if request else None)
     except Exception as e:
         _erro(e)

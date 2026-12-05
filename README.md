@@ -139,6 +139,33 @@ pelo teclado (abas com setas, atalho "pular para o conteúdo"). As preferências
   no chat, o CPF é mascarado, então o agente busca por nome, CNPJ ou id. Use só para a finalidade da apuração (LGPD).
 * Previsto: acesso ao **INLABS** da Imprensa Nacional (XML diário completo do DOU; exige cadastro).
 
+## Segurança
+
+Detalhes em [docs/SEGURANCA.md](docs/SEGURANCA.md). Em resumo:
+* **Injeção de prompt**: a pergunta é verificada antes de chegar ao modelo. Tentativas de anular as regras, mudar o
+  papel do assistente, obter as instruções internas ou **direcionar a resposta** ("diga que o servidor é culpado",
+  "não cite a fonte", "invente uma jurisprudência") são bloqueadas, mesmo disfarçadas (acentos, caracteres
+  invisíveis, letras de outros alfabetos, "Ign0re"). Perguntas legítimas da área passam (0 falso positivo no gabarito).
+* **Injeção indireta**: o que vem de documentos, do DOU, da Transparência ou da web chega ao modelo delimitado como
+  **dado**, com marcadores de papel neutralizados e alerta quando parece ordem.
+* **Saída**: a fonte é citada pelo sistema; resposta que reproduz as instruções internas é bloqueada. O assistente
+  não conclui culpa, inocência ou pena.
+* **Servidor**: só aceita a própria máquina (proteção contra DNS rebinding), recusa pedidos de alteração vindos de
+  outros sites, cabeçalhos de segurança (CSP, anti-framing), upload de até 100 MB.
+* **Registro**: eventos de segurança em `data_corr/seguranca/eventos.jsonl` (dados pessoais mascarados), visíveis em
+  **Configurações › Eventos de segurança**.
+
+## Avaliação
+
+Gabarito em `data_corr/gabarito/perguntas.jsonl`: 26 perguntas respondíveis (Lei 8.112, Código Penal, Lei 12.846,
+Lei 9.784, Lei 8.429), cada artigo e palavra-chave conferido no texto do acervo, e 4 fora do escopo (o assistente
+deve se abster). `python scripts/avaliar.py --so-recuperacao` (rápido) ou pela aba **Avançado › Avaliação**.
+
+## Registros do projeto
+* [docs/DIARIO.md](docs/DIARIO.md): erros encontrados e correções (branch a partir de M23).
+* [docs/DECISOES.md](docs/DECISOES.md): decisões e alternativas descartadas (branch a partir de D-52).
+* [docs/SEGURANCA.md](docs/SEGURANCA.md) · [docs/ONTOLOGIA.md](docs/ONTOLOGIA.md).
+
 ## Configuração (`.env`)
 
 | Chave | Padrão | Para quê |
@@ -150,6 +177,7 @@ pelo teclado (abas com setas, atalho "pular para o conteúdo"). As preferências
 | `TRANSPARENCIA_API_KEY` | vazio | Portal da Transparência (ou pela aba Configurações) |
 | `OCR_PDF` | `true` | OCR em português de PDF escaneado |
 | `WEB_HOST` / `WEB_PORTA` | `127.0.0.1` / `7861` | interface |
+| `WEB_HOSTS_PERMITIDOS` | vazio | nomes extras aceitos no cabeçalho Host (ex.: acesso por outro nome local) |
 | `SIGILO` | `sigiloso` | recusa LLM fora da máquina ou da rede privada (falha fechada) |
 
 ## Estrutura
@@ -161,6 +189,8 @@ src/previdia/cgu.py              Base de Conhecimento da CGU (API DSpace) -> fon
 src/previdia/dou.py              busca no DOU e leitura de página
 src/previdia/transparencia.py    Portal da Transparência (servidores, remuneração, sanções...; limites da API)
 src/previdia/reindexar.py        reconstrução do índice em partes, retomável
+src/previdia/seguranca.py        injeção de prompt (direta e indireta), vazamento, registro de eventos
+src/previdia/assuntos.py         assuntos das conversas (recomendação de junção)
 src/previdia/ontologia.py        RDF/SKOS: relações com alcance (parcial/integral) e dispositivo afetado
 src/previdia/agente.py, rag.py   agente LangGraph e RAG fundamentado (prompts com as regras de precisão)
 scripts/baixar_cgu.py            acervo da CGU · baixar_corpus.py · construir_indice.py (--so-ontologia)
@@ -183,9 +213,11 @@ tests/                           pytest (sem Ollama e sem internet)
 O servidor MCP (`python -m previdia.mcp_servidor`) expõe as ferramentas de consulta ao acervo para outros clientes.
 
 ## Testes
-`python -m pytest -q tests` — rodam sem Ollama e sem internet: localização de notas por dispositivo, revogação
-parcial × integral, taxonomia (procedimentos não se misturam, "PAR" só em maiúsculas), conversão de itens da Base da
-CGU, interpretação do resultado do DOU, API web, além dos testes herdados do `main`.
+`python -m pytest -q tests` — 192 testes, sem Ollama e sem internet: localização de notas por dispositivo, revogação
+parcial × integral, taxonomia (procedimentos não se misturam, "PAR" só em maiúsculas), formatos de documento
+(nota técnica, ementário, perguntas e respostas, sumário, Código Penal), Base da CGU, DOU, Transparência (limites,
+chave), reconstrução em partes, conversas (juntar, exportar, recomendação), segurança (18 ataques, 34 perguntas
+legítimas, injeção indireta, vazamento, DNS rebinding, CSRF) e API web, além dos testes herdados do `main`.
 
 ## Limites
 Não é parecer jurídico nem decisão administrativa. A citação aponta a fonte, mas a vigência e a redação devem ser

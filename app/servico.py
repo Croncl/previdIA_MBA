@@ -163,6 +163,8 @@ class Servico:
         if modelo not in self.modelos:
             raise ValueError(f"modelo indisponível ou sem suporte a ferramentas: {modelo!r}")
         gravar_env("LLM_MODEL", modelo)
+        from previdia.seguranca import registrar
+        registrar("config_alterada", item="modelo de linguagem", de=self.modelo_atual, para=modelo)
         self.modelo_atual = modelo
         avisos = []
         de_conversa = {m["nome"] for m in self._catalogo}
@@ -364,7 +366,10 @@ class Servico:
 
     @staticmethod
     def salvar_chave_transparencia(valor: str) -> dict:
+        from previdia.seguranca import registrar
         transparencia.salvar_chave(valor)
+        registrar("config_alterada", item="chave do Portal da Transparência",
+                  acao="removida" if not (valor or "").strip() else "salva")
         return {"definida": transparencia.disponivel(), "mascarada": transparencia.chave_mascarada()}
 
     @staticmethod

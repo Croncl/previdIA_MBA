@@ -590,7 +590,22 @@ async function carregarModelos() {
     if (d.carregando) setTimeout(carregarModelos, 4000);
   } catch (e) { $("#cfg-modelos").innerHTML = `<p class="erro">${esc(e.message)}</p>`; }
 }
+const TIPOS_EVENTO = { injecao_entrada: "pergunta bloqueada (injeção)", injecao_conteudo: "documento com frases de comando",
+  vazamento_saida: "resposta bloqueada (vazamento)", host_recusado: "acesso recusado (host)",
+  origem_recusada: "acesso recusado (outro site)", config_alterada: "configuração alterada" };
+async function verEventos() {
+  try {
+    const ev = await api("/api/seguranca/eventos");
+    $("#cfg-eventos-corpo").innerHTML = ev.length ? ev.map((e) => {
+      const det = Object.entries(e).filter(([k]) => !["quando", "tipo"].includes(k))
+        .map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : v}`).join(" · ");
+      return `<tr><td>${esc((e.quando || "").replace("T", " "))}</td><td>${esc(TIPOS_EVENTO[e.tipo] || e.tipo)}</td><td class="ajuda">${esc(det)}</td></tr>`;
+    }).join("") : '<tr><td colspan="3" class="ajuda">Nenhum evento registrado.</td></tr>';
+    $("#cfg-eventos-tab").hidden = false;
+  } catch (e) { aviso(e.message, "erro"); }
+}
 function iniciarConfig() {
+  $("#cfg-eventos").onclick = verEventos;
   $("#ir-modelo").onclick = () => $("#aba-config").click();
   $("#aba-config").addEventListener("click", carregarModelos);
   $("#cfg-usar-modelo").onclick = async () => {

@@ -174,3 +174,71 @@ Modelo de bloco:
 - Correcao: `scripts/com_vigia.sh` (trava de suspensão + vigia): pausa os testes (SIGSTOP) a 90 °C e retoma a
   80 °C; caiu a 45 °C em 30 s todas as vezes (6 pausas, máximo 91 °C). Registro em
   results/noite/temperatura.csv. Preferir embeddings no Ollama (GPU) também por isso.
+
+
+<!-- ============================================================ branch correicional (CorregIA) -->
+## 2026-12-04 - M23 - "revoga" sem alcance parecia revogação da norma inteira
+- Sintoma: aba Ontologia e ferramenta do agente diziam "Lei X revoga Lei Y (12 dispositivos)"; lia-se como revogação total.
+- Causa: a agregação contava dispositivos por norma e descartava QUAIS; a nota não guardava onde estava no artigo.
+- Correcao: `limpeza.localizar_notas` (caput, §, inciso, alínea, artigo inteiro); `prev:dispositivoAfetado` e
+  `prev:alcance` (parcial/integral); descrição "revoga PARCIALMENTE … só N dispositivos: art. 16, inciso III…".
+  Aba Ontologia por dispositivo (uma linha por artigo; grafo filtrado liga a norma aos nós de artigo). main e branch.
+
+## 2026-12-04 - M24 - notas "de 26.11.99" sem ano
+- Sintoma: nó "Lei 9.876" duplicado ao lado de "Lei 9.876/1999".
+- Causa: RX_NOTA só aceitava ano com 4 dígitos.
+- Correcao: `_ano_nota` lê dd.mm.aa (>= 30 -> 19xx).
+
+## 2026-12-05 - M25 - Decreto 11.123/2022 cadastrado como "Sistema de Correição"
+- Sintoma: título errado no fontes.toml.
+- Causa: confusão no cadastro (o 11.123 delega competência disciplinar; o SisCor é o Dec 5.480/2005).
+- Correcao: título corrigido, Dec 5.480 incluído; Dec 8.420/2015 marcado como revogado pelo 11.129 (a Base da CGU
+  não marca no título).
+
+## 2026-12-05 - M26 - 39 PDFs escaneados sem texto (Formulações DASP de 1972, notas, portarias)
+- Correcao: OCR em português com Tesseract local no `extrair_pdf` (OCR_PDF=false desliga).
+
+## 2026-12-05 - M27 - nota técnica dividida "por artigo" e trecho cortado no meio da palavra
+- Sintoma: "Nota Técnica 93/2024, art. 132" (a nota só transcrevia a Lei 8.112); trecho começando em "mento dos assédios".
+- Causa: 3+ linhas "Art." bastavam para tratar o texto como lei; sobreposição pegava os últimos 200 caracteres.
+- Correcao: tipos não normativos nunca vão para a divisão por artigo (`chunks_documento`: itens 4.1.3., assunto e
+  seção no cabeçalho; manual por página); sobreposição em limite de palavra.
+
+## 2026-12-05 - M28 - Código Penal com números de artigo errados ("312-A" no lugar de 312)
+- Sintoma: peculato, corrupção passiva e prevaricação não eram achados pelo número.
+- Causa: em "Art. 312 - Apropriar-se", o traço separador e a 1ª letra do texto viravam sufixo ("312-A"); idem
+  "Art. 2º - Ninguém" -> "2-N". Mesmo padrão no localizador de notas.
+- Correcao: sufixo só colado ao número e sem ser início de palavra (`RX_ARTIGO`, `_MARCA_DISP`); 313-A, 2º-A mantidos.
+
+## 2026-12-05 - M29 - busca de servidor por nome falhava na aba Transparência
+- Sintoma: "consultar() got multiple values for argument 'nome'"; depois, 400 da API.
+- Causa: o parâmetro da função chamava `nome`, igual ao campo da API; a API exige órgão (SIAPE) ou CPF além do nome;
+  o filtro `descricao` de órgãos só aceita o nome exato.
+- Correcao: `consultar(_consulta, ...)`; lista de órgãos do SIAPE em cache com busca aproximada e por sigla
+  (INSS -> 57202); aviso antes de chamar a API; erros 400 traduzidos.
+
+## 2026-12-05 - M30 - remuneração sempre vazia
+- Causa: usava `servidor.id`; o endpoint de remuneração aceita `idServidorAposentadoPensionista`.
+- Correcao: id certo; mês sugerido = 3 meses atrás (atraso de publicação), com aviso quando não publicado.
+
+## 2026-12-05 - M31 - remover a chave da Transparência não valia na hora
+- Causa: variável de ambiente vazia caía no valor lido na inicialização.
+- Correcao: `TRANSPARENCIA_API_KEY` no ambiente (mesmo vazia) prevalece.
+
+## 2026-12-05 - M32 - lista de conversas cortada e CSS inválido
+- Sintoma: título sem "…" e botão de excluir fora da caixa; uma regra CSS anulada.
+- Causa: item de grade crescendo até o conteúdo; text-overflow em `<button>`; comentário CSS fechado antes da hora.
+- Correcao: `min-width: 0`, título num `<span>` com reticências; CSS reescrito.
+
+## 2026-12-05 - M33 - navegador usando app.js antigo
+- Correcao: index.html servido com `?v=<data>` nos estáticos e `Cache-Control: no-cache`.
+
+## 2026-12-05 - M34 - avaliação sem gabarito no branch
+- Sintoma: `FileNotFoundError: data_corr/gabarito/perguntas.jsonl`.
+- Correcao: gabarito correicional (26 respondíveis + 4 fora do escopo), cada artigo e palavra-chave conferido no texto
+  extraído do acervo.
+
+## 2026-12-05 - M35 - guardrail de entrada fraco e sem proteção contra injeção indireta
+- Sintoma: 5 padrões; texto vindo de ferramentas/documentos chegava ao modelo sem marcação.
+- Correcao: `seguranca.py` (normalização contra ofuscação, 6 categorias, conteúdo externo como DADO, vazamento do
+  prompt, registro de eventos) e endurecimento do servidor web. Ver docs/SEGURANCA.md.
