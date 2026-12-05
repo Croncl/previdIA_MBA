@@ -185,7 +185,7 @@ do `construir_indice`). Uma norma com o mesmo `norma_id` é **substituída** (no
 | Pasta com os documentos | `data/normativos/*/originais/` + `data/fontes.toml` + `data/manifesto.json` |
 | Índice FAISS | `index/faiss.index`, `vetores.npy`, `indice_meta.json` |
 | Chunks e metadados | `data/chunks/chunks.jsonl`, `chunks_meta.csv` |
-| Interface local | `app/gradio_app.py`: **Perguntar** (chat único + detalhes de fontes, ferramentas e tempo) e **Avançado** (Consulta RAG com parâmetros, Agente com escolha de modelo, Ontologia interativa, Avaliação, Ingestão, Sobre/Riscos) |
+| Interface local | `app/web_app.py` (FastAPI, branch correicional; ver README_CORREICIONAL.md): **Perguntar** (chat único + detalhes de fontes, ferramentas e tempo) e **Avançado** (Consulta RAG com parâmetros, Agente com escolha de modelo, Ontologia interativa, Avaliação, Ingestão, Sobre/Riscos) |
 | Ingestão incremental | `src/previdia/ingestao.py` · aba Ingestão · `scripts/ingerir.py` |
 | Agente, ferramentas e MCP | `src/previdia/agente.py` (LangGraph) · `ferramentas.py` · `mcp_servidor.py` · `web.py` (opcional) |
 | Relatório curto de avaliação (executivo 12 itens + técnico 6 itens) | gerado em `results/relatorio_final.md` a partir de `docs/relatorio_modelo.md` |
@@ -195,7 +195,7 @@ do `construir_indice`). Uma norma com o mesmo `norma_id` é **substituída** (no
 
 ## Estrutura
 ```
-app/gradio_app.py            interface
+app/web_app.py + app/web/   interface (FastAPI + HTML/CSS/JS)
 src/previdia/                config · corpus · limpeza · chunking · embeddings · indice · ontologia · llm · rag
                              avaliacao · nlp · agente · ferramentas · mcp_servidor · web · chats · ingestao · pipeline · relatorio
 scripts/                     baixar_corpus · construir_indice · avaliar · verificar_modelos · empacotar_entrega
