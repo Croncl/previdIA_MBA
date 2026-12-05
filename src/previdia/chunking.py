@@ -199,6 +199,8 @@ def _so_rotulo(resto: str) -> bool:
 
 
 def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
+    if doc.get("tipo") == "Ementário":
+        return chunks_ementario(doc, max_car)
     if doc.get("tipo") in TIPOS_NAO_ARTICULADOS:
         return chunks_documento(doc, max_car)
     texto, mapa = _texto_com_paginas(doc)
@@ -315,8 +317,29 @@ def sumario_artigo(texto: str, max_car: int = MAX_CAR, car_item: int = 120) -> s
 # manual. Cada trecho leva no cabeçalho o ASSUNTO do documento e a seção, para não ficar solto na busca.
 TIPOS_NAO_ARTICULADOS = {"Nota Técnica", "Parecer", "Formulação", "Despacho", "Ofício-Circular", "Memorando-Circular",
                          "Decisão Judicial", "Acórdão", "Súmula", "Enunciado", "Tema", "Manual", "Guia",
-                         "Estudo Técnico", "Ementário", "Cartilha", "Perguntas e Respostas"}
-TIPOS_POR_PAGINA = {"Manual", "Guia", "Estudo Técnico", "Ementário", "Cartilha", "Formulação"}
+                         "Estudo Técnico", "Ementário", "Cartilha", "Perguntas e Respostas", "Coletânea"}
+TIPOS_POR_PAGINA = {"Manual", "Guia", "Estudo Técnico", "Ementário", "Cartilha", "Formulação", "Coletânea"}
+# títulos de seção reconhecidos em qualquer documento (decisão judicial, parecer, estudo)
+SECOES_CONHECIDAS = {"EMENTA", "ACÓRDÃO", "ACORDAO", "RELATÓRIO", "RELATORIO", "VOTO", "VOTO-VISTA", "DISPOSITIVO",
+                     "FUNDAMENTAÇÃO", "FUNDAMENTACAO", "CONCLUSÃO", "CONCLUSAO", "CONCLUSÕES", "ANÁLISE", "ANALISE",
+                     "INTRODUÇÃO", "INTRODUCAO", "REFERÊNCIAS", "REFERENCIAS", "SUMÁRIO EXECUTIVO", "DECISÃO",
+                     "RECOMENDAÇÕES", "ENCAMINHAMENTOS", "DO MÉRITO", "DA ADMISSIBILIDADE", "CERTIDÃO DE JULGAMENTO"}
+RX_LINHA_SUMARIO = re.compile(r"^(?:\d+(?:\.\d+)*\.?\s+\S.*|\d{1,4}|.*\.{4,}\s*\d{1,4})$")
+
+
+def eh_sumario(texto_pagina: str) -> bool:
+    """Página de sumário/índice: quase só "2.8.1. Título" e números de página. Sai da busca (só polui)."""
+    linhas = [ln.strip() for ln in texto_pagina.split("\n") if ln.strip()]
+    if len(linhas) < 8:
+        return False
+    numeros = sum(1 for ln in linhas if re.fullmatch(r"\d{1,4}", ln) or re.search(r"\.{4,}\s*\d{1,4}$", ln))
+    entradas = sum(1 for ln in linhas if RX_LINHA_SUMARIO.match(ln))
+    return numeros >= 5 and entradas / len(linhas) > 0.6
+
+
+def _sem_sumario(doc: dict) -> dict:
+    pags = [p for p in doc["paginas"] if not eh_sumario(normalizar(p["texto"]))]
+    return {**doc, "paginas": pags or doc["paginas"]}
 # "4.", "4.1.", "4.1.3." no começo da linha (partes de até 2 dígitos: "8.112" é número de lei, não item)
 RX_ITEM_DOC = re.compile(r"^(\d{1,2}(?:\.\d{1,2}){0,4})\.?(?:\s+(.*))?$")
 RX_ROTULO_ASSUNTO = re.compile(r"^\s*(ASSUNTOS?|EMENTA|Assuntos?|Ementa)\b\s*:?\s*(.*)$")
@@ -377,6 +400,7 @@ def _faixa_itens(itens: list[str]) -> str:
 
 
 def chunks_documento(doc: dict, max_car: int = MAX_CAR, sobreposicao: int = 150) -> list[Chunk]:
+    doc = _sem_sumario(doc)
     texto, mapa = _texto_com_paginas(doc)
     assunto = assunto_documento(texto)
     por_pagina = doc.get("tipo") in TIPOS_POR_PAGINA
@@ -421,8 +445,8 @@ def chunks_documento(doc: dict, max_car: int = MAX_CAR, sobreposicao: int = 150)
                 secao = f"{novo_item}. {resto}"
             elif not resto:
                 pendente_secao = novo_item
-        elif not novo_item and _titulo_caixa_alta(p) and por_pagina:  # manual: título de capítulo/seção
-            secao = p
+        elif not novo_item and _titulo_caixa_alta(p) and (por_pagina or p.rstrip(":").strip() in SECOES_CONHECIDAS):
+            secao = p.rstrip(":").strip()  # manual: capítulo/seção; decisão/parecer: EMENTA, RELATÓRIO, VOTO...
         # fecha o trecho: estourou o tamanho, ou começa item de 1º/2º nível com o trecho já razoável
         nivel = novo_item.count(".") if novo_item else 9
         if atual and (len(atual) + len(ln) > max_car or (novo_item and nivel <= 1 and len(atual) > max_car * 0.6)):
@@ -440,6 +464,75 @@ def chunks_documento(doc: dict, max_car: int = MAX_CAR, sobreposicao: int = 150)
     if atual:
         fechar()
     return saida
+
+
+# ---------------------------------------------------------------- ementário (uma entrada por trecho)
+# "2.2.3. Responsabilidade do militar da reserva ..." + "Nota Técnica nº 2891/2021/CGUNE/CRG • aprovada ..." + trechos
+# + "Conclusões acerca da matéria". Cada entrada vira um trecho (dividido se for longa), citado pela entrada e pela
+# nota de origem; o título da entrada e da seção vão no cabeçalho.
+RX_ENTRADA = re.compile(r"(?m)^(\d{1,2}\.\d{1,2}\.\d{1,3})\.?\s+(\S.*)$")
+RX_SECAO_EMENTARIO = re.compile(r"(?m)^(\d{1,2}\.\d{1,2})\.\s+(\S.*)$")
+RX_ORIGEM = re.compile(r"((?:Nota T[ée]cnica|Parecer|Despacho|Nota Informativa|Nota de Instru[çc][ãa]o)\s+n?[º°o.]*\s*"
+                       r"[\d.]+(?:/\d{4})?(?:/[A-Z]+)*)", re.IGNORECASE)
+
+
+def chunks_ementario(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
+    doc = _sem_sumario(doc)
+    texto, mapa = _texto_com_paginas(doc)
+    entradas = []
+    for m in RX_ENTRADA.finditer(texto):
+        janela = texto[m.end(): m.end() + 400]
+        o = RX_ORIGEM.search(janela)
+        if o and janela[: o.start()].count("\n") <= 4:  # a nota de origem vem logo abaixo do título da entrada
+            entradas.append((m, o))
+    if len(entradas) < 3:
+        return chunks_documento(doc, max_car)
+    secoes = [(s.start(), f"{s.group(1)}. {s.group(2).strip()}") for s in RX_SECAO_EMENTARIO.finditer(texto)
+              if _titulo_caixa_alta(s.group(2).strip())]  # "2.1. AUTORIDADE COMPETENTE", não "4.8. A competência..."
+    saida, n = [], 0
+    for (m, o), prox in zip(entradas, [e[0] for e in entradas[1:]] + [None]):
+        fim = prox.start() if prox else len(texto)
+        bloco = texto[m.start(): fim].strip()
+        titulo = " ".join((m.group(2) + " " + texto[m.end(): m.end() + o.start()]).split())
+        origem = " ".join(o.group(1).split())
+        secao = next((t for pos, t in reversed(secoes) if pos < m.start()), "")
+        hier = " > ".join(x for x in [secao, f"{m.group(1)} {titulo}", f"origem: {origem}"] if x)
+        local = f"entrada {m.group(1)} ({origem})"
+        partes = _janelas_paragrafos(bloco, max_car) if len(bloco) > max_car else [bloco]
+        for parte in partes:
+            limpo, notas = separar_notas(parte)
+            if len(limpo) >= MIN_CAR:
+                n += 1
+                saida.append(_novo_chunk(doc, None, None, hier, _pagina(m.start(), mapa), limpo, notas,
+                                         "ementario", n, local=local))
+    return saida
+
+
+# ---------------------------------------------------------------- perguntas e respostas em formato livre
+# Além do "QUESTÃO N – ..." (importar_perguntas_respostas.py): linha que é uma pergunta ("12. Quem instaura a IPS?",
+# "Pergunta: ...?") abre um par; a resposta vai até a próxima pergunta. Um trecho por par.
+RX_PERGUNTA = re.compile(r"(?m)^\s*(?:(?:Pergunta|P)\s*\d*\s*[:.\-–]\s*|\d{1,3}\s*[.)\-–]\s*)?([^\n?]{8,300}\?)\s*$")
+
+
+def chunks_qa_livre(doc: dict, max_car: int = MAX_CAR) -> list[Chunk] | None:
+    doc = _sem_sumario(doc)
+    texto, mapa = _texto_com_paginas(doc)
+    marcas = list(RX_PERGUNTA.finditer(texto))
+    if len(marcas) < 3:
+        return None
+    saida, n = [], 0
+    for i, (m, prox) in enumerate(zip(marcas, marcas[1:] + [None]), 1):
+        pergunta = " ".join(m.group(1).split())
+        resposta = texto[m.end(): prox.start() if prox else len(texto)].strip()
+        if len(resposta) < 20:
+            continue
+        partes = _janelas_paragrafos(resposta, max_car - len(pergunta) - 20)
+        for parte in partes:
+            limpo, notas = separar_notas(parte)
+            n += 1
+            saida.append(_novo_chunk(doc, None, None, f"Pergunta: {pergunta}", _pagina(m.start(), mapa),
+                                     f"{pergunta}\n{limpo}", notas, "pergunta_livre", n, local=f"pergunta {i}"))
+    return saida or None
 
 
 def chunks_por_janela(doc: dict, max_car: int = 1000, sobreposicao: int = 200,
@@ -515,7 +608,9 @@ def gerar_chunks(docs: list[dict], estrategia: str = "artigo", **kw) -> list[Chu
     saida = []
     for d in docs:
         if d.get("tipo") in TIPOS_PERGUNTA_RESPOSTA:
-            saida += chunks_por_pergunta(d)
+            texto_qa = "\n".join(p["texto"] for p in d["paginas"])
+            saida += (chunks_por_pergunta(d) if RX_QUESTAO.search(texto_qa)
+                      else chunks_qa_livre(d) or chunks_documento(d))
             continue
         f = chunks_por_artigo if estrategia == "artigo" else chunks_por_janela
         saida += f(d, **kw)

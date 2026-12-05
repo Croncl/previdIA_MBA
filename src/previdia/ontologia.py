@@ -39,7 +39,7 @@ CLASSE_TIPO = {
     "Súmula Vinculante": "Sumula", "Súmula": "Sumula", "Enunciado": "Sumula", "Parecer": "Parecer",
     # material orientativo (não é ato normativo nem fonte interpretativa: explica e orienta; a regra está na norma)
     "Guia": "MaterialOrientativo", "Perguntas e Respostas": "MaterialOrientativo", "Manual": "MaterialOrientativo",
-    "Estudo Técnico": "MaterialOrientativo",
+    "Estudo Técnico": "MaterialOrientativo", "Ementário": "MaterialOrientativo", "Coletânea": "MaterialOrientativo",
     # branch correicional
     "Constituição": "Constituicao", "Portaria Normativa": "Portaria", "Orientação Normativa": "AtoInterno",
     "Formulação": "Parecer", "Decisão Judicial": "DecisaoJudicial", "Acórdão": "DecisaoJudicial",
@@ -55,7 +55,8 @@ SIGLA_TIPO = {"lei complementar": "LC", "lei": "LEI", "decreto": "DEC", "medida 
               "tema": "TEMA", "adi": "ADI", "adc": "ADC", "adpf": "ADPF", "ado": "ADO",
               "acp": "ACP", "guia": "GUIA", "perguntas e respostas": "FAQ", "manual": "MAN",
               "portaria normativa": "PORTN", "orientação normativa": "ON", "formulação": "FORM",
-              "decisão judicial": "DJ", "acórdão": "ACO", "constituição": "CF", "estudo técnico": "EST"}
+              "decisão judicial": "DJ", "acórdão": "ACO", "constituição": "CF", "estudo técnico": "EST", "ementário": "EMT",
+              "coletânea": "COL"}
 
 # Taxonomia SKOS de benefícios e conceitos. pref = nome vigente; alt = sinônimos e nomes anteriores à EC 103.
 TAXONOMIA = {
@@ -151,7 +152,8 @@ CANON = {"lei": "Lei", "lei complementar": "Lei Complementar", "decreto": "Decre
          "orientacao normativa": "Orientação Normativa", "formulação": "Formulação", "formulacao": "Formulação",
          "decisão judicial": "Decisão Judicial", "decisao judicial": "Decisão Judicial", "acórdão": "Acórdão",
          "acordao": "Acórdão", "constituição": "Constituição", "constituicao": "Constituição",
-         "estudo técnico": "Estudo Técnico", "estudo tecnico": "Estudo Técnico"}
+         "estudo técnico": "Estudo Técnico", "estudo tecnico": "Estudo Técnico", "ementário": "Ementário",
+         "ementario": "Ementário", "coletânea": "Coletânea", "coletanea": "Coletânea"}
 
 
 def canon(tipo: str) -> str:

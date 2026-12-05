@@ -35,4 +35,7 @@ data_corr/historico_chats/
 data_corr/cgu_cache/
 data_corr/internos/
 index_corr/
+index_corr_cache_emb/
+index_corr.novo/
+index_corr.anterior/
 results_corr/

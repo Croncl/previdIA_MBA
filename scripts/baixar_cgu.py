@@ -58,6 +58,8 @@ if __name__ == "__main__":
     print(f"{n_ed} edição(ões) anterior(es) de manuais/guias marcadas como históricas")
     destino = cgu.gravar_fontes([f for _, f in pares], CFG.dir_dados / "fontes_cgu.toml")
     print(f"{len(pares)} itens -> {destino} ({sum(not f.get('vigente', True) for _, f in pares)} revogados)")
+    for antigo, novo in cgu.migrar_ids([f for _, f in pares], CFG.dir_normativos):
+        print(f"  reclassificado: {antigo} -> {novo} (pasta renomeada, sem baixar de novo)")
     if a.so_listar:
         sys.exit(0)
 

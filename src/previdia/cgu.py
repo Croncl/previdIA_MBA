@@ -61,7 +61,7 @@ GRUPOS_PADRAO = ("manuais", "normativos", "entendimentos")
 
 # dc.type da Base -> tipo canônico do sistema (ontologia.CANON). None = decidir pelo título.
 TIPO_DC = {
-    "Manual": "Manual", "Ementário": "Manual", "Coletânea": "Manual", "Cartilha": "Manual",
+    "Manual": "Manual", "Ementário": "Ementário", "Coletânea": "Coletânea", "Cartilha": "Manual",
     "Estudo Técnico": "Estudo Técnico", "Procedimento": "Manual", "Relatório": "Guia", "Guia Rápido": "Guia",
     "Memorando de Entendimento": "Guia", "Perguntas e Respostas (FAQ)": "Perguntas e Respostas",
     "Decreto": None, "Lei / Medida Provisória": None, "Código": None, "Instrução Normativa": None,
@@ -152,6 +152,11 @@ def bitstreams(sessao, item_uuid: str) -> list[dict]:
 def tipo_canonico(item: ItemCGU) -> str | None:
     if item.tipo_dc in IGNORAR_DC:
         return None
+    t0 = item.titulo.lower()
+    if t0.startswith("ementário") or t0.startswith("ementario"):  # o catálogo às vezes chama de "Manual"
+        return "Ementário"
+    if t0.startswith("coletânea") or t0.startswith("coletanea"):
+        return "Coletânea"
     t = TIPO_DC.get(item.tipo_dc, "?")
     if t not in (None, "?"):
         return t
@@ -202,6 +207,9 @@ def para_fonte(item: ItemCGU, usados: set[str]) -> dict | None:
          "url": planalto if tipo in NORMATIVOS and planalto else ""}
     if RX_REVOGADA.search(item.titulo):
         f["vigente"] = False
+    if tipo == "Coletânea":  # cópia compilada (e datada) de leis que já estão no acervo pelo Planalto: fora da busca
+        f["vigente"] = False
+        f["obs"] += " · coletânea: o texto vigente vem da própria norma (Planalto), não desta compilação"
     if "responsabiliza" in item.assunto.lower() and "pessoa jur" in item.assunto.lower():
         f["tema"] = ["responsabilizacao_pj"]
     return f
@@ -217,7 +225,7 @@ def marcar_edicoes_anteriores(pares: list[tuple]) -> int:
     histórica (fora da busca normal), senão a busca devolve a regra de uma edição desatualizada."""
     por_obra = {}
     for it, f in pares:
-        if f["tipo"] in ("Manual", "Guia", "Perguntas e Respostas"):
+        if f["tipo"] in ("Manual", "Guia", "Perguntas e Respostas", "Ementário", "Estudo Técnico"):
             por_obra.setdefault(_obra(it.titulo), []).append((it.data or "", it, f))
     n = 0
     for edicoes in por_obra.values():
@@ -230,6 +238,34 @@ def marcar_edicoes_anteriores(pares: list[tuple]) -> int:
             f["revogada_por"] = atual["norma_id"]
             n += 1
     return n
+
+
+def migrar_ids(fontes: list[dict], base: Path) -> list[tuple[str, str]]:
+    """O id de item sem número é <SIGLA>-H<handle>; se o tipo muda (Manual -> Ementário), a sigla muda. Renomeia a
+    pasta já baixada e o norma_id/documento_id dos documentos extraídos, em vez de baixar e extrair de novo."""
+    feitos = []
+    for f in fontes:
+        m = re.search(r"-H(\d+)$", f["norma_id"])
+        if not m:
+            continue
+        novo = base / f["norma_id"]
+        if novo.exists():
+            continue
+        antigos = [d for d in base.glob(f"*-H{m.group(1)}") if d.is_dir() and d.name != f["norma_id"]]
+        if len(antigos) != 1:
+            continue
+        antigo = antigos[0]
+        antigo.rename(novo)
+        for js in (novo / "documentos").glob("*.json"):
+            doc = json.loads(js.read_text(encoding="utf-8"))
+            doc["norma_id"] = f["norma_id"]
+            doc["documento_id"] = doc["documento_id"].replace(antigo.name, f["norma_id"], 1)
+            (js.parent / f"{doc['documento_id']}.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1),
+                                                                    encoding="utf-8")
+            if js.name != f"{doc['documento_id']}.json":
+                js.unlink()
+        feitos.append((antigo.name, f["norma_id"]))
+    return feitos
 
 
 def _toml_valor(v) -> str:
