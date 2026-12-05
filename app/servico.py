@@ -1,0 +1,333 @@
+"""Lógica da interface, sem framework de UI (antes estava dentro do app Gradio). Usada por app/web_app.py.
+
+Estado do servidor: índice + ontologia carregados uma vez; conversas do agente em memória por chat_id (e salvas em
+<DIR_DADOS>/historico_chats/). Aplicação local de um usuário: sem autenticação, escuta em 127.0.0.1 por padrão.
+"""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import threading
+import uuid
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ / "src"))
+
+from previdia import chats, corpus, dominio, dou, ingestao, ontologia, pipeline, sancoes  # noqa: E402
+from previdia.config import CFG  # noqa: E402
+from previdia.llm import LLMLocal  # noqa: E402
+
+NOMES_FERRAMENTAS = {
+    "consultar_normas": "busca na legislação e entendimentos", "historico_artigo": "histórico do artigo",
+    "relacoes_norma": "relações entre normas (ontologia)", "quadro_procedimentos": "quadro dos procedimentos",
+    "buscar_dou": "busca no Diário Oficial", "ler_pagina_dou": "leitura de página do DOU",
+    "consultar_sancoes": "cadastros de sanções (Portal da Transparência)", "resumir_trecho": "resumo de trecho",
+    "resumir_conversa": "resumo da conversa", "buscar_web": "busca na web", "buscar_url": "leitura de página",
+}
+# normas (hierarquia) e fontes interpretativas — ver docs/ONTOLOGIA.md
+TIPOS = ["Lei", "Lei Complementar", "Decreto", "Decreto-Lei", "Medida Provisória", "Instrução Normativa",
+         "Portaria Normativa", "Portaria", "Portaria Conjunta", "Orientação Normativa", "Resolução", "Nota Técnica",
+         "Parecer", "Formulação", "Enunciado", "Súmula Vinculante", "Súmula", "Decisão Judicial", "Acórdão",
+         "Ofício-Circular", "Memorando-Circular", "Despacho", "Manual", "Guia", "Perguntas e Respostas"]
+ORIGENS = ["arquivo", "url", "navegador", "dou"]
+
+
+class Servico:
+    def __init__(self):
+        self.trava_indice = threading.Lock()
+        self.trava_aval = threading.Lock()
+        self.sessoes: dict[str, dict] = {}
+        self.carregar()
+
+    # ------------------------------------------------------------ carga
+    def carregar(self):
+        try:
+            self.rag, self.grafo = pipeline.carregar()
+            self.erro_indice = ""
+        except (FileNotFoundError, OSError) as e:  # índice ainda não construído: a interface abre e explica
+            self.rag, self.grafo = None, None
+            self.erro_indice = (f"Índice não encontrado em {CFG.dir_indice} ({type(e).__name__}). Rode "
+                                "scripts/baixar_cgu.py, scripts/baixar_corpus.py e scripts/construir_indice.py.")
+        self.llm = LLMLocal()
+        self.online = self.llm.disponivel()
+        modelos = [m["nome"] for m in self.llm.modelos() if not LLMLocal.eh_embedding(m)] if self.online else []
+        self.modelos = modelos or [CFG.llm_modelo]
+
+    def estado(self) -> dict:
+        return {"online": self.online, "modelos": self.modelos,
+                "modelo_padrao": CFG.llm_modelo if CFG.llm_modelo in self.modelos else self.modelos[0],
+                "trechos": self.rag.buscador.indice.ntotal if self.rag else 0, "erro_indice": self.erro_indice,
+                "dou": CFG.dou_busca, "transparencia": sancoes.disponivel(), "web": CFG.web_liberada,
+                "sigilo": CFG.sigilo, "llm_url": CFG.llm_url, "dir_dados": str(CFG.dir_dados.name),
+                "embeddings": self.rag.buscador.cod.nome if self.rag else "", "k": CFG.k,
+                "temperatura": CFG.llm_temperatura, "max_tokens": CFG.llm_max_tokens, "tipos": TIPOS,
+                "temas": dominio.TEMAS}
+
+    def _exigir_indice(self):
+        if not self.rag:
+            raise RuntimeError(self.erro_indice)
+
+    # ------------------------------------------------------------ agente e conversas
+    def _sessao(self, modelo: str, hist=None, resumo: str = "", chat_id: str | None = None) -> dict:
+        from previdia import agente
+        llm = agente.criar_modelo(modelo, CFG.llm_url)
+        grafo = agente.criar_grafo(llm, agente.criar_ferramentas(self.rag.buscador, self.grafo, modelo=llm),
+                                   max_msgs=CFG.agente_max_msgs)
+        e = {"modelo": modelo, "grafo": grafo, "thread": uuid.uuid4().hex, "chat_id": chat_id or chats.novo_id(),
+             "resumo": resumo, "hist": list(hist or []), "trava": threading.Lock()}
+        if hist:
+            agente.restaurar(grafo, e["thread"], hist[-CFG.agente_max_msgs:], resumo)
+        return e
+
+    def _obter(self, chat_id: str | None, modelo: str) -> dict:
+        e = self.sessoes.get(chat_id or "")
+        if e and e["modelo"] == modelo:
+            return e
+        hist, resumo = (e["hist"], e["resumo"]) if e else ([], "")
+        if not e and chat_id:
+            try:
+                d = chats.carregar(CFG.dir_chats, chat_id)
+                hist, resumo = d["mensagens"], d.get("resumo", "")
+            except FileNotFoundError:
+                chat_id = None
+        e = self._sessao(modelo, hist, resumo, chat_id)
+        self.sessoes[e["chat_id"]] = e
+        return e
+
+    def conversar(self, msg: str, chat_id: str | None = None, modelo: str | None = None) -> dict:
+        """Turno do agente: resposta + detalhes (fontes, ferramentas, trechos, tempo) + trace."""
+        from previdia import agente
+        self._exigir_indice()
+        if not (msg or "").strip():
+            raise ValueError("mensagem vazia")
+        if not self.online:
+            raise RuntimeError("O servidor de modelos (Ollama) está fora do ar.")
+        e = self._obter(chat_id, modelo or self.estado()["modelo_padrao"])
+        with e["trava"]:
+            d = agente.conversar_detalhado(e["grafo"], msg, e["thread"])
+            exp = agente.exportar(e["grafo"], e["thread"])
+            e["resumo"] = exp["resumo"]
+            pergunta = next((m["content"] for m in reversed(exp["mensagens"]) if m["role"] == "user"), msg)
+            e["hist"] += [{"role": "user", "content": pergunta}, {"role": "assistant", "content": d["resposta"]}]
+            chats.salvar(CFG.dir_chats, e["chat_id"], e["hist"], e["resumo"], e["modelo"])
+        return {"chat_id": e["chat_id"], "mensagens": e["hist"], "resposta": d["resposta"],
+                "detalhes": self._detalhes(d, e["modelo"]), "resumo": e["resumo"]}
+
+    @staticmethod
+    def _detalhes(d: dict, modelo: str) -> dict:
+        ferr = [{"nome": NOMES_FERRAMENTAS.get(c["ferramenta"], c["ferramenta"]), "ferramenta": c["ferramenta"],
+                 "args": c.get("args") or {}, "ok": c.get("status") in ("success", "?", None),
+                 "status": c.get("status")} for c in d.get("ferramentas", [])]
+        trechos = [{"rotulo": t["rotulo"], "vigente": t.get("vigente", True),
+                    "texto": " ".join((t.get("texto") or "").split())[:400]} for t in d.get("trechos", [])[:10]]
+        return {"segundos": d.get("segundos"), "modelo": modelo, "citadas": d.get("citadas", []),
+                "apoio": d.get("apoio", []), "ferramentas": ferr, "trechos": trechos}
+
+    def listar_chats(self) -> list[dict]:
+        return chats.listar(CFG.dir_chats)
+
+    def abrir_chat(self, chat_id: str) -> dict:
+        d = chats.carregar(CFG.dir_chats, chat_id)
+        return {"chat_id": chat_id, "mensagens": d["mensagens"], "resumo": d.get("resumo", ""),
+                "modelo": d.get("modelo", "")}
+
+    def excluir_chat(self, chat_id: str) -> None:
+        chats.excluir(CFG.dir_chats, chat_id)
+        self.sessoes.pop(chat_id, None)
+
+    def desfazer(self, chat_id: str, modelo: str | None = None) -> dict:
+        d = self.abrir_chat(chat_id)
+        hist = chats.sem_ultimo_turno(d["mensagens"])
+        chats.salvar(CFG.dir_chats, chat_id, hist, d["resumo"], d["modelo"])
+        self.sessoes.pop(chat_id, None)  # a próxima mensagem recria a sessão a partir do histórico salvo
+        return {"chat_id": chat_id, "mensagens": hist}
+
+    # ------------------------------------------------------------ consulta RAG (parâmetros)
+    def consultar(self, pergunta: str, modelo: str | None = None, k: int = 5, temperatura: float = 0.1,
+                  max_tokens: int = 400, estilo: str = "json", modo: str = "hibrido", usar_limiar: bool = True,
+                  revogadas: bool = False) -> dict:
+        self._exigir_indice()
+        with self.trava_indice:
+            rag = self.rag
+            rag.llm = LLMLocal(modelo or self.estado()["modelo_padrao"]) if self.online else None
+            rag.estilo, rag.modo_busca = estilo, modo
+            limiar_salvo = rag.limiar
+            if not usar_limiar:
+                rag.limiar = 0.0
+            try:
+                hist = True if revogadas else None
+                kw = {"temperature": float(temperatura), "num_predict": int(max_tokens)} if rag.llm else {}
+                r = rag.responder(pergunta, k=int(k), historico=hist, **kw)
+            finally:
+                limiar_usado, rag.limiar = rag.limiar, limiar_salvo
+        return {"resposta": r.texto_final(), "offline": not self.online,
+                "trechos": [{"rank": t["rank"], "rotulo": t["rotulo"], "hierarquia": t.get("hierarquia") or "",
+                             "origem": t["origem"], "texto": t["texto"][:900]} for t in r.trechos],
+                "metricas": {"modelo": r.modelo or "-", "total_s": r.segundos, "busca_s": r.seg_busca,
+                             "llm_s": r.seg_llm, "sim_max": r.sim_max, "limiar": round(limiar_usado, 3),
+                             "json_valido": r.json_valido, "tokens": r.tokens_saida,
+                             "pii_mascarada": r.pii_mascarada, "abstencao": r.motivo_abstencao}}
+
+    # ------------------------------------------------------------ DOU, procedimentos, sanções
+    @staticmethod
+    def buscar_dou(termos: str, secao: str = "2", ano: int | None = None, inicio: str = "01/01",
+                   fim: str = "31/12", pagina: int = 1) -> dict:
+        return dou.buscar(termos, secao, ano, inicio or "01/01", fim or "31/12", int(pagina or 1))
+
+    @staticmethod
+    def ler_dou(data: str, pagina: int, jornal: int, foco: str = "") -> str:
+        return dou.ler_pagina(data, pagina, jornal, foco)
+
+    @staticmethod
+    def procedimentos() -> list[dict]:
+        return dominio.procedimentos()
+
+    @staticmethod
+    def sancoes(cadastro: str, nome: str = "", cnpj: str = "") -> str:
+        return sancoes.formatar(cadastro, sancoes.consultar(cadastro, nome, cnpj))
+
+    # ------------------------------------------------------------ ontologia
+    def normas(self) -> list[dict]:
+        if not self.rag:
+            return []
+        return [{"norma_id": n["norma_id"], "rotulo": n["rotulo"], "trechos": n["trechos"]}
+                for n in ingestao.normas_no_indice(self.rag.buscador)]
+
+    def relacoes(self, rotulo: str = "", limite: int = 300) -> list[dict]:
+        if self.grafo is None:
+            return []
+        return [r for r in ontologia.relacoes_entre_normas(self.grafo)
+                if not rotulo or rotulo in (r["origem"], r["destino"])][:limite]
+
+    def grafo_html(self, rotulo: str = "") -> str:
+        if self.grafo is None:
+            return "<p>Ontologia não gerada: rode scripts/construir_indice.py.</p>"
+        try:
+            pagina = ontologia.html_interativo(self.grafo, filtro=rotulo, altura="100vh")
+        except ImportError:
+            return "<p>Instale pyvis para o grafo interativo.</p>"
+        return pagina or "<p>Nenhuma relação para exibir.</p>"
+
+    def historico(self, norma_id: str, artigo: str) -> list[dict]:
+        if self.grafo is None:
+            return []
+        artigo = str(artigo).strip().lower().removeprefix("art.").removeprefix("art").strip()
+        return ontologia.historico_dispositivo(self.grafo, f"{norma_id.strip().upper()}#art{artigo}")
+
+    def sparql(self, consulta: str) -> dict:
+        if self.grafo is None:
+            raise RuntimeError("ontologia não carregada")
+        if not consulta.strip().upper().lstrip().startswith(("SELECT", "PREFIX")):
+            raise ValueError("só consultas SELECT")
+        res = self.grafo.query(consulta)
+        return {"colunas": [str(v) for v in res.vars or []],
+                "linhas": [[str(v) if v is not None else "" for v in linha] for linha in res][:500]}
+
+    # ------------------------------------------------------------ avaliação
+    def imagens_avaliacao(self) -> list[str]:
+        img = CFG.dir_resultados / "img"
+        nomes = ["recuperacao.png", "limiar.png", "causas.png", "modelos.png", "zipf.png", "topicos_taxonomia.png",
+                 "ontologia.png"]
+        lista = [n for n in nomes if (img / n).exists()]
+        return lista + ([p.name for p in sorted(img.glob("matriz_*.png"))] if img.exists() else [])
+
+    def tabela_recuperacao(self) -> list[dict]:
+        arq = CFG.dir_resultados / "recuperacao.json"
+        return json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else []
+
+    def rodar_avaliacao(self, modelos: list[str], so_rec: bool, pensar: bool, ampliado: bool):
+        """Gerador de linhas do log (streaming para a interface)."""
+        if not self.trava_aval.acquire(blocking=False):
+            yield "Já há uma avaliação em andamento; aguarde ela terminar.\n"
+            return
+        try:
+            cmd = [sys.executable, "-u", str(RAIZ / "scripts" / "avaliar.py")]
+            if so_rec:
+                cmd.append("--so-recuperacao")
+            elif modelos:
+                cmd += ["--modelos", *modelos]
+            cmd += ["--pensar"] * bool(pensar) + ["--ampliado"] * bool(ampliado)
+            yield "$ " + " ".join(cmd[1:]) + "\n"
+            env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+            proc = subprocess.Popen(cmd, cwd=RAIZ, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                    text=True, encoding="utf-8", errors="replace")
+            for linha in proc.stdout:
+                yield linha
+            cod = proc.wait()
+            yield "== concluído ==\n" if cod == 0 else f"!! terminou com erro (código {cod})\n"
+        finally:
+            self.trava_aval.release()
+
+    # ------------------------------------------------------------ ingestão
+    @staticmethod
+    def cadastradas() -> dict:
+        try:
+            return {f.norma_id: f for f in corpus.carregar_fontes()}
+        except FileNotFoundError:
+            return {}
+
+    def cadastrada(self, nid: str) -> dict:
+        f = self.cadastradas().get(nid.upper())
+        if not f:
+            raise KeyError(nid)
+        d = f.dou or {}
+        origem = "dou" if f.dou else "navegador" if f.navegador else "url" if f.url else "arquivo"
+        return {"norma_id": f.norma_id, "tipo": f.tipo, "numero": f.numero, "ano": f.ano, "titulo": f.titulo,
+                "data": f.data, "tema": f.tema or [], "origem": origem, "url": f.url, "dou_data": d.get("data", ""),
+                "dou_paginas": ", ".join(map(str, d.get("paginas", []))), "dou_ancora": d.get("ancora", "")}
+
+    def _fonte(self, c: dict):
+        origem = c.get("origem", "arquivo")
+        cad = self.cadastradas().get((c.get("norma_id") or "").strip().upper())
+        f = ingestao.fonte_de_formulario(
+            c.get("norma_id", ""), c.get("tipo", ""), c.get("numero", ""), int(c.get("ano") or 0),
+            c.get("titulo", ""), c.get("data", ""), url=c.get("url", "") if origem in ("url", "navegador") else "",
+            navegador=origem == "navegador", dou_data=c.get("dou_data", "") if origem == "dou" else "",
+            dou_paginas=c.get("dou_paginas", ""), dou_ancora=c.get("dou_ancora", ""), tema=c.get("tema") or [],
+            obs="enviada pela interface" if origem == "arquivo" else "")
+        if cad:  # mantém relações curadas (regulamenta/disciplina)
+            f.regulamenta, f.disciplina, f.urn = cad.regulamenta, cad.disciplina, cad.urn
+        if not f.tipo or not f.numero or not f.ano or not f.titulo:
+            raise ValueError("preencha tipo, número, ano e título")
+        return f
+
+    def ingerir(self, acao: str, campos: dict, arquivo: Path | None) -> dict:
+        self._exigir_indice()
+        if campos.get("origem", "arquivo") == "arquivo" and not arquivo:
+            raise ValueError("escolha o arquivo")
+        f = self._fonte(campos)
+        with self.trava_indice:
+            r = ingestao.previa(f, arquivo) if acao == "previa" else \
+                ingestao.ingerir(self.rag.buscador, f, self.grafo, arquivo)
+        return {"relatorio": r.markdown(), "amostra": list(r.amostra)}
+
+    def remover(self, nid: str) -> str:
+        self._exigir_indice()
+        with self.trava_indice:
+            return ingestao.remover(self.rag.buscador, nid, self.grafo).markdown()
+
+    def recarregar(self) -> str:
+        if not self.rag:
+            self.carregar()
+            return "Índice carregado." if self.rag else self.erro_indice
+        with self.trava_indice:
+            n = ingestao.recarregar(self.rag.buscador, self.grafo)
+        return f"Índice relido do disco: {n} trechos."
+
+    def sobre(self) -> str:
+        e = self.estado()
+        return f"""### CorregIA — legislação e entendimentos correcionais com IA local (protótipo)
+* **Tudo local**: LLM no Ollama (`{e['llm_url']}`), embeddings `{e['embeddings'] or '-'}`, índice FAISS
+  ({e['trechos']} trechos) + BM25 + ontologia RDF. `SIGILO={e['sigilo']}`.
+* **Saem da máquina só** as buscas no DOU (termos para a Imprensa Nacional; `DOU_BUSCA={str(e['dou']).lower()}`) e,
+  se houver chave, as consultas aos cadastros de sanções (Portal da Transparência). Evite dados pessoais nas buscas.
+* **Fonte da verdade = acervo indexado** (legislação do Planalto, Base de Conhecimento da CGU e documentos internos
+  ingeridos). A citação é anexada pelo sistema; sem evidência o assistente se abstém.
+* **Precisão entre procedimentos**: IPS, sindicância investigativa, patrimonial e acusatória, PAD ordinário e sumário,
+  PAR e TAC são conceitos distintos na ontologia; regra de um não é transposta para outro.
+* **Não é parecer jurídico** nem decisão administrativa. Vigência e redação devem ser conferidas no Planalto/DOU.
+* **LGPD**: CPF, NIT, NB e e-mail digitados são mascarados antes da busca. Não informe dados de investigados.
+"""

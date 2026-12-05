@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CorregIA</title>
+<link rel="stylesheet" href="/estatico/app.css">
+<script>
+  // aplica as preferências antes de desenhar (sem "piscar" no tamanho/tema)
+  try {
+    const p = JSON.parse(localStorage.getItem("corregia-a11y") || "{}");
+    const h = document.documentElement;
+    if (p.tamanho) h.style.setProperty("--tamanho", p.tamanho + "%");
+    if (p.tema && p.tema !== "sistema") h.dataset.tema = p.tema;
+    for (const c of ["contraste", "leitura", "sublinhar", "sem-movimento"]) h.classList.toggle(c, !!p[c]);
+  } catch (e) {}
+</script>
+</head>
+<body>
+<a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+<header class="topo">
+  <div class="marca"><h1>CorregIA</h1><span>legislação e entendimentos correcionais · IA local</span></div>
+  <div class="status" id="status" role="status"><span class="ponto" aria-hidden="true"></span><span id="status-texto">carregando…</span></div>
+  <div class="ferramentas-a11y" role="group" aria-label="Tamanho do texto e acessibilidade">
+    <button class="pequeno" id="a-menos" title="Diminuir o texto" aria-label="Diminuir o texto">A−</button>
+    <button class="pequeno" id="a-mais" title="Aumentar o texto" aria-label="Aumentar o texto">A+</button>
+    <button class="pequeno" id="a-contraste" aria-pressed="false" title="Alto contraste">Contraste</button>
+    <button class="pequeno" id="a-abrir">Acessibilidade…</button>
+  </div>
+</header>
+
+<nav class="abas" role="tablist" aria-label="Seções">
+  <button role="tab" id="aba-perguntar" aria-controls="p-perguntar" aria-selected="true">Perguntar</button>
+  <button role="tab" id="aba-dou" aria-controls="p-dou" aria-selected="false" tabindex="-1">Diário Oficial</button>
+  <button role="tab" id="aba-proc" aria-controls="p-proc" aria-selected="false" tabindex="-1">Procedimentos</button>
+  <button role="tab" id="aba-avancado" aria-controls="p-avancado" aria-selected="false" tabindex="-1">Avançado</button>
+  <button role="tab" id="aba-sobre" aria-controls="p-sobre" aria-selected="false" tabindex="-1">Sobre</button>
+</nav>
+
+<main id="conteudo">
+  <!-- ============================================================ PERGUNTAR -->
+  <section class="painel fixo" id="p-perguntar" role="tabpanel" aria-labelledby="aba-perguntar">
+    <div class="chat-layout">
+      <div class="chat">
+        <div class="mensagens" id="mensagens" role="log" aria-live="polite" aria-label="Conversa">
+          <div class="vazio" id="vazio">
+            <p><strong>Pergunte sobre PAD, sindicâncias, IPS, PAR, TAC, penalidades e prazos.</strong></p>
+            <p>As respostas vêm só da legislação e dos entendimentos indexados, com a fonte citada. Quando a base não
+              tem a resposta, o assistente avisa. Não substitui parecer jurídico.</p>
+            <div class="chips" id="exemplos"></div>
+          </div>
+        </div>
+        <form class="composicao" id="form-pergunta">
+          <label for="pergunta" class="oculto-leitor">Sua pergunta</label>
+          <textarea id="pergunta" rows="2" placeholder="Ex.: Qual a diferença entre sindicância investigativa e acusatória?  (Enter envia · Shift+Enter quebra linha)"></textarea>
+          <div class="acoes">
+            <button type="submit" class="primario" id="enviar">Enviar</button>
+            <button type="button" id="nova">Nova conversa</button>
+            <button type="button" id="desfazer" title="Remove a última pergunta e resposta">Desfazer último turno</button>
+            <button type="button" id="ver-lateral" aria-expanded="false" aria-controls="lateral">Detalhes e conversas</button>
+            <span class="espaco"></span>
+            <label class="checagem" for="modelo-chat"><span class="ajuda">Modelo</span></label>
+            <select id="modelo-chat" style="width:auto;max-width:14rem"></select>
+          </div>
+        </form>
+      </div>
+      <aside class="lateral" id="lateral" aria-label="Detalhes e conversas">
+        <section class="cartao" aria-labelledby="t-det">
+          <h2 id="t-det">Detalhes da última resposta</h2>
+          <div id="detalhes" class="ajuda">Faça uma pergunta para ver as fontes, as ferramentas usadas e os trechos.</div>
+        </section>
+        <section class="cartao" aria-labelledby="t-chats">
+          <h2 id="t-chats">Conversas salvas</h2>
+          <ul class="lista-chats" id="lista-chats"></ul>
+        </section>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============================================================ DOU -->
+  <section class="painel" id="p-dou" role="tabpanel" aria-labelledby="aba-dou" hidden>
+    <div class="limite">
+      <h2>Busca no Diário Oficial da União</h2>
+      <p class="ajuda">Penalidades (demissão, cassação, destituição, suspensão), instauração de PAD/PAR e designação de
+        comissão. Pesquisa textual do sistema da Imprensa Nacional. <strong>Os termos da busca saem da máquina</strong>:
+        evite dados pessoais. Frase exata (aspas) não é aceita pelo sistema; a busca é pelas palavras.</p>
+      <div id="dou-desligado" class="aviso" hidden>Busca no DOU desligada (DOU_BUSCA=false no .env).</div>
+      <form id="form-dou" class="cartao">
+        <div class="linha">
+          <div class="campo" style="flex:3 1 18rem"><label for="dou-termos">Termos</label>
+            <input id="dou-termos" required placeholder="Ex.: demissão INSS artigo 132"></div>
+          <div class="campo curto"><label for="dou-secao">Seção</label>
+            <select id="dou-secao"><option value="2" selected>2 – pessoal</option><option value="1">1 – atos normativos</option>
+              <option value="3">3 – contratos/editais</option><option value="todas">todas</option></select></div>
+          <div class="campo curto"><label for="dou-ano">Ano</label><input id="dou-ano" type="number" min="1990" max="2100"></div>
+          <div class="campo curto"><label for="dou-inicio">De (DD/MM)</label><input id="dou-inicio" value="01/01" pattern="\d{2}/\d{2}"></div>
+          <div class="campo curto"><label for="dou-fim">Até (DD/MM)</label><input id="dou-fim" value="31/12" pattern="\d{2}/\d{2}"></div>
+        </div>
+        <div class="acoes"><button class="primario" type="submit">Buscar no DOU</button>
+          <span class="ajuda" id="dou-info" role="status"></span></div>
+      </form>
+      <div id="dou-resultados" class="cartao" hidden></div>
+
+      <section class="cartao" id="sancoes" style="margin-top:1rem">
+        <h2>Cadastros de sanções (Portal da Transparência)</h2>
+        <p class="ajuda">CEAF: expulsões de servidores federais · CEIS: empresas inidôneas/suspensas · CNEP: empresas
+          punidas pela Lei 12.846 (resultado de PAR). Busca por nome ou CNPJ, nunca por CPF.</p>
+        <div id="sancoes-sem-chave" class="aviso" hidden>Defina <code>TRANSPARENCIA_API_KEY</code> no .env (chave gratuita em
+          portaldatransparencia.gov.br/api-de-dados/cadastrar-email) e reinicie.</div>
+        <form id="form-sancoes" class="linha">
+          <div class="campo curto"><label for="s-cad">Cadastro</label>
+            <select id="s-cad"><option value="ceaf">CEAF</option><option value="cnep">CNEP</option><option value="ceis">CEIS</option></select></div>
+          <div class="campo"><label for="s-nome">Nome</label><input id="s-nome"></div>
+          <div class="campo curto"><label for="s-cnpj">CNPJ</label><input id="s-cnpj"></div>
+          <div class="campo curto"><button class="primario" type="submit">Consultar</button></div>
+        </form>
+        <pre id="s-saida" hidden></pre>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================================================ PROCEDIMENTOS -->
+  <section class="painel" id="p-proc" role="tabpanel" aria-labelledby="aba-proc" hidden>
+    <div class="limite">
+      <h2>Procedimentos correcionais</h2>
+      <p class="ajuda">Cada procedimento é um conceito distinto na ontologia: o assistente não transpõe prazo, comissão
+        ou penalidade de um para outro. Prazos e regras concretas vêm sempre da norma citada na resposta.</p>
+      <div class="tabela"><table><thead><tr><th scope="col">Procedimento</th><th scope="col">Siglas</th>
+        <th scope="col">Natureza</th><th scope="col">Lei de regência</th><th scope="col">Outros nomes</th>
+        <th scope="col"><span class="oculto-leitor">Ação</span></th></tr></thead><tbody id="proc-corpo"></tbody></table></div>
+      <h3>Comparações frequentes</h3>
+      <div class="chips" id="comparacoes"></div>
+    </div>
+  </section>
+
+  <!-- ============================================================ AVANÇADO -->
+  <section class="painel" id="p-avancado" role="tabpanel" aria-labelledby="aba-avancado" hidden>
+    <div class="limite">
+      <div class="subabas" role="tablist" aria-label="Ferramentas da equipe">
+        <button role="tab" id="sa-rag" aria-controls="s-rag" aria-selected="true">Consulta (RAG)</button>
+        <button role="tab" id="sa-onto" aria-controls="s-onto" aria-selected="false" tabindex="-1">Ontologia</button>
+        <button role="tab" id="sa-aval" aria-controls="s-aval" aria-selected="false" tabindex="-1">Avaliação</button>
+        <button role="tab" id="sa-ing" aria-controls="s-ing" aria-selected="false" tabindex="-1">Ingestão</button>
+      </div>
+
+      <!-- Consulta RAG -->
+      <section id="s-rag" role="tabpanel" aria-labelledby="sa-rag">
+        <div class="grade" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,22rem),1fr))">
+          <form id="form-rag" class="cartao">
+            <div class="campo"><label for="rag-pergunta">Pergunta</label>
+              <textarea id="rag-pergunta" rows="3" required placeholder="Ex.: Qual o prazo para conclusão do PAD de rito sumário?"></textarea></div>
+            <div class="acoes"><button class="primario" type="submit">Consultar</button></div>
+            <div id="rag-resposta" aria-live="polite"></div>
+            <p class="ajuda" id="rag-metricas"></p>
+          </form>
+          <div class="cartao">
+            <div class="campo"><label for="rag-modelo">Modelo (Ollama)</label><select id="rag-modelo"></select></div>
+            <div class="campo"><label for="rag-k">k (trechos recuperados): <output id="rag-k-v"></output></label>
+              <input id="rag-k" type="range" min="1" max="10" step="1"></div>
+            <div class="campo"><label for="rag-temp">temperature: <output id="rag-temp-v"></output></label>
+              <input id="rag-temp" type="range" min="0" max="1" step="0.05"></div>
+            <div class="campo"><label for="rag-max">num_predict (máx. tokens): <output id="rag-max-v"></output></label>
+              <input id="rag-max" type="range" min="64" max="1024" step="32"></div>
+            <div class="linha">
+              <div class="campo"><label for="rag-estilo">Saída do LLM</label><select id="rag-estilo"><option>json</option><option>texto</option></select></div>
+              <div class="campo"><label for="rag-modo">Recuperação</label><select id="rag-modo"><option>hibrido</option><option>denso</option><option>bm25</option></select></div>
+            </div>
+            <label class="checagem"><input type="checkbox" id="rag-limiar" checked> Abstenção pelo limiar calibrado</label>
+            <label class="checagem"><input type="checkbox" id="rag-revog"> Incluir revogadas e edições anteriores de manuais</label>
+          </div>
+        </div>
+        <details><summary>Trechos recuperados (evidência)</summary><div id="rag-trechos"></div></details>
+      </section>
+
+      <!-- Ontologia -->
+      <section id="s-onto" role="tabpanel" aria-labelledby="sa-onto" hidden>
+        <div class="linha">
+          <div class="campo" style="flex:3 1 20rem"><label for="onto-norma">Filtrar por norma (grafo e tabela)</label>
+            <input id="onto-norma" list="lista-normas" placeholder="Digite: Lei 8.112/1990…"></div>
+          <datalist id="lista-normas"></datalist>
+          <div class="campo curto"><button id="onto-filtrar">Aplicar</button></div>
+        </div>
+        <iframe class="grafo" id="onto-grafo" title="Grafo das relações entre normas (arraste, aproxime, passe o mouse)"></iframe>
+        <h3>Relações (com alcance e dispositivos afetados)</h3>
+        <div class="tabela"><table><thead><tr><th>Relação</th><th>Alcance</th><th class="num">Nº</th><th>Dispositivos afetados</th></tr></thead>
+          <tbody id="onto-rel"></tbody></table></div>
+        <form id="form-hist" class="linha" style="margin-top:1rem">
+          <div class="campo"><label for="h-norma">norma_id</label><input id="h-norma" value="LEI-8112-1990"></div>
+          <div class="campo curto"><label for="h-art">Artigo</label><input id="h-art" value="132"></div>
+          <div class="campo curto"><button type="submit">Histórico do artigo</button></div>
+        </form>
+        <div id="hist-saida"></div>
+        <details><summary>SPARQL (somente SELECT)</summary>
+          <textarea id="sparql" rows="7" style="font-family:var(--mono)"></textarea>
+          <div class="acoes" style="margin:.5rem 0"><button id="sparql-ir">Executar</button></div>
+          <div class="tabela"><table id="sparql-tab"></table></div>
+        </details>
+      </section>
+
+      <!-- Avaliação -->
+      <section id="s-aval" role="tabpanel" aria-labelledby="sa-aval" hidden>
+        <p class="ajuda">Roda scripts/avaliar.py: recuperação (rápida, sem LLM) e, se marcada, a geração com cada modelo.</p>
+        <div class="cartao">
+          <fieldset style="border:none;padding:0;margin:0"><legend class="ajuda">Modelos</legend><div id="av-modelos" class="chips"></div></fieldset>
+          <label class="checagem"><input type="checkbox" id="av-rec"> Só recuperação (sem LLM, rápido)</label>
+          <label class="checagem"><input type="checkbox" id="av-pensar"> Raciocínio ligado (think)</label>
+          <label class="checagem"><input type="checkbox" id="av-ampliado"> Gabarito ampliado</label>
+          <div class="acoes"><button class="primario" id="av-rodar">Rodar avaliação</button><button id="av-atualizar">Atualizar gráficos</button></div>
+        </div>
+        <pre id="av-log" aria-live="polite" hidden></pre>
+        <div class="tabela" style="margin:1rem 0"><table><thead><tr><th>Configuração</th><th class="num">hit@1</th><th class="num">hit@5</th>
+          <th class="num">MRR@10</th><th class="num">nDCG@5</th></tr></thead><tbody id="av-tab"></tbody></table></div>
+        <div class="galeria" id="av-galeria"></div>
+      </section>
+
+      <!-- Ingestão -->
+      <section id="s-ing" role="tabpanel" aria-labelledby="sa-ing" hidden>
+        <p class="ajuda">Inclua ou atualize <strong>um documento por vez</strong> sem reiniciar (legislação, notas técnicas,
+          ofícios, documentos internos). O mesmo norma_id substitui o anterior. Use <em>Pré-visualizar</em> antes.
+          Documentos internos ficam só nesta máquina (data_corr/, fora do Git).</p>
+        <form id="form-ing" class="cartao">
+          <div class="linha">
+            <div class="campo"><label for="i-cad">Já cadastrada (preenche)</label><input id="i-cad" list="lista-cad"><datalist id="lista-cad"></datalist></div>
+            <div class="campo"><label for="i-origem">Origem</label>
+              <select id="i-origem" name="origem"><option value="arquivo">Arquivo (PDF, HTML, DOCX, TXT, MD)</option>
+                <option value="url">URL</option><option value="navegador">URL com navegador (página JavaScript)</option>
+                <option value="dou">DOU (data, páginas e âncora)</option></select></div>
+          </div>
+          <div class="linha">
+            <div class="campo"><label for="i-nid">norma_id</label><input id="i-nid" name="norma_id" placeholder="NT-12-2024 ou OFC-3-2025"></div>
+            <div class="campo"><label for="i-tipo">Tipo</label><input id="i-tipo" name="tipo" list="lista-tipos" value="Nota Técnica"><datalist id="lista-tipos"></datalist></div>
+            <div class="campo curto"><label for="i-num">Número</label><input id="i-num" name="numero"></div>
+            <div class="campo curto"><label for="i-ano">Ano</label><input id="i-ano" name="ano" type="number"></div>
+            <div class="campo curto"><label for="i-data">Data</label><input id="i-data" name="data" placeholder="AAAA-MM-DD"></div>
+          </div>
+          <div class="campo"><label for="i-titulo">Título</label><input id="i-titulo" name="titulo"></div>
+          <fieldset style="border:none;padding:0;margin:0 0 .75rem"><legend class="ajuda">Temas</legend><div id="i-temas" class="chips"></div></fieldset>
+          <div class="campo" data-origem="arquivo"><label for="i-arq">Arquivo</label><input id="i-arq" name="arquivo" type="file" accept=".pdf,.htm,.html,.docx,.txt,.md"></div>
+          <div class="campo" data-origem="url navegador" hidden><label for="i-url">URL</label><input id="i-url" name="url" type="url"></div>
+          <div class="linha" data-origem="dou" hidden>
+            <div class="campo curto"><label for="i-dd">DOU: data</label><input id="i-dd" name="dou_data" placeholder="DD/MM/AAAA"></div>
+            <div class="campo curto"><label for="i-dp">Páginas</label><input id="i-dp" name="dou_paginas" placeholder="17, 18"></div>
+            <div class="campo"><label for="i-da">Âncora (título do ato)</label><input id="i-da" name="dou_ancora"></div>
+          </div>
+          <div class="acoes"><button type="button" id="i-previa">Pré-visualizar</button><button class="primario" type="submit">Ingerir no índice</button></div>
+          <div id="i-res" aria-live="polite"></div>
+        </form>
+        <h3>Documentos no índice</h3>
+        <div class="linha"><div class="campo"><label for="i-filtro">Filtrar</label><input id="i-filtro" placeholder="Ex.: Nota Técnica, 8.112"></div>
+          <div class="campo curto"><button id="i-recarregar" type="button">Recarregar do disco</button></div></div>
+        <div class="tabela"><table><thead><tr><th>norma_id</th><th>Documento</th><th class="num">Trechos</th><th><span class="oculto-leitor">Ação</span></th></tr></thead>
+          <tbody id="i-normas"></tbody></table></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================================================ SOBRE -->
+  <section class="painel" id="p-sobre" role="tabpanel" aria-labelledby="aba-sobre" hidden>
+    <div class="limite cartao" id="sobre"></div>
+  </section>
+</main>
+
+<!-- ============================================================ ACESSIBILIDADE -->
+<dialog id="dlg-a11y" aria-labelledby="t-a11y">
+  <h2 id="t-a11y">Acessibilidade</h2>
+  <p class="ajuda">As preferências ficam salvas neste navegador.</p>
+  <div class="campo"><label for="a-tamanho">Tamanho do texto: <output id="a-tamanho-v">100%</output></label>
+    <div class="faixa-tamanho"><button class="pequeno" type="button" id="a-menos2" aria-label="Diminuir">A−</button>
+      <input id="a-tamanho" type="range" min="80" max="200" step="10" value="100">
+      <button class="pequeno" type="button" id="a-mais2" aria-label="Aumentar">A+</button></div>
+    <span class="ajuda">A página se reorganiza (uma coluna) quando a letra fica grande; não é preciso rolar para os lados.</span></div>
+  <div class="campo"><label for="a-tema">Tema</label>
+    <select id="a-tema"><option value="sistema">Seguir o sistema</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></div>
+  <label class="checagem"><input type="checkbox" id="a-c-contraste"> Alto contraste (fundo preto, destaques amarelos)</label>
+  <label class="checagem"><input type="checkbox" id="a-c-leitura"> Fonte de leitura fácil, com mais espaçamento</label>
+  <label class="checagem"><input type="checkbox" id="a-c-sublinhar"> Sublinhar links</label>
+  <label class="checagem"><input type="checkbox" id="a-c-movimento"> Reduzir animações</label>
+  <div class="acoes" style="margin-top:1rem"><button id="a-restaurar" type="button">Restaurar padrão</button>
+    <span class="espaco"></span><button class="primario" id="a-fechar" type="button">Fechar</button></div>
+</dialog>
+
+<script src="/estatico/app.js"></script>
+</body>
+</html>

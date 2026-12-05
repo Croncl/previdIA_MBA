@@ -1,0 +1,193 @@
+/* CorregIA — tudo em rem/em: o tamanho da letra (html font-size, regulável de 80% a 200%) escala a interface
+   inteira, e o leiaute reflui (uma coluna) quando a tela "fica pequena" para a letra escolhida.
+   A página nunca passa da altura da janela: só as áreas de conteúdo rolam. */
+:root {
+  --fundo: #f6f7f9; --superficie: #ffffff; --superficie-2: #eef1f5; --texto: #1b2430; --texto-suave: #4d5b6b;
+  --borda: #c9d1db; --primaria: #1f5fae; --primaria-texto: #ffffff; --primaria-suave: #e3edf9;
+  --perigo: #b3261e; --ok: #1e7a3a; --aviso-fundo: #fff4d6; --aviso-texto: #5c4300; --foco: #d97706;
+  --usuario: #e3edf9; --assistente: #ffffff; --sombra: 0 1px 3px rgba(20, 30, 45, .12);
+  --fonte: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", Ubuntu, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", "DejaVu Sans Mono", Consolas, monospace;
+  --entrelinha: 1.55; --espaco-letra: normal; --espaco-palavra: normal; --raio: .5rem;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-tema="claro"]) {
+    --fundo: #12161c; --superficie: #1a2029; --superficie-2: #232b36; --texto: #e7ecf2; --texto-suave: #a9b6c5;
+    --borda: #3a4656; --primaria: #6ea8ff; --primaria-texto: #0b1420; --primaria-suave: #1f3047;
+    --perigo: #ff8a80; --ok: #7ad38e; --aviso-fundo: #3a2f0f; --aviso-texto: #ffe08a; --foco: #fbbf24;
+    --usuario: #1f3047; --assistente: #1a2029; --sombra: none; color-scheme: dark;
+  }
+}
+:root[data-tema="escuro"] {
+  --fundo: #12161c; --superficie: #1a2029; --superficie-2: #232b36; --texto: #e7ecf2; --texto-suave: #a9b6c5;
+  --borda: #3a4656; --primaria: #6ea8ff; --primaria-texto: #0b1420; --primaria-suave: #1f3047;
+  --perigo: #ff8a80; --ok: #7ad38e; --aviso-fundo: #3a2f0f; --aviso-texto: #ffe08a; --foco: #fbbf24;
+  --usuario: #1f3047; --assistente: #1a2029; --sombra: none; color-scheme: dark;
+}
+:root.contraste {
+  --fundo: #000; --superficie: #000; --superficie-2: #111; --texto: #fff; --texto-suave: #fff; --borda: #fff;
+  --primaria: #ffeb3b; --primaria-texto: #000; --primaria-suave: #222; --perigo: #ff6b6b; --ok: #7CFC00;
+  --aviso-fundo: #000; --aviso-texto: #ffeb3b; --foco: #00e5ff; --usuario: #111; --assistente: #000;
+  --sombra: none; color-scheme: dark;
+}
+:root.leitura { --fonte: Verdana, Tahoma, "DejaVu Sans", sans-serif; --entrelinha: 1.8; --espaco-letra: .03em;
+  --espaco-palavra: .12em; }
+:root.sublinhar a { text-decoration: underline; text-underline-offset: .2em; }
+:root.sem-movimento *, :root.sem-movimento *::before, :root.sem-movimento *::after {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { font-size: var(--tamanho, 100%); }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--fundo); color: var(--texto); font-family: var(--fonte); line-height: var(--entrelinha);
+  letter-spacing: var(--espaco-letra); word-spacing: var(--espaco-palavra);
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100dvh; overflow: hidden;
+}
+a { color: var(--primaria); }
+:focus-visible { outline: .2rem solid var(--foco); outline-offset: .15rem; }
+.pular { position: absolute; left: -999rem; } .pular:focus { left: .5rem; top: .5rem; z-index: 10;
+  background: var(--superficie); padding: .5rem 1rem; }
+.oculto-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+[hidden] { display: none !important; }
+
+/* ---------------------------------------------------------------- topo */
+.topo { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .5rem 1rem;
+  background: var(--superficie); border-bottom: 1px solid var(--borda); }
+.marca { display: flex; align-items: baseline; gap: .6rem; margin-right: auto; min-width: 0; }
+.marca h1 { font-size: 1.25rem; margin: 0; }
+.marca span { color: var(--texto-suave); font-size: .9rem; }
+.ferramentas-a11y { display: flex; gap: .35rem; align-items: center; flex-wrap: wrap; }
+.status { font-size: .8rem; color: var(--texto-suave); display: flex; align-items: center; gap: .35rem; }
+.status .ponto { width: .6rem; height: .6rem; border-radius: 50%; background: var(--texto-suave); }
+.status.ok .ponto { background: var(--ok); } .status.erro .ponto { background: var(--perigo); }
+
+/* ---------------------------------------------------------------- abas */
+.abas { display: flex; gap: .25rem; padding: .35rem 1rem 0; background: var(--superficie);
+  border-bottom: 1px solid var(--borda); overflow-x: auto; scrollbar-width: thin; }
+.abas [role="tab"], .subabas [role="tab"] { border: 1px solid transparent; border-bottom: none; background: none;
+  color: var(--texto-suave); padding: .5rem .9rem; font: inherit; cursor: pointer; border-radius: var(--raio) var(--raio) 0 0;
+  white-space: nowrap; }
+.abas [role="tab"][aria-selected="true"], .subabas [role="tab"][aria-selected="true"] {
+  color: var(--texto); background: var(--fundo); border-color: var(--borda); font-weight: 600;
+  position: relative; top: 1px; }
+.subabas { display: flex; gap: .25rem; border-bottom: 1px solid var(--borda); overflow-x: auto; margin-bottom: .75rem; }
+.subabas [role="tab"][aria-selected="true"] { background: var(--superficie); }
+
+main { min-height: 0; overflow: hidden; }
+.painel { height: 100%; overflow: auto; padding: 1rem; }
+.painel.fixo { overflow: hidden; } /* o painel Perguntar rola só por dentro */
+.limite { max-width: 72rem; margin: 0 auto; }
+
+/* ---------------------------------------------------------------- componentes */
+button, .botao { font: inherit; padding: .45rem .9rem; border-radius: var(--raio); border: 1px solid var(--borda);
+  background: var(--superficie); color: var(--texto); cursor: pointer; line-height: 1.3; }
+button:hover { border-color: var(--primaria); }
+button.primario { background: var(--primaria); color: var(--primaria-texto); border-color: var(--primaria); font-weight: 600; }
+button.perigo { color: var(--perigo); border-color: var(--perigo); }
+button.pequeno { padding: .2rem .55rem; font-size: .85rem; }
+button:disabled { opacity: .55; cursor: wait; }
+input, select, textarea { font: inherit; color: var(--texto); background: var(--superficie); border: 1px solid var(--borda);
+  border-radius: var(--raio); padding: .45rem .6rem; width: 100%; max-width: 100%; }
+textarea { resize: vertical; }
+label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .2rem; }
+.campo { margin-bottom: .75rem; min-width: 0; }
+.ajuda { font-size: .82rem; color: var(--texto-suave); font-weight: normal; }
+.linha { display: flex; flex-wrap: wrap; gap: .5rem .75rem; align-items: flex-end; }
+.linha > .campo { flex: 1 1 11rem; }
+.linha > .campo.curto { flex: 0 1 8rem; }
+.grade { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem; }
+.cartao { background: var(--superficie); border: 1px solid var(--borda); border-radius: var(--raio); padding: 1rem;
+  box-shadow: var(--sombra); min-width: 0; }
+.cartao h2, .cartao h3 { margin-top: 0; font-size: 1.05rem; }
+.aviso { background: var(--aviso-fundo); color: var(--aviso-texto); border-radius: var(--raio); padding: .6rem .8rem;
+  font-size: .9rem; margin: .5rem 0; border: 1px solid currentColor; }
+.erro { color: var(--perigo); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0; }
+.chips button { border-radius: 999px; font-size: .85rem; padding: .25rem .75rem; background: var(--superficie-2); }
+.checagem { display: flex; gap: .45rem; align-items: center; font-weight: normal; margin: .3rem 0; }
+.checagem input { width: auto; }
+details { border: 1px solid var(--borda); border-radius: var(--raio); padding: .5rem .8rem; background: var(--superficie);
+  margin: .6rem 0; }
+summary { cursor: pointer; font-weight: 600; }
+pre, code { font-family: var(--mono); font-size: .88em; }
+pre { white-space: pre-wrap; word-break: break-word; background: var(--superficie-2); padding: .75rem;
+  border-radius: var(--raio); max-height: 60vh; overflow: auto; }
+
+.tabela { overflow: auto; max-height: 65vh; border: 1px solid var(--borda); border-radius: var(--raio); }
+table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .6rem; border-bottom: 1px solid var(--borda); }
+th { position: sticky; top: 0; background: var(--superficie-2); z-index: 1; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- perguntar (chat) */
+.chat-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 26rem); gap: 1rem; height: 100%; }
+.chat { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-height: 0; background: var(--superficie);
+  border: 1px solid var(--borda); border-radius: var(--raio); }
+.mensagens { overflow: auto; padding: 1rem; display: flex; flex-direction: column; gap: .75rem; }
+.msg { max-width: min(48rem, 92%); padding: .6rem .9rem; border-radius: var(--raio); border: 1px solid var(--borda);
+  overflow-wrap: anywhere; }
+.msg.user { align-self: flex-end; background: var(--usuario); }
+.msg.assistant { align-self: flex-start; background: var(--assistente); }
+.msg p:first-child { margin-top: 0; } .msg p:last-child { margin-bottom: 0; }
+.msg .autor { font-size: .75rem; color: var(--texto-suave); font-weight: 600; display: block; margin-bottom: .2rem; }
+.vazio { color: var(--texto-suave); margin: auto; text-align: center; max-width: 34rem; }
+.composicao { border-top: 1px solid var(--borda); padding: .75rem; display: grid; gap: .5rem; }
+.composicao textarea { min-height: 3.2rem; max-height: 30vh; }
+.acoes { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.acoes .espaco { flex: 1; }
+.lateral { overflow: auto; min-height: 0; display: flex; flex-direction: column; gap: .75rem; }
+.lateral .cartao { padding: .8rem; }
+.lista-chats { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; }
+.lista-chats li { display: flex; gap: .3rem; align-items: center; }
+.lista-chats li button:first-child { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; min-width: 0; }
+.lista-chats li.atual button:first-child { border-color: var(--primaria); font-weight: 600; }
+.pensando { color: var(--texto-suave); font-style: italic; }
+.det-item { margin: .35rem 0; font-size: .9rem; }
+.trecho { font-size: .85rem; border-left: .2rem solid var(--borda); padding-left: .5rem; margin: .4rem 0;
+  color: var(--texto-suave); }
+.revogado { color: var(--perigo); font-weight: 600; }
+
+/* ---------------------------------------------------------------- DOU */
+.resultado { border-bottom: 1px solid var(--borda); padding: .7rem 0; }
+.resultado:last-child { border-bottom: none; }
+.resultado .meta { font-weight: 600; }
+.resultado .texto-pagina { margin-top: .5rem; }
+
+.grafo { width: 100%; height: max(22rem, 55vh); border: 1px solid var(--borda); border-radius: var(--raio);
+  background: #fff; }
+.galeria { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; }
+.galeria figure { margin: 0; } .galeria img { width: 100%; height: auto; border: 1px solid var(--borda);
+  border-radius: var(--raio); background: #fff; }
+
+/* ---------------------------------------------------------------- acessibilidade (diálogo) */
+dialog { border: 1px solid var(--borda); border-radius: var(--raio); background: var(--superficie); color: var(--texto);
+  width: min(34rem, 94vw); max-height: 90dvh; overflow: auto; padding: 1.25rem; }
+dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.faixa-tamanho { display: flex; gap: .5rem; align-items: center; }
+.faixa-tamanho input[type="range"] { flex: 1; }
+
+/* ---------------------------------------------------------------- leiaute estreito (tela pequena OU letra grande)
+   A classe é posta pelo JS comparando a largura da janela em rem (cresce com a letra), não em pixels. */
+   O campo de pergunta fica SEMPRE visível; detalhes e conversas viram um painel aberto pelo botão. */
+#ver-lateral { display: none; }
+.estreito #ver-lateral { display: inline-block; }
+.estreito .chat-layout { grid-template-columns: minmax(0, 1fr); position: relative; }
+.estreito .lateral { display: none; }
+.estreito .chat-layout.lateral-aberta .lateral { display: flex; position: absolute; inset: 0 0 auto 0; max-height: 80%;
+  z-index: 5; background: var(--fundo); border: 1px solid var(--borda); border-radius: var(--raio); padding: .5rem;
+  box-shadow: 0 .5rem 1.5rem rgba(0, 0, 0, .25); }
+.estreito .painel.fixo { padding: .5rem; }
+.estreito .marca span, .estreito #status-texto { display: none; }
+.estreito .topo { padding: .3rem .5rem; }
+.muito-estreito .composicao textarea { min-height: 2.4rem; }
+.muito-estreito .vazio .chips { display: none; }
+.muito-estreito .acoes .espaco, .muito-estreito label[for="modelo-chat"], .muito-estreito #modelo-chat { display: none; }
+.chat, .mensagens, .lateral { min-width: 0; }
+.vazio, .aviso, .msg, .trecho { overflow-wrap: anywhere; }
+td { overflow-wrap: break-word; }
+td button { white-space: nowrap; }
+.muito-estreito .abas { flex-wrap: wrap; overflow-x: visible; }
+.muito-estreito .abas [role="tab"] { padding: .3rem .6rem; }

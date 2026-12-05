@@ -1,8 +1,8 @@
-# Imagem da aplicação (Gradio + notebook + scripts). O LLM roda no serviço "ollama" do docker-compose.
+# Imagem da aplicação (interface web FastAPI + notebook + scripts). O LLM roda no serviço "ollama" do docker-compose.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
-    HF_HOME=/app/.cache/huggingface GRADIO_SERVER_NAME=0.0.0.0 GRADIO_ANALYTICS_ENABLED=False
+    HF_HOME=/app/.cache/huggingface WEB_HOST=0.0.0.0 WEB_PORTA=7861
 
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libatomic1 curl \
     && rm -rf /var/lib/apt/lists/*
@@ -25,6 +25,6 @@ ARG NAVEGADOR=0
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/ms-playwright
 RUN if [ "$NAVEGADOR" = "1" ]; then python -m playwright install --with-deps firefox; fi
 
-EXPOSE 7860 8888
-HEALTHCHECK CMD curl -fs http://localhost:7860/ || exit 1
-CMD ["python", "app/gradio_app.py"]
+EXPOSE 7861 8888
+HEALTHCHECK CMD curl -fs http://localhost:7861/ || exit 1
+CMD ["python", "app/web_app.py"]

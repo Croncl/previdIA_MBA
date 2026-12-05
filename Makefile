@@ -27,8 +27,11 @@ indice:          ## chunks + embeddings + FAISS + ontologia
 avaliar:         ## recuperação + geração (modelos da variável MODELOS)
 	$(ACORDADO) $(PY) scripts/avaliar.py --modelos $(or $(MODELOS),gemma4:12b qwen3.5:9b-mtp-q8_0 qwen3.5:4b phi3:mini)
 
-app:
-	$(PY) app/gradio_app.py
+app:             ## interface web (http://127.0.0.1:7861)
+	$(PY) app/web_app.py
+
+cgu:             ## acervo da Base de Conhecimento da CGU (manuais, normativos, entendimentos)
+	$(ACORDADO) $(PY) scripts/baixar_cgu.py --copiar-previdenciario
 
 mcp:             ## servidor MCP (stdio) — normalmente quem sobe é o cliente MCP
 	PYTHONPATH=src $(PY) -m previdia.mcp_servidor
@@ -52,6 +55,7 @@ docker-modelos:
 	docker compose --profile setup run --rm modelos
 
 docker-corpus:
+	docker compose run --rm app python scripts/baixar_cgu.py --copiar-previdenciario
 	docker compose run --rm app python scripts/baixar_corpus.py
 
 docker-indice:

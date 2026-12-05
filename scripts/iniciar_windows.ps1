@@ -89,10 +89,10 @@ Etapa "Subindo o app"
 Rodar ($compose + @("up", "-d", "app"))
 Write-Host "Aguardando o app responder..."
 for ($i = 0; $i -lt 60; $i++) {
-    try { Invoke-WebRequest "http://localhost:7860" -UseBasicParsing -TimeoutSec 3 | Out-Null; break }
+    try { Invoke-WebRequest "http://localhost:7861" -UseBasicParsing -TimeoutSec 3 | Out-Null; break }
     catch { Start-Sleep -Seconds 3 }
 }
-Start-Process "http://localhost:7860"
+Start-Process "http://localhost:7861"
 
 # 8. Vigia: quando esta janela fechar (X, Enter ou Ctrl+C), desliga os containers para liberar RAM/GPU.
 #    Roda num processo escondido separado porque fechar a janela mata este script na hora.
@@ -100,7 +100,7 @@ $parar = "Wait-Process -Id $PID -ErrorAction SilentlyContinue; Set-Location '$Ra
 Start-Process powershell -WindowStyle Hidden -ArgumentList @("-NoProfile", "-Command", $parar)
 
 Write-Host ""
-Write-Host "Pronto! PrevidIA em http://localhost:7860" -ForegroundColor Green
+Write-Host "Pronto! CorregIA em http://localhost:7861" -ForegroundColor Green
 Write-Host "MANTENHA ESTA JANELA ABERTA enquanto usa. Ao fechar, o PrevidIA e desligado." -ForegroundColor Yellow
 Write-Host "(Para desligar agora, aperte Enter.)"
 Read-Host | Out-Null

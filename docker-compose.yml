@@ -3,7 +3,7 @@
 #   docker compose run --rm modelos                    # baixa os modelos (uma vez)
 #   docker compose run --rm app python scripts/baixar_corpus.py
 #   docker compose run --rm app python scripts/construir_indice.py
-#   docker compose up -d app                           # http://localhost:7860
+#   docker compose up -d app                           # http://localhost:7861
 #   docker compose --profile notebook up -d notebook   # http://localhost:8888 (JupyterLab)
 # GPU NVIDIA: docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
 name: previdia
@@ -39,7 +39,7 @@ services:
     build: .
     image: previdia:latest
     depends_on: [ollama]
-    ports: ["127.0.0.1:7860:7860"]
+    ports: ["127.0.0.1:7861:7861"]
     env_file:
       - path: .env
         required: false
@@ -47,9 +47,10 @@ services:
       LLM_BASE_URL: http://ollama:11434
       SIGILO: sigiloso
     volumes:
-      - ./data:/app/data
-      - ./index:/app/index
-      - ./results:/app/results
+      - ./data_corr:/app/data_corr
+      - ./index_corr:/app/index_corr
+      - ./results_corr:/app/results_corr
+      - ./data:/app/data:ro          # reaproveita IN 128 / Lei 8.213 / Dec 3.048 já baixados no branch main
       - ./notebooks:/app/notebooks
       - hf-cache:/app/.cache/huggingface
     mem_limit: 3g

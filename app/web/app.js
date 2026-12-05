@@ -1,0 +1,499 @@
+/* CorregIA — interface sem dependências externas. */
+"use strict";
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const ESTADO = { info: null, chatId: null, normasCarregadas: false, avCarregada: false, ingCarregada: false };
+
+// ---------------------------------------------------------------- utilitários
+async function api(url, opcoes = {}) {
+  const o = { ...opcoes };
+  if (o.json !== undefined) {
+    o.method = o.method || "POST";
+    o.headers = { "Content-Type": "application/json" };
+    o.body = JSON.stringify(o.json);
+    delete o.json;
+  }
+  const r = await fetch(url, o);
+  const tipo = r.headers.get("content-type") || "";
+  const corpo = tipo.includes("json") ? await r.json() : await r.text();
+  if (!r.ok) throw new Error((corpo && corpo.detail) || corpo || r.statusText);
+  return corpo;
+}
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/** Markdown mínimo e seguro (o texto é escapado antes): títulos, negrito, itálico, código, links, listas,
+ *  citações e parágrafos. Basta para as respostas do assistente e os relatórios. */
+function md(texto) {
+  const linhas = esc(texto || "").split(/\r?\n/);
+  const saida = [];
+  let lista = null, para = [];
+  const inline = (s) => s
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
+    .replace(/(^|\s)_([^_]+)_(?=\s|$|[.,;:])/g, "$1<em>$2</em>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+    .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+  const fecharPara = () => { if (para.length) { saida.push(`<p>${inline(para.join(" "))}</p>`); para = []; } };
+  const fecharLista = () => { if (lista) { saida.push(`</${lista}>`); lista = null; } };
+  for (const l of linhas) {
+    let m;
+    if (!l.trim()) { fecharPara(); fecharLista(); continue; }
+    if ((m = l.match(/^(#{1,4})\s+(.*)/))) { fecharPara(); fecharLista(); const n = Math.min(6, m[1].length + 2); saida.push(`<h${n}>${inline(m[2])}</h${n}>`); continue; }
+    if ((m = l.match(/^\s*[-*]\s+(.*)/))) { fecharPara(); if (lista !== "ul") { fecharLista(); saida.push("<ul>"); lista = "ul"; } saida.push(`<li>${inline(m[1])}</li>`); continue; }
+    if ((m = l.match(/^\s*\d+[.)]\s+(.*)/))) { fecharPara(); if (lista !== "ol") { fecharLista(); saida.push("<ol>"); lista = "ol"; } saida.push(`<li>${inline(m[1])}</li>`); continue; }
+    if ((m = l.match(/^&gt;\s?(.*)/))) { fecharPara(); fecharLista(); saida.push(`<blockquote>${inline(m[1])}</blockquote>`); continue; }
+    fecharLista();
+    para.push(l.replace(/\s{2}$/, "<br>"));
+  }
+  fecharPara(); fecharLista();
+  return saida.join("\n");
+}
+
+function ocupado(botao, sim, texto) {
+  if (!botao) return;
+  if (sim) { botao.dataset.rotulo = botao.textContent; botao.textContent = texto || "Aguarde…"; botao.disabled = true; }
+  else { botao.textContent = botao.dataset.rotulo || botao.textContent; botao.disabled = false; }
+}
+
+// ---------------------------------------------------------------- acessibilidade
+const A11Y_PADRAO = { tamanho: 100, tema: "sistema", contraste: false, leitura: false, sublinhar: false, "sem-movimento": false };
+function lerPrefs() { try { return { ...A11Y_PADRAO, ...JSON.parse(localStorage.getItem("corregia-a11y") || "{}") }; } catch (e) { return { ...A11Y_PADRAO }; } }
+function aplicarPrefs(p) {
+  const h = document.documentElement;
+  p.tamanho = Math.max(80, Math.min(200, Number(p.tamanho) || 100));
+  h.style.setProperty("--tamanho", p.tamanho + "%");
+  if (p.tema === "sistema") delete h.dataset.tema; else h.dataset.tema = p.tema;
+  for (const c of ["contraste", "leitura", "sublinhar", "sem-movimento"]) h.classList.toggle(c, !!p[c]);
+  try { localStorage.setItem("corregia-a11y", JSON.stringify(p)); } catch (e) {}
+  $("#a-tamanho").value = p.tamanho; $("#a-tamanho-v").textContent = p.tamanho + "%";
+  $("#a-tema").value = p.tema;
+  $("#a-c-contraste").checked = !!p.contraste; $("#a-c-leitura").checked = !!p.leitura;
+  $("#a-c-sublinhar").checked = !!p.sublinhar; $("#a-c-movimento").checked = !!p["sem-movimento"];
+  $("#a-contraste").setAttribute("aria-pressed", String(!!p.contraste));
+  ajustarLeiaute();
+}
+function mudar(campo, valor) { const p = lerPrefs(); p[campo] = valor; aplicarPrefs(p); }
+/** Leiaute pela largura em rem (cresce com a letra): com letra grande, uma coluna em vez de estourar a tela. */
+function ajustarLeiaute() {
+  const px = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  const rem = window.innerWidth / px;
+  document.documentElement.classList.toggle("estreito", rem < 62);
+  document.documentElement.classList.toggle("muito-estreito", rem < 36 || window.innerHeight / px < 30);
+}
+function iniciarA11y() {
+  const d = $("#dlg-a11y");
+  $("#a-abrir").onclick = () => d.showModal();
+  $("#a-fechar").onclick = () => d.close();
+  const passo = (delta) => mudar("tamanho", lerPrefs().tamanho + delta);
+  $("#a-mais").onclick = $("#a-mais2").onclick = () => passo(10);
+  $("#a-menos").onclick = $("#a-menos2").onclick = () => passo(-10);
+  $("#a-tamanho").oninput = (e) => mudar("tamanho", Number(e.target.value));
+  $("#a-tema").onchange = (e) => mudar("tema", e.target.value);
+  $("#a-contraste").onclick = () => mudar("contraste", !lerPrefs().contraste);
+  $("#a-c-contraste").onchange = (e) => mudar("contraste", e.target.checked);
+  $("#a-c-leitura").onchange = (e) => mudar("leitura", e.target.checked);
+  $("#a-c-sublinhar").onchange = (e) => mudar("sublinhar", e.target.checked);
+  $("#a-c-movimento").onchange = (e) => mudar("sem-movimento", e.target.checked);
+  $("#a-restaurar").onclick = () => aplicarPrefs({ ...A11Y_PADRAO });
+  // Ctrl + / Ctrl - continuam funcionando (zoom do navegador); Alt+Shift+(+/-) muda só o texto
+  document.addEventListener("keydown", (e) => {
+    if (e.altKey && e.shiftKey && (e.key === "+" || e.key === "=")) { passo(10); e.preventDefault(); }
+    if (e.altKey && e.shiftKey && (e.key === "-" || e.key === "_")) { passo(-10); e.preventDefault(); }
+  });
+  window.addEventListener("resize", ajustarLeiaute);
+  aplicarPrefs(lerPrefs());
+}
+
+// ---------------------------------------------------------------- abas (WAI-ARIA: setas, Home/End)
+function iniciarAbas(lista, aoMostrar) {
+  const abas = $$('[role="tab"]', lista);
+  const mostrar = (aba, focar) => {
+    for (const a of abas) {
+      const sel = a === aba;
+      a.setAttribute("aria-selected", String(sel));
+      a.tabIndex = sel ? 0 : -1;
+      document.getElementById(a.getAttribute("aria-controls")).hidden = !sel;
+    }
+    if (focar) aba.focus();
+    if (aoMostrar) aoMostrar(aba.id);
+  };
+  abas.forEach((a, i) => {
+    a.addEventListener("click", () => mostrar(a));
+    a.addEventListener("keydown", (e) => {
+      const n = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: abas.length - 1 }[e.key];
+      if (n !== undefined) { e.preventDefault(); mostrar(abas[(n + abas.length) % abas.length], true); }
+    });
+  });
+}
+
+// ---------------------------------------------------------------- estado / status
+async function carregarEstado() {
+  const st = $("#status");
+  try {
+    const e = await api("/api/estado");
+    ESTADO.info = e;
+    st.className = "status " + (e.online && !e.erro_indice ? "ok" : "erro");
+    $("#status-texto").textContent = e.erro_indice ? "índice não construído"
+      : (e.online ? `${e.trechos.toLocaleString("pt-BR")} trechos · modelos on-line` : "Ollama fora do ar (só busca)");
+    for (const sel of ["#modelo-chat", "#rag-modelo"]) {
+      $(sel).innerHTML = e.modelos.map((m) => `<option ${m === e.modelo_padrao ? "selected" : ""}>${esc(m)}</option>`).join("");
+    }
+    $("#av-modelos").innerHTML = e.modelos.map((m) => `<label class="checagem"><input type="checkbox" value="${esc(m)}" ${m === e.modelo_padrao ? "checked" : ""}> ${esc(m)}</label>`).join("");
+    $("#rag-k").value = e.k; $("#rag-temp").value = e.temperatura; $("#rag-max").value = e.max_tokens;
+    for (const id of ["rag-k", "rag-temp", "rag-max"]) { const i = $("#" + id); $(`#${id}-v`).textContent = i.value; i.oninput = () => { $(`#${id}-v`).textContent = i.value; }; }
+    $("#dou-desligado").hidden = e.dou; $("#form-dou").hidden = !e.dou;
+    $("#sancoes-sem-chave").hidden = e.transparencia; $("#form-sancoes").hidden = !e.transparencia;
+    $("#lista-tipos").innerHTML = e.tipos.map((t) => `<option value="${esc(t)}">`).join("");
+    $("#i-temas").innerHTML = e.temas.map((t) => `<label class="checagem"><input type="checkbox" value="${esc(t)}"> ${esc(t.replace(/_/g, " "))}</label>`).join("");
+    if (e.erro_indice) mostrarMsgSistema(e.erro_indice);
+  } catch (err) {
+    st.className = "status erro"; $("#status-texto").textContent = "servidor indisponível";
+  }
+}
+
+// ---------------------------------------------------------------- perguntar
+const EXEMPLOS = [
+  "Qual a diferença entre sindicância investigativa e sindicância acusatória?",
+  "Qual o prazo para conclusão do PAD de rito ordinário?",
+  "Quando se aplica o rito sumário do PAD?",
+  "Quais penalidades a sindicância acusatória pode aplicar?",
+  "O que é a investigação preliminar sumária (IPS)?",
+  "Qual o prazo de prescrição da ação disciplinar para demissão?",
+  "Busque no DOU penalidades de demissão aplicadas pelo INSS em 2025",
+];
+function mostrarMsgSistema(texto) {
+  const v = $("#vazio"); if (v) v.insertAdjacentHTML("afterbegin", `<div class="aviso">${esc(texto)}</div>`);
+}
+function desenharMensagens(msgs) {
+  const caixa = $("#mensagens");
+  if (!msgs || !msgs.length) {
+    caixa.innerHTML = "";
+    caixa.append(VAZIO.cloneNode(true));
+    ligarExemplos();
+    return;
+  }
+  caixa.innerHTML = msgs.map((m) => `<div class="msg ${m.role === "user" ? "user" : "assistant"}">
+    <span class="autor">${m.role === "user" ? "Você" : "CorregIA"}</span>${md(m.content)}</div>`).join("");
+  caixa.scrollTop = caixa.scrollHeight;
+}
+let VAZIO;
+function ligarExemplos() {
+  const ex = $("#exemplos");
+  if (!ex) return;
+  ex.innerHTML = EXEMPLOS.map((e) => `<button type="button">${esc(e)}</button>`).join("");
+  $$("button", ex).forEach((b) => (b.onclick = () => { $("#pergunta").value = b.textContent; $("#pergunta").focus(); }));
+}
+function desenharDetalhes(d) {
+  if (!d) { $("#detalhes").textContent = ""; return; }
+  const ln = [`<p class="det-item"><strong>Tempo:</strong> ${esc(d.segundos)} s · <strong>Modelo:</strong> <code>${esc(d.modelo)}</code></p>`];
+  if (d.citadas.length) ln.push(`<p class="det-item"><strong>Fontes citadas:</strong> ${d.citadas.map(esc).join("; ")}</p>`);
+  if (d.apoio.length) ln.push(`<p class="det-item"><strong>Material de apoio (não é norma):</strong> ${d.apoio.map(esc).join("; ")}</p>`);
+  ln.push(`<p class="det-item"><strong>Ferramentas:</strong> ${d.ferramentas.length ? "" : "nenhuma (resposta direta)"}</p>`);
+  if (d.ferramentas.length) ln.push("<ul>" + d.ferramentas.map((f) => {
+    const args = Object.entries(f.args).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(", ");
+    return `<li>${esc(f.nome)}${args ? ` <span class="ajuda">(${esc(args)})</span>` : ""}${f.ok ? "" : ` <span class="erro">⚠ ${esc(f.status)}</span>`}</li>`;
+  }).join("") + "</ul>");
+  if (d.trechos.length) {
+    ln.push(`<details><summary>Trechos consultados (${d.trechos.length})</summary>` + d.trechos.map((t) =>
+      `<div class="trecho"><strong>${esc(t.rotulo)}</strong>${t.vigente ? "" : ' <span class="revogado">— revogado/edição anterior</span>'}: ${esc(t.texto)}…</div>`).join("") + "</details>");
+  }
+  $("#detalhes").innerHTML = ln.join("");
+}
+async function carregarChats() {
+  try {
+    const lista = await api("/api/chats");
+    $("#lista-chats").innerHTML = lista.length ? lista.map((c) => `<li class="${c.id === ESTADO.chatId ? "atual" : ""}">
+      <button type="button" data-abrir="${esc(c.id)}" title="${esc(c.titulo)}">${esc(c.titulo)}</button>
+      <button type="button" class="pequeno perigo" data-excluir="${esc(c.id)}" aria-label="Excluir conversa ${esc(c.titulo)}">✕</button></li>`).join("")
+      : '<li class="ajuda">Nenhuma conversa salva.</li>';
+    $$("[data-abrir]").forEach((b) => (b.onclick = () => abrirChat(b.dataset.abrir)));
+    $$("[data-excluir]").forEach((b) => (b.onclick = () => excluirChat(b.dataset.excluir, b)));
+  } catch (e) { $("#lista-chats").innerHTML = `<li class="erro">${esc(e.message)}</li>`; }
+}
+async function abrirChat(id) {
+  const d = await api("/api/chats/" + encodeURIComponent(id));
+  ESTADO.chatId = id; desenharMensagens(d.mensagens);
+  $("#detalhes").innerHTML = '<span class="ajuda">Conversa reaberta.</span>';
+  carregarChats(); $("#pergunta").focus();
+}
+async function excluirChat(id, botao) {
+  if (botao.dataset.confirmar !== "1") { botao.dataset.confirmar = "1"; botao.textContent = "Excluir?"; setTimeout(() => { botao.dataset.confirmar = ""; botao.textContent = "✕"; }, 4000); return; }
+  await api("/api/chats/" + encodeURIComponent(id), { method: "DELETE" });
+  if (ESTADO.chatId === id) { ESTADO.chatId = null; desenharMensagens([]); }
+  carregarChats();
+}
+async function enviarPergunta(e) {
+  e && e.preventDefault();
+  const campo = $("#pergunta"), msg = campo.value.trim();
+  if (!msg) return;
+  const caixa = $("#mensagens");
+  if ($("#vazio", caixa)) caixa.innerHTML = "";
+  caixa.insertAdjacentHTML("beforeend", `<div class="msg user"><span class="autor">Você</span>${md(msg)}</div>
+    <div class="msg assistant pensando" id="pensando"><span class="autor">CorregIA</span>Consultando a base… <span id="seg">0</span> s</div>`);
+  caixa.scrollTop = caixa.scrollHeight;
+  campo.value = "";
+  const t0 = Date.now(), relogio = setInterval(() => { const s = $("#seg"); if (s) s.textContent = Math.round((Date.now() - t0) / 1000); }, 1000);
+  ocupado($("#enviar"), true, "Respondendo…");
+  try {
+    const r = await api("/api/conversar", { json: { msg, chat_id: ESTADO.chatId, modelo: $("#modelo-chat").value } });
+    ESTADO.chatId = r.chat_id;
+    desenharMensagens(r.mensagens);
+    desenharDetalhes(r.detalhes);
+    carregarChats();
+  } catch (err) {
+    const p = $("#pensando"); if (p) { p.classList.remove("pensando"); p.innerHTML = `<span class="autor">CorregIA</span><span class="erro">Não consegui responder: ${esc(err.message)}</span>`; }
+    campo.value = msg;
+  } finally { clearInterval(relogio); ocupado($("#enviar"), false); campo.focus(); }
+}
+function iniciarPerguntar() {
+  VAZIO = $("#vazio").cloneNode(true);
+  ligarExemplos();
+  $("#form-pergunta").addEventListener("submit", enviarPergunta);
+  $("#pergunta").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) enviarPergunta(e); });
+  $("#ver-lateral").onclick = () => {
+    const l = $(".chat-layout"), aberta = l.classList.toggle("lateral-aberta");
+    $("#ver-lateral").setAttribute("aria-expanded", String(aberta));
+    $("#ver-lateral").textContent = aberta ? "Fechar detalhes" : "Detalhes e conversas";
+  };
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".chat-layout").classList.contains("lateral-aberta")) $("#ver-lateral").click(); });
+  $("#nova").onclick = () => { ESTADO.chatId = null; desenharMensagens([]); $("#detalhes").innerHTML = '<span class="ajuda">Nova conversa.</span>'; carregarChats(); $("#pergunta").focus(); };
+  $("#desfazer").onclick = async () => { if (!ESTADO.chatId) return; const r = await api(`/api/chats/${encodeURIComponent(ESTADO.chatId)}/desfazer`, { method: "POST" }); desenharMensagens(r.mensagens); };
+  carregarChats();
+}
+
+// ---------------------------------------------------------------- DOU
+async function buscarDou(e, pagina = 1) {
+  e && e.preventDefault();
+  const termos = $("#dou-termos").value.trim();
+  if (!termos) return;
+  const q = new URLSearchParams({ termos, secao: $("#dou-secao").value, inicio: $("#dou-inicio").value || "01/01", fim: $("#dou-fim").value || "31/12", pagina });
+  if ($("#dou-ano").value) q.set("ano", $("#dou-ano").value);
+  const caixa = $("#dou-resultados"), info = $("#dou-info"), botao = $('#form-dou button[type="submit"]');
+  ocupado(botao, true, "Buscando…"); info.textContent = "";
+  try {
+    const r = await api("/api/dou?" + q);
+    const total = r.total, porPag = 10, paginas = Math.max(1, Math.ceil(total / porPag));
+    info.textContent = `${total} publicação(ões) em ${r.ano}` + (r.aviso ? ` · ${r.aviso}` : "");
+    caixa.hidden = false;
+    caixa.innerHTML = (r.publicacoes.length ? r.publicacoes.map((p, i) => `<div class="resultado">
+        <div class="meta">DOU Seção ${esc(p.secao)} · ${esc(p.data)} · pág. ${esc(p.pagina)}${p.edicao ? ` · edição ${esc(p.edicao)}` : ""}</div>
+        <div>${esc(p.trecho)}</div>
+        <div class="acoes" style="margin-top:.35rem"><a href="${esc(p.link)}" target="_blank" rel="noopener">Abrir a página no DOU</a>
+          <button type="button" class="pequeno" data-ler="${i}">Ler o texto aqui</button></div>
+        <pre class="texto-pagina" hidden></pre></div>`).join("")
+      : `<p>Nenhuma publicação. Tente outro ano, outra seção ou menos palavras. <a href="${esc(r.portal)}" target="_blank" rel="noopener">Buscar no portal in.gov.br</a></p>`)
+      + (paginas > 1 ? `<div class="acoes" style="margin-top:.75rem"><button type="button" id="dou-ant" ${pagina <= 1 ? "disabled" : ""}>Anterior</button>
+          <span class="ajuda">página ${pagina} de ${paginas}</span><button type="button" id="dou-prox" ${pagina >= paginas ? "disabled" : ""}>Próxima</button></div>` : "");
+    $$("[data-ler]", caixa).forEach((b) => (b.onclick = () => lerPaginaDou(r.publicacoes[Number(b.dataset.ler)], b)));
+    if ($("#dou-ant")) $("#dou-ant").onclick = () => buscarDou(null, pagina - 1);
+    if ($("#dou-prox")) $("#dou-prox").onclick = () => buscarDou(null, pagina + 1);
+  } catch (err) { caixa.hidden = false; caixa.innerHTML = `<p class="erro">${esc(err.message)}</p>`; }
+  finally { ocupado(botao, false); }
+}
+async function lerPaginaDou(p, botao) {
+  const pre = botao.closest(".resultado").querySelector(".texto-pagina");
+  if (!pre.hidden) { pre.hidden = true; return; }
+  ocupado(botao, true, "Lendo…");
+  try {
+    pre.textContent = await api("/api/dou/pagina?" + new URLSearchParams({ data: p.data, pagina: p.pagina, jornal: p.jornal, foco: p.trecho }));
+  } catch (err) { pre.textContent = "Não foi possível ler a página (abra o link): " + err.message; }
+  pre.hidden = false; ocupado(botao, false);
+}
+function iniciarDou() {
+  $("#dou-ano").value = new Date().getFullYear();
+  $("#form-dou").addEventListener("submit", buscarDou);
+  $("#form-sancoes").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const s = $("#s-saida"); s.hidden = false; s.textContent = "Consultando…";
+    try { s.textContent = await api("/api/sancoes?" + new URLSearchParams({ cadastro: $("#s-cad").value, nome: $("#s-nome").value, cnpj: $("#s-cnpj").value })); }
+    catch (err) { s.textContent = err.message; }
+  });
+}
+
+// ---------------------------------------------------------------- procedimentos
+const COMPARACOES = [
+  "Qual a diferença entre IPS e sindicância investigativa?",
+  "Qual a diferença entre sindicância acusatória e PAD?",
+  "Qual a diferença entre o rito ordinário e o rito sumário do PAD?",
+  "Qual a diferença entre PAD e PAR?",
+  "Quando cabe o termo de ajustamento de conduta (TAC)?",
+  "O que é a sindicância patrimonial e quando é instaurada?",
+];
+async function iniciarProcedimentos() {
+  const perguntar = (texto) => { $("#aba-perguntar").click(); $("#pergunta").value = texto; $("#pergunta").focus(); };
+  try {
+    const ps = await api("/api/procedimentos");
+    $("#proc-corpo").innerHTML = ps.map((p) => `<tr><th scope="row">${esc(p.nome)}</th><td>${p.siglas.map(esc).join(", ") || "—"}</td>
+      <td>${esc(p.natureza)}</td><td>${esc(p.base) || "—"}</td><td class="ajuda">${p.outros_nomes.map(esc).join("; ")}</td>
+      <td><button type="button" class="pequeno" data-p="${esc(p.nome)}">Perguntar</button></td></tr>`).join("");
+    $$("[data-p]").forEach((b) => (b.onclick = () => perguntar(`O que é ${b.dataset.p}, qual a base legal, o prazo e quem conduz?`)));
+  } catch (e) { $("#proc-corpo").innerHTML = `<tr><td colspan="6" class="erro">${esc(e.message)}</td></tr>`; }
+  $("#comparacoes").innerHTML = COMPARACOES.map((c) => `<button type="button">${esc(c)}</button>`).join("");
+  $$("#comparacoes button").forEach((b) => (b.onclick = () => perguntar(b.textContent)));
+}
+
+// ---------------------------------------------------------------- avançado: RAG
+function iniciarRag() {
+  $("#form-rag").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const botao = $('#form-rag button[type="submit"]');
+    ocupado(botao, true, "Consultando…");
+    $("#rag-resposta").innerHTML = ""; $("#rag-metricas").textContent = "";
+    try {
+      const r = await api("/api/consultar", { json: {
+        pergunta: $("#rag-pergunta").value, modelo: $("#rag-modelo").value, k: Number($("#rag-k").value),
+        temperatura: Number($("#rag-temp").value), max_tokens: Number($("#rag-max").value), estilo: $("#rag-estilo").value,
+        modo: $("#rag-modo").value, usar_limiar: $("#rag-limiar").checked, revogadas: $("#rag-revog").checked } });
+      $("#rag-resposta").innerHTML = md(r.resposta) + (r.offline ? '<p class="aviso">Ollama fora do ar: só o trecho mais relevante.</p>' : "");
+      const m = r.metricas;
+      $("#rag-metricas").textContent = `modelo ${m.modelo} · total ${m.total_s} s (busca ${m.busca_s} s, LLM ${m.llm_s} s) · similaridade máx. ${m.sim_max} · limiar ${m.limiar} · JSON válido: ${m.json_valido} · tokens ${m.tokens}` + (m.abstencao ? ` · abstenção: ${m.abstencao}` : "");
+      $("#rag-trechos").innerHTML = r.trechos.map((t) => `<div class="trecho"><strong>[${t.rank}] ${esc(t.rotulo)}</strong> · ${esc(t.hierarquia)} · ${esc(t.origem)}<br>${esc(t.texto)}</div>`).join("");
+    } catch (err) { $("#rag-resposta").innerHTML = `<p class="erro">${esc(err.message)}</p>`; }
+    finally { ocupado(botao, false); }
+  });
+}
+
+// ---------------------------------------------------------------- avançado: ontologia
+const SPARQL_EXEMPLO = `PREFIX prev: <http://previdia.local/ontologia#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX skos: <http://www.w3.org/2004/02/skos/core#>
+SELECT ?artigo ?conceito WHERE {
+  ?d prev:dispoeSobre ?c ; rdfs:label ?artigo . ?c skos:prefLabel ?conceito .
+} LIMIT 25`;
+async function filtrarOntologia() {
+  const v = $("#onto-norma").value.split(" | ")[0].trim();
+  $("#onto-grafo").srcdoc = "<p style='font-family:sans-serif'>Carregando o grafo…</p>";
+  try { $("#onto-grafo").srcdoc = await api("/api/ontologia/grafo?" + new URLSearchParams({ norma: v })); } catch (e) { $("#onto-grafo").srcdoc = esc(e.message); }
+  const rel = await api("/api/ontologia/relacoes?" + new URLSearchParams({ norma: v }));
+  $("#onto-rel").innerHTML = rel.length ? rel.map((r) => `<tr><td>${esc(r.origem)} <strong>${esc(r.tipo)}</strong> ${esc(r.destino)}</td>
+    <td>${esc(r.alcance || "—")}</td><td class="num">${r.dispositivos.length || r.n}</td>
+    <td class="ajuda">${esc(r.dispositivos.slice(0, 60).join("; "))}${r.dispositivos.length > 60 ? " …" : ""}</td></tr>`).join("")
+    : '<tr><td colspan="4" class="ajuda">Nenhuma relação.</td></tr>';
+}
+async function carregarOntologia() {
+  if (ESTADO.normasCarregadas) return;
+  ESTADO.normasCarregadas = true;
+  try {
+    const ns = await api("/api/normas");
+    $("#lista-normas").innerHTML = ns.map((n) => `<option value="${esc(n.rotulo)} | ${esc(n.norma_id)}">`).join("");
+    $("#i-normas").dataset.dados = JSON.stringify(ns);
+    desenharNormasIndice();
+  } catch (e) {}
+  $("#sparql").value = SPARQL_EXEMPLO;
+  filtrarOntologia();
+}
+function iniciarOntologia() {
+  $("#onto-filtrar").onclick = filtrarOntologia;
+  $("#onto-norma").addEventListener("keydown", (e) => { if (e.key === "Enter") filtrarOntologia(); });
+  $("#form-hist").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const h = await api("/api/ontologia/historico?" + new URLSearchParams({ norma_id: $("#h-norma").value, artigo: $("#h-art").value }));
+    $("#hist-saida").innerHTML = h.length ? "<ul>" + h.map((x) => `<li><strong>${esc(x.dispositivo || "dispositivo não identificado")}</strong>: ${esc(x.tipo)} por ${esc(x.norma)} — <em>${esc(x.evidencia)}</em> <span class="ajuda">(${esc(x.metodo)}, confiança ${x.confianca})</span></li>`).join("") + "</ul>"
+      : '<p class="ajuda">Nenhuma alteração registrada (isso <strong>não</strong> garante vigência: confira o texto oficial).</p>';
+  });
+  $("#sparql-ir").onclick = async () => {
+    try {
+      const r = await api("/api/ontologia/sparql", { json: { consulta: $("#sparql").value } });
+      $("#sparql-tab").innerHTML = `<thead><tr>${r.colunas.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
+        r.linhas.map((l) => `<tr>${l.map((v) => `<td>${esc(v)}</td>`).join("")}</tr>`).join("") + "</tbody>";
+    } catch (e) { $("#sparql-tab").innerHTML = `<tr><td class="erro">${esc(e.message)}</td></tr>`; }
+  };
+}
+
+// ---------------------------------------------------------------- avançado: avaliação
+async function carregarAvaliacao() {
+  const r = await api("/api/avaliacao");
+  const f = (v) => (typeof v === "number" ? v.toFixed(3) : esc(v ?? ""));
+  $("#av-tab").innerHTML = r.recuperacao.length ? r.recuperacao.map((x) => `<tr><td>${esc(x.config)}</td><td class="num">${f(x["hit@1"])}</td><td class="num">${f(x["hit@5"])}</td><td class="num">${f(x["mrr@10"])}</td><td class="num">${f(x["ndcg@5"])}</td></tr>`).join("")
+    : '<tr><td colspan="5" class="ajuda">Sem resultados ainda (rode a avaliação).</td></tr>';
+  $("#av-galeria").innerHTML = r.imagens.map((n) => `<figure><img src="/resultados/img/${encodeURIComponent(n)}?t=${Date.now()}" alt="Gráfico ${esc(n)}" loading="lazy"><figcaption class="ajuda">${esc(n)}</figcaption></figure>`).join("");
+}
+function iniciarAvaliacao() {
+  $("#av-atualizar").onclick = carregarAvaliacao;
+  $("#av-rodar").onclick = async () => {
+    const log = $("#av-log"), botao = $("#av-rodar");
+    log.hidden = false; log.textContent = ""; ocupado(botao, true, "Rodando…");
+    try {
+      const r = await fetch("/api/avaliacao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        modelos: $$("#av-modelos input:checked").map((i) => i.value), so_recuperacao: $("#av-rec").checked,
+        pensar: $("#av-pensar").checked, ampliado: $("#av-ampliado").checked }) });
+      const leitor = r.body.getReader(), dec = new TextDecoder();
+      for (;;) { const { value, done } = await leitor.read(); if (done) break; log.textContent += dec.decode(value, { stream: true }); log.scrollTop = log.scrollHeight; }
+    } catch (e) { log.textContent += "\n" + e.message; }
+    ocupado(botao, false); carregarAvaliacao();
+  };
+}
+
+// ---------------------------------------------------------------- avançado: ingestão
+function desenharNormasIndice() {
+  const ns = JSON.parse($("#i-normas").dataset.dados || "[]"), f = $("#i-filtro").value.toLowerCase();
+  const vis = ns.filter((n) => !f || (n.norma_id + " " + n.rotulo).toLowerCase().includes(f));
+  $("#i-normas").innerHTML = vis.slice(0, 400).map((n) => `<tr><td><code>${esc(n.norma_id)}</code></td><td>${esc(n.rotulo)}</td><td class="num">${n.trechos}</td>
+    <td><button type="button" class="pequeno perigo" data-rem="${esc(n.norma_id)}">Remover</button></td></tr>`).join("")
+    + (vis.length > 400 ? `<tr><td colspan="4" class="ajuda">… mais ${vis.length - 400}; filtre para ver.</td></tr>` : "");
+  $$("[data-rem]").forEach((b) => (b.onclick = async () => {
+    if (b.dataset.confirmar !== "1") { b.dataset.confirmar = "1"; b.textContent = "Confirmar?"; return; }
+    try { const r = await api("/api/ingestao/normas/" + encodeURIComponent(b.dataset.rem), { method: "DELETE" }); $("#i-res").innerHTML = md(r.relatorio); }
+    catch (e) { $("#i-res").innerHTML = `<p class="erro">${esc(e.message)}</p>`; }
+    recarregarNormas();
+  }));
+}
+async function recarregarNormas() { const ns = await api("/api/normas"); $("#i-normas").dataset.dados = JSON.stringify(ns); desenharNormasIndice(); }
+async function carregarIngestao() {
+  if (ESTADO.ingCarregada) return;
+  ESTADO.ingCarregada = true;
+  const cad = await api("/api/ingestao/cadastradas");
+  $("#lista-cad").innerHTML = cad.map((c) => `<option value="${esc(c)}">`).join("");
+  if (!$("#i-normas").dataset.dados) recarregarNormas();
+}
+function origemIng() {
+  const o = $("#i-origem").value;
+  $$("[data-origem]").forEach((el) => (el.hidden = !el.dataset.origem.split(" ").includes(o)));
+}
+async function enviarIngestao(acao) {
+  const fd = new FormData();
+  fd.set("acao", acao);
+  for (const el of $$("#form-ing [name]")) if (el.type !== "file") fd.set(el.name, el.value);
+  fd.set("tema", $$("#i-temas input:checked").map((i) => i.value).join(","));
+  const arq = $("#i-arq").files[0];
+  if (arq && $("#i-origem").value === "arquivo") fd.set("arquivo", arq);
+  $("#i-res").innerHTML = '<p class="pensando">Processando…</p>';
+  try {
+    const r = await api("/api/ingestao", { method: "POST", body: fd });
+    $("#i-res").innerHTML = md(r.relatorio) + (r.amostra.length ? `<details><summary>Primeiros trechos</summary><ul>${r.amostra.map((a) => `<li>${esc(a)}</li>`).join("")}</ul></details>` : "");
+    if (acao !== "previa") recarregarNormas();
+  } catch (e) { $("#i-res").innerHTML = `<p class="erro">Não foi possível: ${esc(e.message)}</p>`; }
+}
+function iniciarIngestao() {
+  $("#i-origem").onchange = origemIng; origemIng();
+  $("#i-filtro").oninput = desenharNormasIndice;
+  $("#i-previa").onclick = () => enviarIngestao("previa");
+  $("#form-ing").addEventListener("submit", (e) => { e.preventDefault(); enviarIngestao("ingerir"); });
+  $("#i-recarregar").onclick = async () => { const r = await api("/api/ingestao/recarregar", { method: "POST" }); $("#i-res").innerHTML = md(r.relatorio); recarregarNormas(); };
+  $("#i-cad").onchange = async () => {
+    try {
+      const d = await api("/api/ingestao/cadastradas/" + encodeURIComponent($("#i-cad").value));
+      const mapa = { "i-nid": d.norma_id, "i-tipo": d.tipo, "i-num": d.numero, "i-ano": d.ano, "i-data": d.data, "i-titulo": d.titulo, "i-url": d.url, "i-dd": d.dou_data, "i-dp": d.dou_paginas, "i-da": d.dou_ancora };
+      for (const [id, v] of Object.entries(mapa)) $("#" + id).value = v ?? "";
+      $("#i-origem").value = d.origem; origemIng();
+      $$("#i-temas input").forEach((i) => (i.checked = (d.tema || []).includes(i.value)));
+    } catch (e) {}
+  };
+}
+
+// ---------------------------------------------------------------- início
+document.addEventListener("DOMContentLoaded", () => {
+  iniciarA11y();
+  iniciarAbas($(".abas"), (id) => {
+    if (id === "aba-sobre") api("/api/sobre").then((t) => ($("#sobre").innerHTML = md(t))).catch(() => {});
+    if (id === "aba-avancado" && !ESTADO.avCarregada) { ESTADO.avCarregada = true; carregarAvaliacao().catch(() => {}); }
+  });
+  iniciarAbas($(".subabas"), (id) => {
+    if (id === "sa-onto") carregarOntologia();
+    if (id === "sa-ing") carregarIngestao().catch(() => {});
+    if (id === "sa-aval") carregarAvaliacao().catch(() => {});
+  });
+  iniciarPerguntar(); iniciarDou(); iniciarProcedimentos(); iniciarRag(); iniciarOntologia(); iniciarAvaliacao(); iniciarIngestao();
+  carregarEstado();
+});

@@ -1,0 +1,269 @@
+"""Interface web do CorregIA (substitui o Gradio no branch correicional): FastAPI + uma página HTML/CSS/JS própria,
+sem dependências externas no navegador (funciona sem internet). Leiaute em rem: aumentar a letra reflui a página
+em vez de estourar a tela.
+
+Uso:  python app/web_app.py            -> http://127.0.0.1:7861   (WEB_HOST / WEB_PORTA no .env)
+"""
+from __future__ import annotations
+
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(RAIZ / "app"))
+sys.path.insert(0, str(RAIZ / "src"))
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile  # noqa: E402
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, StreamingResponse  # noqa: E402
+from fastapi.staticfiles import StaticFiles  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
+
+from previdia.config import CFG  # noqa: E402
+
+WEB = RAIZ / "app" / "web"
+app = FastAPI(title="CorregIA", docs_url="/api/docs", redoc_url=None)
+app.mount("/estatico", StaticFiles(directory=WEB), name="estatico")
+_SERVICO = None
+
+
+def srv():
+    """Carrega o serviço (índice, ontologia, modelos) na primeira chamada: a página abre na hora."""
+    global _SERVICO
+    if _SERVICO is None:
+        from servico import Servico
+        _SERVICO = Servico()
+    return _SERVICO
+
+
+def _erro(e: Exception):
+    if isinstance(e, HTTPException):
+        raise e
+    status = 400 if isinstance(e, (ValueError, KeyError)) else 503
+    raise HTTPException(status, f"{type(e).__name__}: {e}") from e
+
+
+# ---------------------------------------------------------------- página
+@app.get("/", response_class=HTMLResponse)
+def pagina():
+    return (WEB / "index.html").read_text(encoding="utf-8")
+
+
+@app.get("/api/estado")
+def estado():
+    return srv().estado()
+
+
+@app.get("/api/sobre", response_class=PlainTextResponse)
+def sobre():
+    return srv().sobre()
+
+
+# ---------------------------------------------------------------- agente e conversas
+class Mensagem(BaseModel):
+    msg: str
+    chat_id: str | None = None
+    modelo: str | None = None
+
+
+@app.post("/api/conversar")
+def conversar(m: Mensagem):
+    try:
+        return srv().conversar(m.msg, m.chat_id, m.modelo)
+    except Exception as e:
+        _erro(e)
+
+
+@app.get("/api/chats")
+def chats():
+    return srv().listar_chats()
+
+
+@app.get("/api/chats/{chat_id}")
+def abrir_chat(chat_id: str):
+    try:
+        return srv().abrir_chat(chat_id)
+    except FileNotFoundError as e:
+        raise HTTPException(404, "conversa não encontrada") from e
+
+
+@app.delete("/api/chats/{chat_id}")
+def excluir_chat(chat_id: str):
+    srv().excluir_chat(chat_id)
+    return {"ok": True}
+
+
+@app.post("/api/chats/{chat_id}/desfazer")
+def desfazer(chat_id: str):
+    try:
+        return srv().desfazer(chat_id)
+    except Exception as e:
+        _erro(e)
+
+
+# ---------------------------------------------------------------- consulta RAG
+class Consulta(BaseModel):
+    pergunta: str
+    modelo: str | None = None
+    k: int = 5
+    temperatura: float = 0.1
+    max_tokens: int = 400
+    estilo: str = "json"
+    modo: str = "hibrido"
+    usar_limiar: bool = True
+    revogadas: bool = False
+
+
+@app.post("/api/consultar")
+def consultar(c: Consulta):
+    try:
+        return srv().consultar(**c.model_dump())
+    except Exception as e:
+        _erro(e)
+
+
+# ---------------------------------------------------------------- DOU, procedimentos, sanções
+@app.get("/api/dou")
+def buscar_dou(termos: str, secao: str = "2", ano: int | None = None, inicio: str = "01/01", fim: str = "31/12",
+               pagina: int = 1):
+    try:
+        return srv().buscar_dou(termos, secao, ano, inicio, fim, pagina)
+    except Exception as e:
+        _erro(e)
+
+
+@app.get("/api/dou/pagina", response_class=PlainTextResponse)
+def ler_dou(data: str, pagina: int, jornal: int, foco: str = ""):
+    try:
+        return srv().ler_dou(data, pagina, jornal, foco)
+    except Exception as e:
+        _erro(e)
+
+
+@app.get("/api/procedimentos")
+def procedimentos():
+    return srv().procedimentos()
+
+
+@app.get("/api/sancoes", response_class=PlainTextResponse)
+def sancoes(cadastro: str, nome: str = "", cnpj: str = ""):
+    try:
+        return srv().sancoes(cadastro, nome, cnpj)
+    except Exception as e:
+        _erro(e)
+
+
+# ---------------------------------------------------------------- ontologia
+@app.get("/api/normas")
+def normas():
+    return srv().normas()
+
+
+@app.get("/api/ontologia/relacoes")
+def relacoes(norma: str = ""):
+    return srv().relacoes(norma)
+
+
+@app.get("/api/ontologia/grafo", response_class=HTMLResponse)
+def grafo(norma: str = ""):
+    return srv().grafo_html(norma)
+
+
+@app.get("/api/ontologia/historico")
+def historico(norma_id: str, artigo: str):
+    return srv().historico(norma_id, artigo)
+
+
+class Sparql(BaseModel):
+    consulta: str
+
+
+@app.post("/api/ontologia/sparql")
+def sparql(q: Sparql):
+    try:
+        return srv().sparql(q.consulta)
+    except Exception as e:
+        _erro(e)
+
+
+# ---------------------------------------------------------------- avaliação
+class Avaliacao(BaseModel):
+    modelos: list[str] = []
+    so_recuperacao: bool = False
+    pensar: bool = False
+    ampliado: bool = False
+
+
+@app.post("/api/avaliacao")
+def avaliar(a: Avaliacao):
+    return StreamingResponse(srv().rodar_avaliacao(a.modelos, a.so_recuperacao, a.pensar, a.ampliado),
+                             media_type="text/plain; charset=utf-8")
+
+
+@app.get("/api/avaliacao")
+def resultados():
+    return {"imagens": srv().imagens_avaliacao(), "recuperacao": srv().tabela_recuperacao()}
+
+
+@app.get("/resultados/img/{nome}")
+def imagem(nome: str):
+    p = (CFG.dir_resultados / "img" / Path(nome).name)
+    if not p.exists() or p.suffix.lower() not in (".png", ".jpg", ".svg"):
+        raise HTTPException(404)
+    return FileResponse(p)
+
+
+# ---------------------------------------------------------------- ingestão
+@app.get("/api/ingestao/cadastradas")
+def cadastradas():
+    return sorted(srv().cadastradas())
+
+
+@app.get("/api/ingestao/cadastradas/{nid}")
+def cadastrada(nid: str):
+    try:
+        return srv().cadastrada(nid)
+    except KeyError as e:
+        raise HTTPException(404, "não cadastrada") from e
+
+
+@app.post("/api/ingestao")
+def ingerir(acao: str = Form("previa"), norma_id: str = Form(""), tipo: str = Form(""), numero: str = Form(""),
+            ano: str = Form(""), titulo: str = Form(""), data: str = Form(""), tema: str = Form(""),
+            origem: str = Form("arquivo"), url: str = Form(""), dou_data: str = Form(""), dou_paginas: str = Form(""),
+            dou_ancora: str = Form(""), arquivo: UploadFile | None = File(None)):
+    campos = {"norma_id": norma_id, "tipo": tipo, "numero": numero, "ano": ano, "titulo": titulo, "data": data,
+              "tema": [t for t in tema.split(",") if t], "origem": origem, "url": url, "dou_data": dou_data,
+              "dou_paginas": dou_paginas, "dou_ancora": dou_ancora}
+    tmp = None
+    try:
+        if arquivo is not None and arquivo.filename:
+            tmp = Path(tempfile.mkdtemp()) / Path(arquivo.filename).name  # nome original: vira o documento_id
+            with tmp.open("wb") as f:
+                shutil.copyfileobj(arquivo.file, f)
+        return srv().ingerir(acao, campos, tmp)
+    except Exception as e:
+        _erro(e)
+    finally:
+        if tmp:
+            shutil.rmtree(tmp.parent, ignore_errors=True)
+
+
+@app.delete("/api/ingestao/normas/{nid}")
+def remover(nid: str):
+    try:
+        return {"relatorio": srv().remover(nid)}
+    except Exception as e:
+        _erro(e)
+
+
+@app.post("/api/ingestao/recarregar")
+def recarregar():
+    return {"relatorio": srv().recarregar()}
+
+
+if __name__ == "__main__":
+    import uvicorn
+    print(f"CorregIA em http://{CFG.web_host}:{CFG.web_porta}")
+    uvicorn.run(app, host=CFG.web_host, port=CFG.web_porta, log_level="warning")

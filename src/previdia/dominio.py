@@ -122,4 +122,8 @@ def procedimentos() -> list[dict]:
              "outros_nomes": [a for a in d["alt"] if not a.isupper()],
              "natureza": NATUREZA.get(d.get("natureza", ""), ""), "base": d.get("base", "")}
             for cid, d in TAXONOMIA_CORREICIONAL.items()
-            if d["classe"] == "Procedimento" and d.get("broader")]
+            if d["classe"] == "Procedimento" and d.get("broader") and cid not in _AGRUPADORES]
+
+
+# nós que só agrupam (têm filhos): não são procedimentos instauráveis
+_AGRUPADORES = {d["broader"] for d in TAXONOMIA_CORREICIONAL.values() if d.get("broader")}
