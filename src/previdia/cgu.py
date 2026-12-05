@@ -31,6 +31,7 @@ COLECOES = {
         ("Manuais da CGU – Correição", "7aa67690-6b69-4a3f-b55d-b76686a0582f", "sistema_correicao"),
         ("Manuais de órgãos externos – Correição", "10e91bc2-a7e3-4b9c-9ddc-af95404dda21", "sistema_correicao"),
         ("Guias Rápidos – Correição", "f8fc4bad-6dfb-4cd8-89b3-f787aec438cb", "sistema_correicao"),
+        ("Estudos Temáticos Correição", "88af407c-0ce8-4e5a-a6a5-a1b86906aebf", "disciplinar_servidor"),
     ],
     "normativos": [
         ("Leis e Medidas Provisórias - Correição", "0df232ed-97d9-48b5-bc15-26ac7525d1cc", "disciplinar_servidor"),
@@ -61,7 +62,7 @@ GRUPOS_PADRAO = ("manuais", "normativos", "entendimentos")
 # dc.type da Base -> tipo canônico do sistema (ontologia.CANON). None = decidir pelo título.
 TIPO_DC = {
     "Manual": "Manual", "Ementário": "Manual", "Coletânea": "Manual", "Cartilha": "Manual",
-    "Estudo Técnico": "Manual", "Procedimento": "Manual", "Relatório": "Guia", "Guia Rápido": "Guia",
+    "Estudo Técnico": "Estudo Técnico", "Procedimento": "Manual", "Relatório": "Guia", "Guia Rápido": "Guia",
     "Memorando de Entendimento": "Guia", "Perguntas e Respostas (FAQ)": "Perguntas e Respostas",
     "Decreto": None, "Lei / Medida Provisória": None, "Código": None, "Instrução Normativa": None,
     "Portaria": None, "Portaria Normativa": "Portaria Normativa", "Resolução": "Resolução",

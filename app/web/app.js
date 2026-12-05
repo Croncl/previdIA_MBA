@@ -143,7 +143,7 @@ async function carregarEstado() {
     $("#rag-k").value = e.k; $("#rag-temp").value = e.temperatura; $("#rag-max").value = e.max_tokens;
     for (const id of ["rag-k", "rag-temp", "rag-max"]) { const i = $("#" + id); $(`#${id}-v`).textContent = i.value; i.oninput = () => { $(`#${id}-v`).textContent = i.value; }; }
     $("#dou-desligado").hidden = e.dou; $("#form-dou").hidden = !e.dou;
-    $("#sancoes-sem-chave").hidden = e.transparencia; $("#form-sancoes").hidden = !e.transparencia;
+    estadoTransparencia(e.transparencia, e.transparencia_chave);
     $("#lista-tipos").innerHTML = e.tipos.map((t) => `<option value="${esc(t)}">`).join("");
     $("#i-temas").innerHTML = e.temas.map((t) => `<label class="checagem"><input type="checkbox" value="${esc(t)}"> ${esc(t.replace(/_/g, " "))}</label>`).join("");
     if (e.erro_indice) mostrarMsgSistema(e.erro_indice);
@@ -304,12 +304,95 @@ async function lerPaginaDou(p, botao) {
 function iniciarDou() {
   $("#dou-ano").value = new Date().getFullYear();
   $("#form-dou").addEventListener("submit", buscarDou);
-  $("#form-sancoes").addEventListener("submit", async (e) => {
+}
+
+// ---------------------------------------------------------------- Portal da Transparência
+function estadoTransparencia(definida, mascarada) {
+  $("#t-sem-chave").hidden = !!definida; $("#t-conteudo").hidden = !definida;
+  $("#cfg-estado").textContent = definida ? `Chave salva neste computador (${mascarada}).` : "Nenhuma chave salva.";
+}
+const soDigitos = (v) => (v || "").replace(/\D/g, "");
+function mesPadrao() { const d = new Date(); d.setMonth(d.getMonth() - 2); return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}`; }
+async function consultaT(consulta, params, destino, botao) {
+  const caixa = $(destino);
+  caixa.innerHTML = '<p class="pensando">Consultando o Portal da Transparência…</p>';
+  ocupado(botao, true, "Consultando…");
+  try {
+    const r = await api("/api/transparencia/" + consulta, { json: { params } });
+    desenharT(r, caixa);
+    return r;
+  } catch (err) { caixa.innerHTML = `<p class="erro">${esc(err.message)}</p>`; }
+  finally { ocupado(botao, false); }
+}
+function desenharT(r, caixa) {
+  if (!r.itens.length) { caixa.innerHTML = `<div class="cartao"><p class="ajuda">Nenhum registro em ${esc(r.rotulo)}.</p></div>`; return; }
+  caixa.innerHTML = `<h3>${esc(r.rotulo)} <span class="etiqueta">${r.itens.length}</span></h3>` + r.itens.map((it, i) => {
+    const idServ = (it.campos.find(([k]) => k.startsWith("id (para")) || [])[1];
+    const linhas = it.campos.filter(([k]) => !k.startsWith("id (para")).map(([k, v]) => `<div class="par"><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("");
+    let bruto = it.bruto; try { bruto = JSON.stringify(JSON.parse(it.bruto), null, 2); } catch (e) {}
+    const idRem = `rem-${Date.now()}-${i}`;
+    return `<article class="cartao registro"><dl class="pares">${linhas}</dl>
+      <div class="acoes">${idServ ? `<button type="button" class="pequeno" data-rem="${esc(idServ)}" data-alvo="${idRem}">Remuneração do mês</button>` : ""}</div>
+      <div class="rem" id="${idRem}"></div>
+      <details><summary>Dados completos (JSON da API)</summary><pre>${esc(bruto)}</pre></details></article>`;
+  }).join("");
+  $$("[data-rem]", caixa).forEach((b) => (b.onclick = () => {
+    const mes = soDigitos($("#ts-mes").value) || mesPadrao();
+    consultaT("remuneracao", { id: b.dataset.rem, mesAno: mes }, "#" + b.dataset.alvo, b);
+  }));
+}
+function iniciarTransparencia() {
+  $("#ts-mes").value = mesPadrao();
+  $("#t-ir-config").onclick = () => $("#aba-config").click();
+  $("#form-serv").addEventListener("submit", (e) => {
     e.preventDefault();
-    const s = $("#s-saida"); s.hidden = false; s.textContent = "Consultando…";
-    try { s.textContent = await api("/api/sancoes?" + new URLSearchParams({ cadastro: $("#s-cad").value, nome: $("#s-nome").value, cnpj: $("#s-cnpj").value })); }
-    catch (err) { s.textContent = err.message; }
+    const p = { nome: $("#ts-nome").value.trim(), cpf: soDigitos($("#ts-cpf").value), orgaoServidorLotacao: $("#ts-orgao").value.trim() };
+    if (!p.nome && !p.cpf) { $("#ts-res").innerHTML = '<p class="erro">Informe o nome ou o CPF.</p>'; return; }
+    consultaT("servidores", p, "#ts-res", e.submitter);
   });
+  const porCpf = (consulta, campo, botao) => {
+    const cpf = soDigitos($("#ts-cpf").value);
+    if (cpf.length !== 11) { $("#ts-res").innerHTML = '<p class="erro">Esta consulta exige o CPF (11 dígitos).</p>'; return; }
+    consultaT(consulta, { [campo]: cpf }, "#ts-res", botao);
+  };
+  $("#ts-viagens").onclick = (e) => porCpf("viagens", "cpf", e.target);
+  $("#ts-cartao").onclick = (e) => porCpf("cartoes", "cpfPortador", e.target);
+  $("#ts-pf").onclick = (e) => porCpf("pessoa_fisica", "cpf", e.target);
+  $("#form-sanc").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const cad = $("#tc-cad").value, doc = soDigitos($("#tc-doc").value), p = { nomeSancionado: $("#tc-nome").value.trim() };
+    if (doc) p[cad === "ceaf" ? "cpfSancionado" : (cad === "cepim" || cad === "leniencia") ? "cnpjSancionado" : "codigoSancionado"] = doc;
+    consultaT(cad, p, "#tc-res", e.submitter);
+  });
+  const cnpj = () => soDigitos($("#te-cnpj").value);
+  $("#form-emp").addEventListener("submit", (e) => { e.preventDefault(); consultaT("pessoa_juridica", { cnpj: cnpj() }, "#te-res", e.submitter); });
+  $("#te-contratos").onclick = (e) => consultaT("contratos", { cpfCnpj: cnpj() }, "#te-res", e.target);
+  $("#te-sancoes").onclick = async (e) => {
+    const c = $("#te-res"); c.innerHTML = "";
+    for (const cad of ["cnep", "ceis"]) {
+      const d = document.createElement("div"); d.id = "te-res-" + cad; c.append(d);
+      await consultaT(cad, { codigoSancionado: cnpj() }, "#te-res-" + cad, e.target);
+    }
+  };
+}
+function iniciarConfig() {
+  const msg = (t, erro) => { $("#cfg-estado").innerHTML = erro ? `<span class="erro">${esc(t)}</span>` : esc(t); };
+  $("#form-chave").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api("/api/config/transparencia", { json: { chave: $("#cfg-chave").value } });
+      $("#cfg-chave").value = ""; estadoTransparencia(r.definida, r.mascarada);
+      msg(`Chave salva neste computador (${r.mascarada}). Testando…`);
+      msg(await api("/api/config/transparencia/testar", { method: "POST" }) + ` · salva (${r.mascarada}).`);
+    } catch (err) { msg(err.message, true); }
+  });
+  $("#cfg-testar").onclick = async () => { msg("Testando…"); try { msg(await api("/api/config/transparencia/testar", { method: "POST" })); } catch (err) { msg(err.message, true); } };
+  $("#cfg-remover").onclick = async () => {
+    const b = $("#cfg-remover");
+    if (b.dataset.confirmar !== "1") { b.dataset.confirmar = "1"; b.textContent = "Confirmar remoção"; return; }
+    b.dataset.confirmar = ""; b.textContent = "Remover";
+    const r = await api("/api/config/transparencia", { json: { chave: "" } }); estadoTransparencia(r.definida, r.mascarada);
+  };
 }
 
 // ---------------------------------------------------------------- procedimentos
@@ -490,11 +573,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (id === "aba-sobre") api("/api/sobre").then((t) => ($("#sobre").innerHTML = md(t))).catch(() => {});
     if (id === "aba-avancado" && !ESTADO.avCarregada) { ESTADO.avCarregada = true; carregarAvaliacao().catch(() => {}); }
   });
-  iniciarAbas($(".subabas"), (id) => {
+  $$(".subabas").forEach((l) => iniciarAbas(l, (id) => {
     if (id === "sa-onto") carregarOntologia();
     if (id === "sa-ing") carregarIngestao().catch(() => {});
     if (id === "sa-aval") carregarAvaliacao().catch(() => {});
-  });
+  }));
+  iniciarTransparencia(); iniciarConfig();
   iniciarPerguntar(); iniciarDou(); iniciarProcedimentos(); iniciarRag(); iniciarOntologia(); iniciarAvaliacao(); iniciarIngestao();
   carregarEstado();
 });

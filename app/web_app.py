@@ -15,7 +15,7 @@ RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "app"))
 sys.path.insert(0, str(RAIZ / "src"))
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile  # noqa: E402
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile  # noqa: E402
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, StreamingResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
@@ -146,10 +146,59 @@ def procedimentos():
     return srv().procedimentos()
 
 
-@app.get("/api/sancoes", response_class=PlainTextResponse)
-def sancoes(cadastro: str, nome: str = "", cnpj: str = ""):
+class ConsultaTransparencia(BaseModel):
+    params: dict = {}
+    pagina: int = 1
+
+
+@app.get("/api/transparencia")
+def consultas_transparencia():
+    return srv().consultas_transparencia()
+
+
+@app.post("/api/transparencia/{consulta}")
+def transparencia(consulta: str, c: ConsultaTransparencia):
+    """POST (não GET): CPF/CNPJ vão no corpo, nunca na URL (que pode parar em log ou histórico)."""
     try:
-        return srv().sancoes(cadastro, nome, cnpj)
+        return srv().transparencia(consulta, c.params, c.pagina)
+    except Exception as e:
+        _erro(e)
+
+
+# ---------------------------------------------------------------- configurações (só da própria máquina)
+def _so_local(request: Request):
+    """Gravar no .env só a partir desta máquina (loopback) ou da rede do Docker (o compose publica a porta só em
+    127.0.0.1 do host). Pedido vindo de outra máquina da rede: recusado."""
+    import ipaddress
+    host = request.client.host if request.client else ""
+    try:
+        ip = ipaddress.ip_address(host)
+        if ip.is_loopback or ip in ipaddress.ip_network("172.16.0.0/12"):  # 172.16/12 = redes do Docker
+            return
+    except ValueError:
+        if host in ("testclient", "localhost"):
+            return
+    raise HTTPException(403, "configuração só pode ser alterada na própria máquina")
+
+
+class Chave(BaseModel):
+    chave: str = ""
+
+
+@app.post("/api/config/transparencia")
+def salvar_chave(c: Chave, request: Request):
+    _so_local(request)
+    try:
+        return srv().salvar_chave_transparencia(c.chave)
+    except Exception as e:
+        _erro(e)
+
+
+@app.post("/api/config/transparencia/testar", response_class=PlainTextResponse)
+def testar_chave(request: Request):
+    _so_local(request)
+    try:
+        return srv().testar_chave_transparencia()
     except Exception as e:
         _erro(e)
 

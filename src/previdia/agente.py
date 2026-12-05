@@ -156,9 +156,9 @@ def criar_ferramentas(buscador, grafo=None, k: int = 4, modelo=None, web: bool |
     from .config import CFG as _CFG
     if _CFG.dou_busca:
         lista += criar_ferramentas_dou()
-    from . import sancoes
-    if sancoes.disponivel():
-        lista.append(criar_ferramenta_sancoes())
+    from . import transparencia
+    if transparencia.disponivel():
+        lista += criar_ferramentas_transparencia()
     if modelo is not None:
         lista.append(criar_skill_resumir_trecho(modelo))
     if web is None:
@@ -198,22 +198,48 @@ def criar_ferramentas_dou():
     return [buscar_dou, ler_pagina_dou]
 
 
-def criar_ferramenta_sancoes():
+def criar_ferramentas_transparencia():
+    """Portal da Transparência. O CPF digitado no chat é mascarado antes de chegar ao modelo: as ferramentas buscam
+    por nome, CNPJ ou id (a busca por CPF fica na aba Transparência, direto na API oficial)."""
     from langchain_core.tools import tool
 
-    from . import sancoes
+    from . import transparencia as T
 
-    @tool
-    def consultar_sancoes(cadastro: str, nome: str = "", cnpj: str = "") -> str:
-        """Cadastros de sanções do Portal da Transparência: cadastro='ceaf' (expulsões de servidores federais:
-        demissão, cassação, destituição), 'ceis' (empresas inidôneas/suspensas) ou 'cnep' (empresas punidas pela
-        Lei 12.846, resultado de PAR). Busque por nome (servidor/empresa) ou CNPJ; nunca por CPF."""
+    def _rodar(nome, **params):
         try:
-            return sancoes.formatar(cadastro, sancoes.consultar(cadastro, nome, cnpj))
+            return T.formatar(nome, T.consultar(nome, **params))
         except Exception as e:
             return f"Consulta indisponível: {e}"
 
-    return consultar_sancoes
+    @tool
+    def consultar_sancoes(cadastro: str, nome: str = "", cnpj: str = "") -> str:
+        """Cadastros de sanções do Portal da Transparência: 'ceaf' (expulsões de servidores federais: demissão,
+        cassação, destituição — com portaria, processo e página do DOU), 'ceis' (empresas inidôneas/suspensas),
+        'cnep' (empresas punidas pela Lei 12.846, resultado de PAR), 'cepim' (entidades impedidas) ou 'leniencia'
+        (acordos de leniência). Busque por nome ou CNPJ."""
+        cadastro = (cadastro or "").lower().strip()
+        if cadastro not in T.SANCOES:
+            return f"cadastro inválido: use {', '.join(T.SANCOES)}"
+        p = {"nomeSancionado": nome}
+        if cnpj:
+            p["cnpjSancionado" if cadastro in ("cepim", "leniencia") else "codigoSancionado"] = cnpj
+        return _rodar(cadastro, **p)
+
+    @tool
+    def consultar_servidor(nome: str, orgao_lotacao: str = "") -> str:
+        """Servidores do Poder Executivo Federal por NOME (vínculo, cargo, função, lotação, exercício, situação,
+        afastamento, datas de ingresso). orgao_lotacao = código SIAPE do órgão (opcional). Devolve o id usado em
+        remuneracao_servidor."""
+        return _rodar("servidores", nome=nome, orgaoServidorLotacao=orgao_lotacao)
+
+    @tool
+    def remuneracao_servidor(id_servidor: str, mes_ano: str) -> str:
+        """Remuneração de um servidor num mês (bruta, gratificação natalina, férias, eventuais, verbas
+        indenizatórias, jetons, deduções, total). id_servidor = id devolvido por consultar_servidor;
+        mes_ano = 'AAAAMM' (ex.: '202503')."""
+        return _rodar("remuneracao", id=id_servidor, mesAno=mes_ano)
+
+    return [consultar_sancoes, consultar_servidor, remuneracao_servidor]
 
 
 def criar_skill_resumir_trecho(modelo):

@@ -26,7 +26,9 @@
     <button role="tab" id="aba-perguntar" aria-controls="p-perguntar" aria-selected="true">Perguntar</button>
     <button role="tab" id="aba-dou" aria-controls="p-dou" aria-selected="false" tabindex="-1">Diário Oficial</button>
     <button role="tab" id="aba-proc" aria-controls="p-proc" aria-selected="false" tabindex="-1">Procedimentos</button>
+    <button role="tab" id="aba-transp" aria-controls="p-transp" aria-selected="false" tabindex="-1">Transparência</button>
     <button role="tab" id="aba-avancado" aria-controls="p-avancado" aria-selected="false" tabindex="-1">Avançado</button>
+    <button role="tab" id="aba-config" aria-controls="p-config" aria-selected="false" tabindex="-1">Configurações</button>
     <button role="tab" id="aba-sobre" aria-controls="p-sobre" aria-selected="false" tabindex="-1">Sobre</button>
   </nav>
   <div class="ferramentas">
@@ -107,21 +109,6 @@
       </form>
       <div id="dou-resultados" class="cartao" hidden aria-live="polite"></div>
 
-      <section class="cartao" id="sancoes">
-        <h2>Cadastros de sanções (Portal da Transparência)</h2>
-        <p class="ajuda">CEAF: expulsões de servidores federais · CEIS: empresas inidôneas/suspensas · CNEP: empresas
-          punidas pela Lei 12.846 (resultado de PAR). Busca por nome ou CNPJ, nunca por CPF.</p>
-        <div id="sancoes-sem-chave" class="aviso" hidden>Defina <code>TRANSPARENCIA_API_KEY</code> no .env (chave gratuita em
-          portaldatransparencia.gov.br/api-de-dados/cadastrar-email) e reinicie.</div>
-        <form id="form-sancoes" class="linha">
-          <div class="campo curto"><label for="s-cad">Cadastro</label>
-            <select id="s-cad"><option value="ceaf">CEAF</option><option value="cnep">CNEP</option><option value="ceis">CEIS</option></select></div>
-          <div class="campo"><label for="s-nome">Nome</label><input id="s-nome"></div>
-          <div class="campo curto"><label for="s-cnpj">CNPJ</label><input id="s-cnpj"></div>
-          <div class="campo curto"><button class="primario" type="submit">Consultar</button></div>
-        </form>
-        <pre id="s-saida" hidden></pre>
-      </section>
     </div>
   </section>
 
@@ -257,6 +244,99 @@
           <div class="campo curto"><button id="i-recarregar" type="button">Recarregar do disco</button></div></div>
         <div class="tabela"><table><thead><tr><th>norma_id</th><th>Documento</th><th class="num">Trechos</th><th><span class="oculto-leitor">Ação</span></th></tr></thead>
           <tbody id="i-normas"></tbody></table></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ============================================================ TRANSPARÊNCIA -->
+  <section class="painel" id="p-transp" role="tabpanel" aria-labelledby="aba-transp" hidden>
+    <div class="limite">
+      <div class="cabecalho-painel"><h2>Portal da Transparência</h2>
+        <p class="ajuda">Consulta direta à API oficial da CGU: servidores, remuneração, viagens, cartão corporativo,
+          empresas, contratos e cadastros de sanções. CPF e CNPJ digitados aqui vão só para a API oficial — não passam
+          pelo modelo de IA e não são gravados. <strong>Use apenas para a finalidade da apuração (LGPD).</strong></p></div>
+      <div id="t-sem-chave" class="aviso" hidden>Cadastre sua chave da API em <button type="button" class="pequeno" id="t-ir-config">Configurações</button> para usar esta aba.</div>
+      <div id="t-conteudo">
+        <div class="subabas" role="tablist" aria-label="Consultas do Portal da Transparência">
+          <button role="tab" id="ta-serv" aria-controls="t-serv" aria-selected="true">Servidor</button>
+          <button role="tab" id="ta-sanc" aria-controls="t-sanc" aria-selected="false" tabindex="-1">Sanções</button>
+          <button role="tab" id="ta-emp" aria-controls="t-emp" aria-selected="false" tabindex="-1">Empresa</button>
+        </div>
+        <section id="t-serv" role="tabpanel" aria-labelledby="ta-serv">
+          <form class="cartao" id="form-serv">
+            <div class="linha">
+              <div class="campo" style="flex:2 1 16rem"><label for="ts-nome">Nome</label><input id="ts-nome" autocomplete="off"></div>
+              <div class="campo"><label for="ts-cpf">CPF</label><input id="ts-cpf" inputmode="numeric" autocomplete="off" placeholder="só números"></div>
+              <div class="campo"><label for="ts-orgao">Órgão de lotação <span class="ajuda">(código SIAPE, opcional)</span></label><input id="ts-orgao"></div>
+              <div class="campo curto"><label for="ts-mes">Mês da remuneração</label><input id="ts-mes" placeholder="AAAAMM" inputmode="numeric"></div>
+            </div>
+            <div class="acoes"><button class="primario" type="submit">Buscar servidor</button>
+              <button type="button" id="ts-viagens">Viagens (por CPF)</button>
+              <button type="button" id="ts-cartao">Cartão corporativo (por CPF)</button>
+              <button type="button" id="ts-pf">Pessoa física (por CPF)</button></div>
+          </form>
+          <div id="ts-res" aria-live="polite"></div>
+        </section>
+        <section id="t-sanc" role="tabpanel" aria-labelledby="ta-sanc" hidden>
+          <form class="cartao" id="form-sanc">
+            <div class="linha">
+              <div class="campo"><label for="tc-cad">Cadastro</label><select id="tc-cad">
+                <option value="ceaf">CEAF — expulsões de servidores</option><option value="cnep">CNEP — empresas punidas (PAR)</option>
+                <option value="ceis">CEIS — inidôneas/suspensas</option><option value="cepim">CEPIM — entidades impedidas</option>
+                <option value="leniencia">Acordos de leniência</option></select></div>
+              <div class="campo" style="flex:2 1 14rem"><label for="tc-nome">Nome</label><input id="tc-nome" autocomplete="off"></div>
+              <div class="campo"><label for="tc-doc">CPF/CNPJ</label><input id="tc-doc" inputmode="numeric" autocomplete="off"></div>
+              <div class="campo curto"><button class="primario" type="submit">Consultar</button></div>
+            </div>
+          </form>
+          <div id="tc-res" aria-live="polite"></div>
+        </section>
+        <section id="t-emp" role="tabpanel" aria-labelledby="ta-emp" hidden>
+          <form class="cartao" id="form-emp">
+            <div class="linha">
+              <div class="campo"><label for="te-cnpj">CNPJ</label><input id="te-cnpj" inputmode="numeric" autocomplete="off"></div>
+              <div class="campo curto"><button class="primario" type="submit">Dados da empresa</button></div>
+              <div class="campo curto"><button type="button" id="te-contratos">Contratos</button></div>
+              <div class="campo curto"><button type="button" id="te-sancoes">Sanções (CEIS/CNEP)</button></div>
+            </div>
+          </form>
+          <div id="te-res" aria-live="polite"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================ CONFIGURAÇÕES -->
+  <section class="painel" id="p-config" role="tabpanel" aria-labelledby="aba-config" hidden>
+    <div class="limite">
+      <div class="cabecalho-painel"><h2>Configurações</h2>
+        <p class="ajuda">Ficam no arquivo <code>.env</code> desta máquina (fora do Git). Nada é enviado a terceiros.</p></div>
+      <section class="cartao" aria-labelledby="t-cfg-transp">
+        <h3 id="t-cfg-transp">Chave da API do Portal da Transparência</h3>
+        <ol class="passos">
+          <li>Acesse <strong>portaldatransparencia.gov.br/api-de-dados/cadastrar-email</strong> (abra no navegador).</li>
+          <li>Entre com o <strong>gov.br</strong>: conta nível <strong>prata ou ouro</strong> (banco credenciado ou certificado
+            digital) <em>ou</em> CPF e senha com a <strong>verificação em duas etapas</strong> ativada.</li>
+          <li>A chave (token) chega no <strong>e-mail cadastrado no gov.br</strong>. Copie e cole abaixo.</li>
+        </ol>
+        <p class="ajuda">Limites da API: 400 requisições por minuto (700 entre 0h e 6h); algumas consultas restritas,
+          180 por minuto. A chave é pessoal: cada usuário usa a sua.</p>
+        <form id="form-chave" class="linha">
+          <div class="campo" style="flex:3 1 18rem"><label for="cfg-chave">Chave</label>
+            <input id="cfg-chave" type="password" autocomplete="off" spellcheck="false" placeholder="cole a chave recebida por e-mail"></div>
+          <div class="campo curto"><button class="primario" type="submit">Salvar</button></div>
+          <div class="campo curto"><button type="button" id="cfg-testar">Testar</button></div>
+          <div class="campo curto"><button type="button" class="perigo" id="cfg-remover">Remover</button></div>
+        </form>
+        <p id="cfg-estado" class="ajuda" role="status"></p>
+      </section>
+      <section class="cartao" aria-labelledby="t-cfg-outros">
+        <h3 id="t-cfg-outros">Outras opções (editar o .env e reiniciar)</h3>
+        <ul class="ajuda">
+          <li><code>DOU_BUSCA=false</code> desliga a busca no Diário Oficial (os termos saem da máquina).</li>
+          <li><code>LLM_MODEL</code>: modelo padrão do Ollama · <code>OCR_PDF=false</code> desliga o OCR de PDF escaneado.</li>
+          <li><code>WEB_PORTA</code>: porta da interface (padrão 7861).</li>
+        </ul>
       </section>
     </div>
   </section>

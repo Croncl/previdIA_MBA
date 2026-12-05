@@ -42,6 +42,17 @@ class DOUDesligado(RuntimeError):
     pass
 
 
+INTERVALO_MIN = 1.5  # s entre consultas ao sistema da Imprensa Nacional (não há limite publicado: gentileza)
+_ULTIMA = [0.0]
+
+
+def _respeitar_intervalo():
+    falta = INTERVALO_MIN - (time.monotonic() - _ULTIMA[0])
+    if falta > 0:
+        time.sleep(falta)
+    _ULTIMA[0] = time.monotonic()
+
+
 @dataclass
 class Publicacao:
     secao: str
@@ -101,6 +112,7 @@ def buscar(termos: str, secao: str = "todas", ano: int | None = None, inicio: st
 
     s = sessao or sessao_http()
     s.headers["User-Agent"] = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0"
+    _respeitar_intervalo()
     s.get(f"{PESQUISA}/core/start.action", timeout=CFG.download_timeout).raise_for_status()  # abre a sessão
     j = JORNAIS[secao]
     dados = {"edicao.txtPesquisa": termos, "edicao.jornal_hidden": j, "edicao.jornal": j,
@@ -129,7 +141,6 @@ def buscar_anos(termos: str, anos: list[int], secao: str = "todas", max_por_ano:
         r = buscar(termos, secao, a, sessao=s)
         r["publicacoes"] = r["publicacoes"][:max_por_ano]
         saida.append(r)
-        time.sleep(0.5)
     return saida
 
 
@@ -142,6 +153,7 @@ def ler_pagina(data: str, pagina: int, jornal: int, foco: str = "", janela: int 
 
     if not CFG.dou_busca:
         raise DOUDesligado("Busca no DOU desligada (DOU_BUSCA=false no .env).")
+    _respeitar_intervalo()
     pdf = _pdf_pagina_dou(data, int(pagina), int(jornal))
     with fitz.open(stream=pdf, filetype="pdf") as doc:
         texto = "\n".join(p.get_text("text") for p in doc)

@@ -71,7 +71,7 @@ class Config:
     # Branch correicional: lei/decreto/IN/portaria normativa no topo; entendimentos (nota técnica, parecer,
     # enunciado, formulação, jurisprudência) logo abaixo; manuais e guias como apoio.
     pesos_tipo_txt: str = field(default_factory=lambda: _env(
-        "RAG_PESOS_TIPO", "Instrução Normativa=0.9;Portaria Normativa=0.9;Resolução=0.9;Parecer=0.85;Enunciado=0.85;Súmula Vinculante=0.9;Súmula=0.8;Tema=0.85;Portaria=0.8;Portaria Conjunta=0.8;Orientação Normativa=0.8;Nota Técnica=0.75;Formulação=0.7;Decisão Judicial=0.7;Acórdão=0.7;Ofício-Circular=0.6;Memorando-Circular=0.6;Despacho=0.6;Guia=0.55;Perguntas e Respostas=0.55;Manual=0.6;Ementário=0.6;Cartilha=0.5"))
+        "RAG_PESOS_TIPO", "Instrução Normativa=0.9;Portaria Normativa=0.9;Resolução=0.9;Parecer=0.85;Enunciado=0.85;Súmula Vinculante=0.9;Súmula=0.8;Tema=0.85;Portaria=0.8;Portaria Conjunta=0.8;Orientação Normativa=0.8;Nota Técnica=0.75;Formulação=0.7;Decisão Judicial=0.7;Acórdão=0.7;Ofício-Circular=0.6;Memorando-Circular=0.6;Despacho=0.6;Guia=0.55;Perguntas e Respostas=0.55;Manual=0.6;Estudo Técnico=0.6;Ementário=0.6;Cartilha=0.5"))
     # diversidade no top-k (0 = sem limite): partes do mesmo artigo (D-32) e trechos da mesma norma (D-27)
     max_por_artigo: int = field(default_factory=lambda: int(_env("RAG_MAX_POR_ARTIGO", "1")))
     max_por_norma: int = field(default_factory=lambda: int(_env("RAG_MAX_POR_NORMA", "0")))

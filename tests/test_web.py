@@ -44,3 +44,13 @@ def test_conversar_sem_mensagem_nao_quebra(cliente):
 
 def test_imagem_nao_sai_da_pasta(cliente):
     assert cliente.get("/resultados/img/..%2F..%2F.env").status_code == 404
+
+
+def test_config_so_da_propria_maquina(cliente, monkeypatch):
+    from previdia import transparencia
+    gravadas = []
+    monkeypatch.setattr(transparencia, "salvar_chave", lambda v, env=None: gravadas.append(v))
+    r = cliente.post("/api/config/transparencia", json={"chave": "abc123def456"})
+    assert r.status_code == 200 and gravadas == ["abc123def456"]     # TestClient = máquina local
+    externo = TestClient(web_app.app, client=("192.168.0.50", 5000))
+    assert externo.post("/api/config/transparencia", json={"chave": "x" * 12}).status_code == 403

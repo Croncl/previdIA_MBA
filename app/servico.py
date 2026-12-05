@@ -16,7 +16,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ / "src"))
 
-from previdia import chats, corpus, dominio, dou, ingestao, ontologia, pipeline, sancoes  # noqa: E402
+from previdia import chats, corpus, dominio, dou, ingestao, ontologia, pipeline, transparencia  # noqa: E402
 from previdia.config import CFG  # noqa: E402
 from previdia.llm import LLMLocal  # noqa: E402
 
@@ -24,14 +24,16 @@ NOMES_FERRAMENTAS = {
     "consultar_normas": "busca na legislação e entendimentos", "historico_artigo": "histórico do artigo",
     "relacoes_norma": "relações entre normas (ontologia)", "quadro_procedimentos": "quadro dos procedimentos",
     "buscar_dou": "busca no Diário Oficial", "ler_pagina_dou": "leitura de página do DOU",
-    "consultar_sancoes": "cadastros de sanções (Portal da Transparência)", "resumir_trecho": "resumo de trecho",
+    "consultar_sancoes": "cadastros de sanções (Portal da Transparência)",
+    "consultar_servidor": "servidores (Portal da Transparência)",
+    "remuneracao_servidor": "remuneração de servidor (Portal da Transparência)", "resumir_trecho": "resumo de trecho",
     "resumir_conversa": "resumo da conversa", "buscar_web": "busca na web", "buscar_url": "leitura de página",
 }
 # normas (hierarquia) e fontes interpretativas — ver docs/ONTOLOGIA.md
 TIPOS = ["Lei", "Lei Complementar", "Decreto", "Decreto-Lei", "Medida Provisória", "Instrução Normativa",
          "Portaria Normativa", "Portaria", "Portaria Conjunta", "Orientação Normativa", "Resolução", "Nota Técnica",
          "Parecer", "Formulação", "Enunciado", "Súmula Vinculante", "Súmula", "Decisão Judicial", "Acórdão",
-         "Ofício-Circular", "Memorando-Circular", "Despacho", "Manual", "Guia", "Perguntas e Respostas"]
+         "Ofício-Circular", "Memorando-Circular", "Despacho", "Manual", "Estudo Técnico", "Guia", "Perguntas e Respostas"]
 ORIGENS = ["arquivo", "url", "navegador", "dou"]
 
 
@@ -60,7 +62,8 @@ class Servico:
         return {"online": self.online, "modelos": self.modelos,
                 "modelo_padrao": CFG.llm_modelo if CFG.llm_modelo in self.modelos else self.modelos[0],
                 "trechos": self.rag.buscador.indice.ntotal if self.rag else 0, "erro_indice": self.erro_indice,
-                "dou": CFG.dou_busca, "transparencia": sancoes.disponivel(), "web": CFG.web_liberada,
+                "dou": CFG.dou_busca, "transparencia": transparencia.disponivel(),
+                "transparencia_chave": transparencia.chave_mascarada(), "web": CFG.web_liberada,
                 "sigilo": CFG.sigilo, "llm_url": CFG.llm_url, "dir_dados": str(CFG.dir_dados.name),
                 "embeddings": self.rag.buscador.cod.nome if self.rag else "", "k": CFG.k,
                 "temperatura": CFG.llm_temperatura, "max_tokens": CFG.llm_max_tokens, "tipos": TIPOS,
@@ -186,8 +189,22 @@ class Servico:
         return dominio.procedimentos()
 
     @staticmethod
-    def sancoes(cadastro: str, nome: str = "", cnpj: str = "") -> str:
-        return sancoes.formatar(cadastro, sancoes.consultar(cadastro, nome, cnpj))
+    def transparencia(consulta: str, params: dict, pagina: int = 1) -> dict:
+        """Consulta direta à API oficial (CPF permitido aqui: não passa pelo modelo de IA e não é gravado)."""
+        return transparencia.para_json(consulta, transparencia.consultar(consulta, pagina, **params))
+
+    @staticmethod
+    def consultas_transparencia() -> dict:
+        return {k: {"rotulo": v["rotulo"], "params": v["params"]} for k, v in transparencia.CONSULTAS.items()}
+
+    @staticmethod
+    def salvar_chave_transparencia(valor: str) -> dict:
+        transparencia.salvar_chave(valor)
+        return {"definida": transparencia.disponivel(), "mascarada": transparencia.chave_mascarada()}
+
+    @staticmethod
+    def testar_chave_transparencia() -> str:
+        return transparencia.testar_chave()
 
     # ------------------------------------------------------------ ontologia
     def normas(self) -> list[dict]:

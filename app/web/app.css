@@ -332,3 +332,13 @@ dialog h2 { margin-top: 0; }
 .muito-estreito .composicao { padding: .5rem; }
 .chat, .mensagens, .lateral { min-width: 0; }
 .vazio, .aviso, .msg, .trecho { overflow-wrap: anywhere; }
+
+/* ================================================================ transparência e configurações */
+.pares { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .55rem 1rem; margin: 0 0 .5rem; }
+.par { min-width: 0; }
+.par dt { font-size: .74rem; text-transform: uppercase; letter-spacing: .04em; color: var(--texto-suave); font-weight: 700; }
+.par dd { margin: 0; overflow-wrap: anywhere; }
+.registro .rem:not(:empty) { margin-top: .75rem; }
+.registro .rem .cartao { box-shadow: none; background: var(--superficie-2); }
+.passos { padding-left: 1.25rem; }
+.passos li { margin: .3rem 0; }
