@@ -24,4 +24,4 @@ if __name__ == "__main__":
     print(f"\n{len(ok)} documento(s) prontos; {len(faltam)} norma(s) sem arquivo: {sorted(faltam) or '-'}")
     for f in fontes:
         if f.norma_id in faltam:
-            print(f"  {f.norma_id}: {f.obs or 'download falhou'} -> salve em data/normativos/{f.norma_id}/originais/")
+            print(f"  {f.norma_id}: {f.obs or 'download falhou'} -> salve em {corpus.CFG.dir_normativos / f.norma_id / 'originais'}/")

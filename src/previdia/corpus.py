@@ -347,16 +347,35 @@ def extrair_html(caminho: Path) -> tuple[list[dict], dict]:
 def extrair_pdf(caminho: Path) -> tuple[list[dict], dict]:
     import fitz  # PyMuPDF
 
-    paginas, vazias = [], 0
+    paginas, vazias, ocr = [], 0, 0
+    tessdata = _tessdata()
     with fitz.open(caminho) as doc:
         for i, pag in enumerate(doc, 1):
             t = pag.get_text("text")
+            if not t.strip() and tessdata:  # página escaneada: OCR em português (Tesseract local, nada sai da máquina)
+                try:
+                    t = pag.get_textpage_ocr(language="por", dpi=300, full=True, tessdata=tessdata).extractText()
+                    ocr += bool(t.strip())
+                except Exception:  # Tesseract sem o idioma, PDF protegido...: segue sem texto
+                    t = ""
             vazias += not t.strip()
             paginas.append({"pagina": i, "texto": t})
-    meta = {"metodo": "pdf-pymupdf", "paginas_sem_texto": vazias}
+    meta = {"metodo": "pdf-pymupdf" + ("+ocr" if ocr else ""), "paginas_sem_texto": vazias, "paginas_ocr": ocr}
     if paginas and vazias / len(paginas) > 0.5:
-        meta["alerta"] = "PDF provavelmente escaneado: rode OCR (ocrmypdf) antes da ingestão"
+        meta["alerta"] = ("PDF provavelmente escaneado: instale o Tesseract com o idioma português "
+                          "(tesseract-ocr-por) ou rode ocrmypdf antes da ingestão")
     return paginas, meta
+
+
+def _tessdata() -> str | None:
+    """Pasta tessdata com o português (por.traineddata), ou None (sem OCR). OCR_PDF=false desliga."""
+    import os
+    if os.getenv("OCR_PDF", "true").lower() == "false":
+        return None
+    candidatos = [os.getenv("TESSDATA_PREFIX", "")] + sorted(
+        str(p) for p in Path("/usr/share").glob("tesseract-ocr/*/tessdata")) + ["/usr/share/tessdata",
+                                                                                "/usr/local/share/tessdata"]
+    return next((c for c in candidatos if c and (Path(c) / "por.traineddata").exists()), None)
 
 
 def extrair_docx(caminho: Path) -> tuple[list[dict], dict]:

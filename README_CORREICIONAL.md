@@ -23,7 +23,7 @@ Os dados deste branch ficam em `data_corr/`, `index_corr/` e `results_corr/` (o 
 
 | Camada | Origem | Onde |
 |---|---|---|
-| Núcleo que prevalece: Lei 8.112, Lei 9.784, Código Penal (crimes contra a administração pública), Lei 8.429, Lei 12.846 + Dec 11.129 (PAR), Dec 11.123 (SisCor), Dec 1.171, Lei 12.813, Dec 10.571, LINDB; Lei 8.213, Dec 3.048, IN 128 | Planalto (texto compilado, com as notas de alteração) e Portal IN | `data_corr/fontes.toml` (curado) |
+| Núcleo que prevalece: Lei 8.112, Lei 9.784, Código Penal (crimes contra a administração pública), Lei 8.429, Lei 12.846 + Dec 11.129 (PAR), Dec 5.480 (SisCor), Dec 11.123 (delegação de competência disciplinar), Dec 1.171, Lei 12.813, Dec 10.571, LINDB; Lei 8.213, Dec 3.048, IN 128 | Planalto (texto compilado, com as notas de alteração) e Portal IN | `data_corr/fontes.toml` (curado) |
 | Manuais e guias da CGU e de órgãos externos; INs, portarias normativas (ex.: Portaria Normativa CGU 27/2022), decretos e leis de correição e de combate à corrupção; notas técnicas CGU, pareceres AGU, formulações DASP | Base de Conhecimento da CGU (API pública, domínio público) | `data_corr/fontes_cgu.toml` (gerado por `scripts/baixar_cgu.py`) |
 | Jurisprudência (627 decisões STF/STJ) | Base de Conhecimento da CGU | opcional: `--grupos manuais,normativos,entendimentos,jurisprudencia` |
 | Documentos internos (ofícios, notas técnicas da corregedoria, orientações locais) | você | aba **Avançado › Ingestão** (ficam só na máquina, fora do Git) |
