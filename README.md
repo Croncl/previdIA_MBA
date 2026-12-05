@@ -174,6 +174,11 @@ Gabarito em `data_corr/gabarito/perguntas.jsonl`: 26 perguntas respondíveis (Le
 Lei 9.784, Lei 8.429), cada artigo e palavra-chave conferido no texto do acervo, e 4 fora do escopo (o assistente
 deve se abster). `python scripts/avaliar.py --so-recuperacao` (rápido) ou pela aba **Avançado › Avaliação**.
 
+Resultado em 05/12/2026 com `qwen3.5:4b` (índice de 36 mil trechos, reordenação ligada): **resposta correta 93 %,
+abstenção fora do escopo 100 %, citação da fonte certa 92 %**, 9,9 s de mediana — aprovado nas metas (80/80/85 %).
+Recuperação: acerto no 1º lugar 0,69, entre os 5 primeiros 0,77, MRR 0,72. Pendentes: c13 (cita o art. 181 em vez do
+167) e c19 (corrupção passiva respondida com um parecer).
+
 ## Registros do projeto
 * [docs/DIARIO.md](docs/DIARIO.md): erros encontrados e correções (branch a partir de M23).
 * [docs/DECISOES.md](docs/DECISOES.md): decisões e alternativas descartadas (branch a partir de D-52).
