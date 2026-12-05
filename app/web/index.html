@@ -32,6 +32,10 @@
     <button role="tab" id="aba-sobre" aria-controls="p-sobre" aria-selected="false" tabindex="-1">Sobre</button>
   </nav>
   <div class="ferramentas">
+    <div class="pedido-barra" id="pedido-barra" role="status" hidden>
+      <span class="pontos" aria-hidden="true"><i></i><i></i><i></i></span><span id="pedido-texto"></span>
+      <button type="button" class="pequeno perigo" id="pedido-cancelar">Cancelar</button>
+    </div>
     <div class="status" id="status" role="status"><span class="ponto" aria-hidden="true"></span><span id="status-texto">carregando…</span></div>
     <div class="grupo-a11y" role="group" aria-label="Tamanho do texto e contraste">
       <button id="a-menos" title="Diminuir o texto (Alt+Shift+−)" aria-label="Diminuir o texto">A−</button>
@@ -325,6 +329,7 @@
           <strong>qwen3.5:4b</strong> (leve e rápido; cerca de 3 GB). Para respostas mais elaboradas, ao custo de mais
           memória e tempo: <strong>gemma4:12b</strong> ou <strong>qwen3.5:9b</strong>. Para comparar modelos numa consulta isolada,
           use Avançado › Consulta (RAG).</p>
+        <div id="cfg-outros-modelos"></div>
         <div id="cfg-modelos" class="lista-modelos" role="radiogroup" aria-label="Modelos disponíveis"></div>
         <div class="acoes" style="margin-top:.75rem"><button class="primario" type="button" id="cfg-usar-modelo">Usar o modelo selecionado</button>
           <span id="cfg-modelo-estado" class="ajuda" role="status"></span></div>
@@ -384,6 +389,7 @@
     <span class="espaco"></span><button class="primario" id="a-fechar" type="button">Fechar</button></div>
 </dialog>
 
+<div class="avisos" id="avisos" aria-live="polite" aria-relevant="additions"></div>
 <script src="/estatico/app.js"></script>
 </body>
 </html>

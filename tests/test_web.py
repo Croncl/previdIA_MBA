@@ -69,3 +69,18 @@ def test_modelo_so_com_ferramentas_e_so_da_propria_maquina(cliente, monkeypatch)
     assert externo.post("/api/config/modelo", json={"modelo": "gemma4:12b"}).status_code == 403
     r = cliente.post("/api/config/modelo", json={"modelo": "gemma4:12b"})
     assert r.status_code == 200 and r.json()["atual"] == "gemma4:12b" and gravados == [("LLM_MODEL", "gemma4:12b")]
+
+
+def test_um_pedido_por_vez_e_cancelamento(cliente):
+    s = web_app.srv()
+    with s.pedido("pedido-1", "resposta à pergunta") as p:
+        r = cliente.post("/api/conversar", json={"msg": "outra pergunta"}, headers={"X-Pedido": "pedido-2"})
+        if s.rag and s.online:   # sem índice/Ollama a recusa vem antes, por outro motivo
+            assert r.status_code == 409 and "Já há um pedido em andamento" in r.json()["detail"]
+        assert cliente.get("/api/pedido").json()["rotulo"] == "resposta à pergunta"
+        assert cliente.post("/api/pedido/outro-id/cancelar").json()["cancelado"] is False
+        c = cliente.post("/api/pedido/pedido-1/cancelar").json()
+        assert c["cancelado"] is True and p["cancelado"] is True
+        with s.pedido("pedido-3", "consulta"):   # pedido cancelado não bloqueia o próximo
+            pass
+    assert cliente.get("/api/pedido").json() is None

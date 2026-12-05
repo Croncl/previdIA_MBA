@@ -7,9 +7,11 @@ const ESTADO = { info: null, chatId: null, normasCarregadas: false, avCarregada:
 // ---------------------------------------------------------------- utilitários
 async function api(url, opcoes = {}) {
   const o = { ...opcoes };
+  o.headers = { ...(o.headers || {}) };
+  if (o.pid) { o.headers["X-Pedido"] = o.pid; delete o.pid; }
   if (o.json !== undefined) {
     o.method = o.method || "POST";
-    o.headers = { "Content-Type": "application/json" };
+    o.headers["Content-Type"] = "application/json";
     o.body = JSON.stringify(o.json);
     delete o.json;
   }
@@ -54,6 +56,72 @@ function ocupado(botao, sim, texto) {
   if (!botao) return;
   if (sim) { botao.dataset.rotulo = botao.textContent; botao.textContent = texto || "Aguarde…"; botao.disabled = true; }
   else { botao.textContent = botao.dataset.rotulo || botao.textContent; botao.disabled = false; }
+}
+
+// ---------------------------------------------------------------- avisos (toasts)
+function aviso(texto, tipo = "info", opcoes = {}) {
+  const caixa = $("#avisos");
+  const el = document.createElement("div");
+  el.className = `aviso-flutuante ${tipo}`;
+  el.setAttribute("role", tipo === "erro" || tipo === "alerta" ? "alert" : "status");
+  el.innerHTML = `<span class="aviso-texto">${esc(texto)}</span>` +
+    (opcoes.acao ? `<button type="button" class="pequeno">${esc(opcoes.acao)}</button>` : "") +
+    `<button type="button" class="pequeno fantasma fechar" aria-label="Fechar aviso">✕</button>`;
+  if (opcoes.acao) el.querySelector("button").onclick = () => { opcoes.aoClicar(); el.remove(); };
+  el.querySelector(".fechar").onclick = () => el.remove();
+  caixa.append(el);
+  const ms = opcoes.ms ?? (tipo === "erro" ? 0 : tipo === "alerta" ? 12000 : 6000);
+  if (ms) setTimeout(() => el.remove(), ms);
+  return el;
+}
+
+// ---------------------------------------------------------------- um pedido por vez, com Cancelar
+const PEDIDO = { atual: null, relogio: null };
+const INICIA_PEDIDO = "#enviar, #form-rag button[type=submit], #form-dou button[type=submit], [data-ler], " +
+  "#form-serv button, #form-sanc button, #form-emp button, [data-rem], #i-previa, #form-ing button[type=submit], #av-rodar";
+function novoId() {
+  return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2);
+}
+function travarBotoes(travar) {
+  $$(INICIA_PEDIDO).forEach((b) => {
+    if (travar) { b.dataset.travado = "1"; b.disabled = true; b.title = "Aguarde ou cancele o pedido em andamento"; }
+    else if (b.dataset.travado) { delete b.dataset.travado; b.disabled = false; b.removeAttribute("title"); }
+  });
+}
+function mostrarBarra() {
+  const p = PEDIDO.atual, barra = $("#pedido-barra");
+  barra.hidden = false;
+  const tique = () => { if (PEDIDO.atual) $("#pedido-texto").textContent = `${p.rotulo}… ${Math.round((Date.now() - p.t0) / 1000)} s`; };
+  tique();
+  PEDIDO.relogio = setInterval(tique, 1000);
+}
+function esconderBarra() { clearInterval(PEDIDO.relogio); $("#pedido-barra").hidden = true; }
+/** Executa fn({signal, pid}) como O pedido em andamento. Outro pedido enquanto este roda: aviso, sem disparar. */
+async function comPedido(rotulo, fn) {
+  if (PEDIDO.atual) {
+    aviso(`Já há um pedido em andamento (${PEDIDO.atual.rotulo}). Aguarde ou clique em Cancelar.`, "alerta");
+    return { ignorado: true };
+  }
+  PEDIDO.atual = { id: novoId(), rotulo, ctrl: new AbortController(), t0: Date.now() };
+  mostrarBarra(); travarBotoes(true);
+  try {
+    return await fn({ signal: PEDIDO.atual.ctrl.signal, pid: PEDIDO.atual.id });
+  } catch (e) {
+    if (e.name === "AbortError" || /pedido cancelado/.test(e.message)) return { cancelado: true };
+    if (/Já há um pedido em andamento/.test(e.message)) { aviso(e.message, "alerta"); return { ignorado: true }; }
+    throw e;
+  } finally {
+    PEDIDO.atual = null; esconderBarra(); travarBotoes(false);
+  }
+}
+async function cancelarPedido() {
+  const p = PEDIDO.atual;
+  if (!p) return;
+  try {
+    const r = await api(`/api/pedido/${encodeURIComponent(p.id)}/cancelar`, { method: "POST" });
+    aviso(r.aviso || "Pedido cancelado.", "info");
+  } catch (e) { aviso("Pedido cancelado.", "info"); }
+  p.ctrl.abort();
 }
 
 // ---------------------------------------------------------------- acessibilidade
@@ -226,16 +294,28 @@ async function enviarPergunta(e) {
   e && e.preventDefault();
   const campo = $("#pergunta"), msg = campo.value.trim();
   if (!msg) return;
+  if (PEDIDO.atual) { aviso(`Já há um pedido em andamento (${PEDIDO.atual.rotulo}). Aguarde ou clique em Cancelar.`, "alerta"); return; }
   const caixa = $("#mensagens");
   if ($("#vazio", caixa)) caixa.innerHTML = "";
   caixa.insertAdjacentHTML("beforeend", `<div class="msg user"><span class="autor">Você</span>${md(msg)}</div>
-    <div class="msg assistant pensando" id="pensando"><span class="autor">CorregIA</span><span class="pontos" aria-hidden="true"><i></i><i></i><i></i></span>Consultando a legislação e os entendimentos… <span id="seg">0</span> s</div>`);
+    <div class="msg assistant pensando" id="pensando"><span class="autor">CorregIA</span><span class="pontos" aria-hidden="true"><i></i><i></i><i></i></span>Consultando a legislação e os entendimentos… <span id="seg">0</span> s
+      <button type="button" class="pequeno perigo cancelar-inline" id="cancelar-pensando">Cancelar</button></div>`);
   caixa.scrollTop = caixa.scrollHeight;
+  $("#cancelar-pensando").onclick = cancelarPedido;
+  if ($("#modelo-atual").textContent.includes("carregando")) {
+    aviso("O modelo ainda está sendo carregado na memória: esta primeira resposta demora mais.", "info");
+  }
   campo.value = "";
   const t0 = Date.now(), relogio = setInterval(() => { const s = $("#seg"); if (s) s.textContent = Math.round((Date.now() - t0) / 1000); }, 1000);
   ocupado($("#enviar"), true, "Respondendo…");
   try {
-    const r = await api("/api/conversar", { json: { msg, chat_id: ESTADO.chatId } });
+    const r = await comPedido("Respondendo à pergunta", (o) => api("/api/conversar", { json: { msg, chat_id: ESTADO.chatId }, ...o }));
+    if (r.cancelado || r.ignorado) {
+      const p = $("#pensando");
+      if (p) { p.classList.remove("pensando"); p.innerHTML = '<span class="autor">CorregIA</span><span class="ajuda">Pedido cancelado. A pergunta voltou para o campo de texto.</span>'; }
+      campo.value = msg;
+      return;
+    }
     ESTADO.chatId = r.chat_id;
     desenharMensagens(r.mensagens);
     desenharDetalhes(r.detalhes);
@@ -272,7 +352,8 @@ async function buscarDou(e, pagina = 1) {
   const caixa = $("#dou-resultados"), info = $("#dou-info"), botao = $('#form-dou button[type="submit"]');
   ocupado(botao, true, "Buscando…"); info.textContent = "";
   try {
-    const r = await api("/api/dou?" + q);
+    const r = await comPedido("Buscando no DOU", (o) => api("/api/dou?" + q, o));
+    if (r.cancelado || r.ignorado) { info.textContent = r.cancelado ? "Busca cancelada." : ""; return; }
     const total = r.total, porPag = 10, paginas = Math.max(1, Math.ceil(total / porPag));
     info.textContent = `${total} publicação(ões) em ${r.ano}` + (r.aviso ? ` · ${r.aviso}` : "");
     caixa.hidden = false;
@@ -296,7 +377,9 @@ async function lerPaginaDou(p, botao) {
   if (!pre.hidden) { pre.hidden = true; return; }
   ocupado(botao, true, "Lendo…");
   try {
-    pre.textContent = await api("/api/dou/pagina?" + new URLSearchParams({ data: p.data, pagina: p.pagina, jornal: p.jornal, foco: p.trecho }));
+    const t = await comPedido("Lendo a página do DOU", (o) => api("/api/dou/pagina?" + new URLSearchParams({ data: p.data, pagina: p.pagina, jornal: p.jornal, foco: p.trecho }), o));
+    if (t.cancelado || t.ignorado) { ocupado(botao, false); return; }
+    pre.textContent = t;
   } catch (err) { pre.textContent = "Não foi possível ler a página (abra o link): " + err.message; }
   pre.hidden = false; ocupado(botao, false);
 }
@@ -317,7 +400,8 @@ async function consultaT(consulta, params, destino, botao) {
   caixa.innerHTML = '<p class="pensando">Consultando o Portal da Transparência…</p>';
   ocupado(botao, true, "Consultando…");
   try {
-    const r = await api("/api/transparencia/" + consulta, { json: { params } });
+    const r = await comPedido("Consultando o Portal da Transparência", (o) => api("/api/transparencia/" + consulta, { json: { params }, ...o }));
+    if (r.cancelado || r.ignorado) { caixa.innerHTML = r.cancelado ? '<p class="ajuda">Consulta cancelada.</p>' : ""; return r; }
     desenharT(r, caixa);
     return r;
   } catch (err) { caixa.innerHTML = `<p class="erro">${esc(err.message)}</p>`; }
@@ -391,9 +475,32 @@ function iniciarTransparencia() {
     }
   };
 }
+let carregandoAntes = "";
+function avisosModelo(d) {
+  (d.avisos || []).forEach((t) => aviso(t, /Pouca memória/.test(t) ? "alerta" : "info"));
+  if (carregandoAntes && !d.carregando && d.carregados.includes(carregandoAntes)) aviso(`${carregandoAntes} carregado e pronto para uso.`, "ok");
+  carregandoAntes = d.carregando || "";
+  const outros = d.outros_carregados || [];
+  $("#cfg-outros-modelos").innerHTML = outros.map((o) => `<div class="aviso">Também está na memória: <strong>${esc(o.nome)}</strong>
+    (~${o.gb} GB), sem uso pelo app. <button type="button" class="pequeno" data-descarregar="${esc(o.nome)}">Descarregar</button></div>`).join("");
+  $$("[data-descarregar]").forEach((b) => (b.onclick = () => descarregarModelo(b.dataset.descarregar)));
+}
+async function descarregarModelo(nome) {
+  try { const d = await api("/api/config/descarregar", { json: { modelo: nome } }); avisosModelo(d); carregarModelos(); }
+  catch (e) { aviso(e.message, "erro"); }
+}
+async function verificarModelosAoAbrir() {
+  try {
+    const d = await api("/api/config/modelos");
+    if (d.carregando) { carregandoAntes = d.carregando; aviso(`Carregando o modelo ${d.carregando} em segundo plano; a primeira resposta pode demorar.`, "info"); setTimeout(carregarModelos, 4000); }
+    (d.outros_carregados || []).forEach((o) => aviso(`${o.nome} (~${o.gb} GB) também está na memória e não é usado pelo app.`, "alerta",
+      { acao: "Descarregar", aoClicar: () => descarregarModelo(o.nome), ms: 20000 }));
+  } catch (e) {}
+}
 async function carregarModelos() {
   try {
     const d = await api("/api/config/modelos");
+    avisosModelo({ ...d, avisos: [] });
     const gb = (m) => (m.gb ? `${m.gb} GB` : "");
     $("#cfg-modelos").innerHTML = d.modelos.map((m) => {
       const estado = d.carregando === m.nome ? '<span class="etiqueta">carregando…</span>'
@@ -414,7 +521,8 @@ function iniciarConfig() {
   $("#cfg-usar-modelo").onclick = async () => {
     const m = ($$('#cfg-modelos input[name="modelo"]:checked')[0] || {}).value;
     if (!m) return;
-    try { await api("/api/config/modelo", { json: { modelo: m } }); carregarModelos(); }
+    aviso(`Trocando para ${m}…`, "info");
+    try { const d = await api("/api/config/modelo", { json: { modelo: m } }); avisosModelo(d); carregarModelos(); }
     catch (err) { $("#cfg-modelo-estado").innerHTML = `<span class="erro">${esc(err.message)}</span>`; }
   };
   const msg = (t, erro) => { $("#cfg-estado").innerHTML = erro ? `<span class="erro">${esc(t)}</span>` : esc(t); };
@@ -466,10 +574,11 @@ function iniciarRag() {
     ocupado(botao, true, "Consultando…");
     $("#rag-resposta").innerHTML = ""; $("#rag-metricas").textContent = "";
     try {
-      const r = await api("/api/consultar", { json: {
+      const r = await comPedido("Consulta (RAG)", (o) => api("/api/consultar", { ...o, json: {
         pergunta: $("#rag-pergunta").value, modelo: $("#rag-modelo").value, k: Number($("#rag-k").value),
         temperatura: Number($("#rag-temp").value), max_tokens: Number($("#rag-max").value), estilo: $("#rag-estilo").value,
-        modo: $("#rag-modo").value, usar_limiar: $("#rag-limiar").checked, revogadas: $("#rag-revog").checked } });
+        modo: $("#rag-modo").value, usar_limiar: $("#rag-limiar").checked, revogadas: $("#rag-revog").checked } }));
+      if (r.cancelado || r.ignorado) { $("#rag-resposta").innerHTML = r.cancelado ? '<p class="ajuda">Consulta cancelada.</p>' : ""; return; }
       $("#rag-resposta").innerHTML = md(r.resposta) + (r.offline ? '<p class="aviso">Ollama fora do ar: só o trecho mais relevante.</p>' : "");
       const m = r.metricas;
       $("#rag-metricas").textContent = `modelo ${m.modelo} · total ${m.total_s} s (busca ${m.busca_s} s, LLM ${m.llm_s} s) · similaridade máx. ${m.sim_max} · limiar ${m.limiar} · JSON válido: ${m.json_valido} · tokens ${m.tokens}` + (m.abstencao ? ` · abstenção: ${m.abstencao}` : "");
@@ -540,11 +649,15 @@ function iniciarAvaliacao() {
     const log = $("#av-log"), botao = $("#av-rodar");
     log.hidden = false; log.textContent = ""; ocupado(botao, true, "Rodando…");
     try {
-      const r = await fetch("/api/avaliacao", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        modelos: $$("#av-modelos input:checked").map((i) => i.value), so_recuperacao: $("#av-rec").checked,
-        pensar: $("#av-pensar").checked, ampliado: $("#av-ampliado").checked }) });
-      const leitor = r.body.getReader(), dec = new TextDecoder();
-      for (;;) { const { value, done } = await leitor.read(); if (done) break; log.textContent += dec.decode(value, { stream: true }); log.scrollTop = log.scrollHeight; }
+      const r = await comPedido("Rodando a avaliação", async ({ signal, pid }) => {
+        const resp = await fetch("/api/avaliacao", { method: "POST", signal, headers: { "Content-Type": "application/json", "X-Pedido": pid }, body: JSON.stringify({
+          modelos: $$("#av-modelos input:checked").map((i) => i.value), so_recuperacao: $("#av-rec").checked,
+          pensar: $("#av-pensar").checked, ampliado: $("#av-ampliado").checked }) });
+        const leitor = resp.body.getReader(), dec = new TextDecoder();
+        for (;;) { const { value, done } = await leitor.read(); if (done) break; log.textContent += dec.decode(value, { stream: true }); log.scrollTop = log.scrollHeight; }
+        return {};
+      });
+      if (r.cancelado) log.textContent += "\n!! avaliação cancelada";
     } catch (e) { log.textContent += "\n" + e.message; }
     ocupado(botao, false); carregarAvaliacao();
   };
@@ -585,7 +698,8 @@ async function enviarIngestao(acao) {
   if (arq && $("#i-origem").value === "arquivo") fd.set("arquivo", arq);
   $("#i-res").innerHTML = '<p class="pensando">Processando…</p>';
   try {
-    const r = await api("/api/ingestao", { method: "POST", body: fd });
+    const r = await comPedido(acao === "previa" ? "Pré-visualizando o documento" : "Ingerindo o documento", (o) => api("/api/ingestao", { method: "POST", body: fd, ...o }));
+    if (r.cancelado || r.ignorado) { $("#i-res").innerHTML = r.cancelado ? '<p class="ajuda">Cancelado.</p>' : ""; return; }
     $("#i-res").innerHTML = md(r.relatorio) + (r.amostra.length ? `<details><summary>Primeiros trechos</summary><ul>${r.amostra.map((a) => `<li>${esc(a)}</li>`).join("")}</ul></details>` : "");
     if (acao !== "previa") recarregarNormas();
   } catch (e) { $("#i-res").innerHTML = `<p class="erro">Não foi possível: ${esc(e.message)}</p>`; }
@@ -620,6 +734,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (id === "sa-aval") carregarAvaliacao().catch(() => {});
   }));
   iniciarTransparencia(); iniciarConfig();
+  $("#pedido-cancelar").onclick = cancelarPedido;
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && PEDIDO.atual && !document.querySelector("dialog[open]")) cancelarPedido(); });
+  verificarModelosAoAbrir();
+  api("/api/pedido").then((p) => { if (p && !p.cancelado) aviso(`Há um pedido em andamento em outra aba ou janela: ${p.rotulo} (há ${p.segundos} s).`, "alerta"); }).catch(() => {});
   iniciarPerguntar(); iniciarDou(); iniciarProcedimentos(); iniciarRag(); iniciarOntologia(); iniciarAvaliacao(); iniciarIngestao();
   carregarEstado();
 });

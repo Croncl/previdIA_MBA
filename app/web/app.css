@@ -350,3 +350,22 @@ dialog h2 { margin-top: 0; }
 .opcao-modelo.desabilitada { opacity: .6; cursor: not-allowed; }
 .opcao-modelo input { margin-top: .3rem; }
 .etiqueta.ok { background: var(--destaque-suave); color: var(--destaque); }
+
+/* ================================================================ pedido em andamento e avisos */
+.pedido-barra { display: inline-flex; align-items: center; gap: .5rem; padding: .25rem .4rem .25rem .75rem;
+  border-radius: var(--pilula); background: var(--primaria-suave); border: 1px solid var(--primaria);
+  color: var(--texto); font-size: .85rem; font-weight: 600; }
+.pedido-barra .pontos { margin: 0; }
+.cancelar-inline { margin-left: .6rem; vertical-align: middle; }
+.avisos { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 30; display: flex; flex-direction: column; gap: .5rem; width: min(26rem, calc(100vw - 2rem)); pointer-events: none; }
+.aviso-flutuante { pointer-events: auto; display: flex; gap: .5rem; align-items: flex-start; padding: .7rem .8rem;
+  border-radius: var(--raio); background: var(--superficie); border: 1px solid var(--borda); border-left-width: .3rem;
+  box-shadow: var(--sombra-3); animation: entrar .2s ease-out; font-size: .9rem; }
+.aviso-flutuante .aviso-texto { flex: 1; }
+.aviso-flutuante.info { border-left-color: var(--primaria); }
+.aviso-flutuante.ok { border-left-color: var(--ok); }
+.aviso-flutuante.alerta { border-left-color: #d97706; }
+.aviso-flutuante.erro { border-left-color: var(--perigo); }
+.aviso-flutuante .fechar { padding: 0 .35rem; }
+.estreito .pedido-barra { order: -1; }

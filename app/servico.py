@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import time
+from contextlib import contextmanager
 import sys
 import threading
 import uuid
@@ -37,12 +39,56 @@ TIPOS = ["Lei", "Lei Complementar", "Decreto", "Decreto-Lei", "Medida Provisóri
 ORIGENS = ["arquivo", "url", "navegador", "dou"]
 
 
+class Ocupado(RuntimeError):
+    """Já há um pedido pesado em andamento (outra aba, outro botão)."""
+
+
+class Cancelado(RuntimeError):
+    """O usuário cancelou o pedido: o resultado é descartado."""
+
+
 class Servico:
     def __init__(self):
         self.trava_indice = threading.Lock()
         self.trava_aval = threading.Lock()
         self.sessoes: dict[str, dict] = {}
+        self.pedido_atual: dict | None = None  # {"id", "rotulo", "t0", "cancelado"}
+        self._trava_pedido = threading.Lock()
         self.carregar()
+
+    # ------------------------------------------------------------ um pedido pesado por vez (LLM, embeddings)
+    @contextmanager
+    def pedido(self, pid: str | None, rotulo: str):
+        """Bloqueia um 2º pedido pesado (mesma aba, outra aba, outro navegador) enquanto o 1º roda. Pedido
+        cancelado não bloqueia: o Ollama ainda pode estar terminando, mas o resultado será descartado."""
+        pid = pid or uuid.uuid4().hex
+        with self._trava_pedido:
+            p = self.pedido_atual
+            if p and not p["cancelado"]:
+                raise Ocupado(f"Já há um pedido em andamento: {p['rotulo']} (há {int(time.time() - p['t0'])} s). "
+                              "Aguarde ou cancele-o.")
+            self.pedido_atual = {"id": pid, "rotulo": rotulo, "t0": time.time(), "cancelado": False}
+            atual = self.pedido_atual
+        try:
+            yield atual
+        finally:
+            with self._trava_pedido:
+                if self.pedido_atual is atual:
+                    self.pedido_atual = None
+
+    def cancelar(self, pid: str) -> dict:
+        with self._trava_pedido:
+            p = self.pedido_atual
+            if not p or p["id"] != pid:
+                return {"cancelado": False, "motivo": "nenhum pedido com esse id em andamento"}
+            p["cancelado"] = True
+        return {"cancelado": True, "rotulo": p["rotulo"],
+                "aviso": "Pedido cancelado. O modelo pode levar alguns segundos para ficar livre."}
+
+    def estado_pedido(self) -> dict | None:
+        p = self.pedido_atual
+        return None if not p else {"id": p["id"], "rotulo": p["rotulo"], "segundos": int(time.time() - p["t0"]),
+                                   "cancelado": p["cancelado"]}
 
     # ------------------------------------------------------------ carga
     def carregar(self):
@@ -95,21 +141,50 @@ class Servico:
 
         threading.Thread(target=tarefa, daemon=True).start()
 
-    def info_modelos(self) -> dict:
+    def _gb(self, nome: str) -> float:
+        return next((m["gb"] for m in self._catalogo if m["nome"] == nome), 0.0)
+
+    def info_modelos(self, avisos: list[str] | None = None) -> dict:
+        from previdia.llm import memoria_disponivel_gb
+
         carregados = self.llm.carregados() if self.online else []
+        de_conversa = {m["nome"] for m in self._catalogo}
+        outros = [{"nome": n, "gb": self._gb(n)} for n in carregados if n in de_conversa and n != self.modelo_atual]
         return {"atual": self.modelo_atual, "carregando": self.carregando, "carregados": carregados,
-                "modelos": self._catalogo}
+                "outros_carregados": outros, "memoria_disponivel_gb": round(memoria_disponivel_gb(), 1),
+                "modelos": self._catalogo, "avisos": avisos or []}
 
     def definir_modelo(self, modelo: str) -> dict:
+        """Troca o modelo: descarrega TODOS os outros modelos de conversa da memória (o de embeddings fica: a
+        reconstrução do índice usa), confere a memória e carrega o novo em segundo plano. Devolve avisos."""
+        from previdia.config import gravar_env
+        from previdia.llm import memoria_disponivel_gb
+
         if modelo not in self.modelos:
             raise ValueError(f"modelo indisponível ou sem suporte a ferramentas: {modelo!r}")
-        from previdia.config import gravar_env
         gravar_env("LLM_MODEL", modelo)
-        anterior, self.modelo_atual = self.modelo_atual, modelo
-        if anterior != modelo and anterior in self.llm.carregados():
-            self.llm.descarregar(anterior)  # GPU integrada: libera a RAM do modelo anterior
-        self.aquecer(modelo)
-        return self.info_modelos()
+        self.modelo_atual = modelo
+        avisos = []
+        de_conversa = {m["nome"] for m in self._catalogo}
+        for n in self.llm.carregados():
+            if n in de_conversa and n != modelo:
+                self.llm.descarregar(n)  # GPU integrada: a memória do modelo é RAM do sistema
+                avisos.append(f"{n} descarregado da memória (liberou ~{self._gb(n)} GB).")
+        disp, tam = memoria_disponivel_gb(), self._gb(modelo)
+        if tam and disp and tam + CFG.margem_memoria_gb > disp:
+            avisos.append(f"Pouca memória: {modelo} precisa de ~{tam} GB e há {disp:.1f} GB livres "
+                          f"(folga mínima {CFG.margem_memoria_gb:.0f} GB). Ele pode rodar mais devagar; feche "
+                          "outros programas ou escolha um modelo menor.")
+        if modelo not in self.llm.carregados():
+            avisos.append(f"Carregando {modelo} em segundo plano (de 10 s a 1 min).")
+            self.aquecer(modelo)
+        return self.info_modelos(avisos)
+
+    def descarregar_modelo(self, modelo: str) -> dict:
+        if modelo not in {m["nome"] for m in self._catalogo}:
+            raise ValueError(f"modelo desconhecido: {modelo!r}")
+        self.llm.descarregar(modelo)
+        return self.info_modelos([f"{modelo} descarregado da memória."])
 
     def estado(self) -> dict:
         return {"online": self.online, "modelos": self.modelos,
@@ -153,7 +228,8 @@ class Servico:
         self.sessoes[e["chat_id"]] = e
         return e
 
-    def conversar(self, msg: str, chat_id: str | None = None, modelo: str | None = None) -> dict:
+    def conversar(self, msg: str, chat_id: str | None = None, modelo: str | None = None,
+                  pid: str | None = None) -> dict:
         """Turno do agente: resposta + detalhes (fontes, ferramentas, trechos, tempo) + trace."""
         from previdia import agente
         self._exigir_indice()
@@ -161,14 +237,22 @@ class Servico:
             raise ValueError("mensagem vazia")
         if not self.online:
             raise RuntimeError("O servidor de modelos (Ollama) está fora do ar.")
-        e = self._obter(chat_id, modelo or self.modelo_atual)
-        with e["trava"]:
-            d = agente.conversar_detalhado(e["grafo"], msg, e["thread"])
-            exp = agente.exportar(e["grafo"], e["thread"])
-            e["resumo"] = exp["resumo"]
-            pergunta = next((m["content"] for m in reversed(exp["mensagens"]) if m["role"] == "user"), msg)
-            e["hist"] += [{"role": "user", "content": pergunta}, {"role": "assistant", "content": d["resposta"]}]
-            chats.salvar(CFG.dir_chats, e["chat_id"], e["hist"], e["resumo"], e["modelo"])
+        with self.pedido(pid, "resposta à pergunta") as ped:
+            e = self._obter(chat_id, modelo or self.modelo_atual)
+            with e["trava"]:
+                d = agente.conversar_detalhado(e["grafo"], msg, e["thread"])
+                if ped["cancelado"]:  # a memória do agente já tem o turno: descarta a sessão (recria do salvo)
+                    self.sessoes.pop(e["chat_id"], None)
+                    raise Cancelado("pedido cancelado")
+                return self._fechar_turno(e, d, msg)
+
+    def _fechar_turno(self, e: dict, d: dict, msg: str) -> dict:
+        from previdia import agente
+        exp = agente.exportar(e["grafo"], e["thread"])
+        e["resumo"] = exp["resumo"]
+        pergunta = next((m["content"] for m in reversed(exp["mensagens"]) if m["role"] == "user"), msg)
+        e["hist"] += [{"role": "user", "content": pergunta}, {"role": "assistant", "content": d["resposta"]}]
+        chats.salvar(CFG.dir_chats, e["chat_id"], e["hist"], e["resumo"], e["modelo"])
         return {"chat_id": e["chat_id"], "mensagens": e["hist"], "resposta": d["resposta"],
                 "detalhes": self._detalhes(d, e["modelo"]), "resumo": e["resumo"]}
 
@@ -204,9 +288,9 @@ class Servico:
     # ------------------------------------------------------------ consulta RAG (parâmetros)
     def consultar(self, pergunta: str, modelo: str | None = None, k: int = 5, temperatura: float = 0.1,
                   max_tokens: int = 400, estilo: str = "json", modo: str = "hibrido", usar_limiar: bool = True,
-                  revogadas: bool = False) -> dict:
+                  revogadas: bool = False, pid: str | None = None) -> dict:
         self._exigir_indice()
-        with self.trava_indice:
+        with self.pedido(pid, "consulta (RAG)") as ped, self.trava_indice:
             rag = self.rag
             rag.llm = LLMLocal(modelo or self.modelo_atual) if self.online else None
             rag.estilo, rag.modo_busca = estilo, modo
@@ -219,6 +303,8 @@ class Servico:
                 r = rag.responder(pergunta, k=int(k), historico=hist, **kw)
             finally:
                 limiar_usado, rag.limiar = rag.limiar, limiar_salvo
+            if ped["cancelado"]:
+                raise Cancelado("pedido cancelado")
         return {"resposta": r.texto_final(), "offline": not self.online,
                 "trechos": [{"rank": t["rank"], "rotulo": t["rotulo"], "hierarquia": t.get("hierarquia") or "",
                              "origem": t["origem"], "texto": t["texto"][:900]} for t in r.trechos],
@@ -312,27 +398,44 @@ class Servico:
         arq = CFG.dir_resultados / "recuperacao.json"
         return json.loads(arq.read_text(encoding="utf-8")) if arq.exists() else []
 
-    def rodar_avaliacao(self, modelos: list[str], so_rec: bool, pensar: bool, ampliado: bool):
-        """Gerador de linhas do log (streaming para a interface)."""
+    def rodar_avaliacao(self, modelos: list[str], so_rec: bool, pensar: bool, ampliado: bool, pid: str | None = None):
+        """Gerador de linhas do log (streaming para a interface). Cancelar (ou fechar a aba) encerra o processo."""
         if not self.trava_aval.acquire(blocking=False):
             yield "Já há uma avaliação em andamento; aguarde ela terminar.\n"
             return
+        proc = None
         try:
-            cmd = [sys.executable, "-u", str(RAIZ / "scripts" / "avaliar.py")]
-            if so_rec:
-                cmd.append("--so-recuperacao")
-            elif modelos:
-                cmd += ["--modelos", *modelos]
-            cmd += ["--pensar"] * bool(pensar) + ["--ampliado"] * bool(ampliado)
-            yield "$ " + " ".join(cmd[1:]) + "\n"
-            env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
-            proc = subprocess.Popen(cmd, cwd=RAIZ, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                    text=True, encoding="utf-8", errors="replace")
-            for linha in proc.stdout:
-                yield linha
-            cod = proc.wait()
-            yield "== concluído ==\n" if cod == 0 else f"!! terminou com erro (código {cod})\n"
+            ctx = self.pedido(pid, "avaliação")
+            try:
+                ped = ctx.__enter__()
+            except Ocupado as e:
+                yield f"{e}\n"
+                return
+            try:
+                cmd = [sys.executable, "-u", str(RAIZ / "scripts" / "avaliar.py")]
+                if so_rec:
+                    cmd.append("--so-recuperacao")
+                elif modelos:
+                    cmd += ["--modelos", *modelos]
+                cmd += ["--pensar"] * bool(pensar) + ["--ampliado"] * bool(ampliado)
+                yield "$ " + " ".join(cmd[1:]) + "\n"
+                env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+                proc = subprocess.Popen(cmd, cwd=RAIZ, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                        text=True, encoding="utf-8", errors="replace")
+                for linha in proc.stdout:
+                    if ped["cancelado"]:
+                        proc.terminate()
+                        yield "!! avaliação cancelada\n"
+                        break
+                    yield linha
+                cod = proc.wait()
+                if not ped["cancelado"]:
+                    yield "== concluído ==\n" if cod == 0 else f"!! terminou com erro (código {cod})\n"
+            finally:
+                ctx.__exit__(None, None, None)
         finally:
+            if proc and proc.poll() is None:  # aba fechada ou cancelado: não deixa o processo órfão
+                proc.terminate()
             self.trava_aval.release()
 
     # ------------------------------------------------------------ ingestão
@@ -368,8 +471,12 @@ class Servico:
             raise ValueError("preencha tipo, número, ano e título")
         return f
 
-    def ingerir(self, acao: str, campos: dict, arquivo: Path | None) -> dict:
+    def ingerir(self, acao: str, campos: dict, arquivo: Path | None, pid: str | None = None) -> dict:
         self._exigir_indice()
+        with self.pedido(pid, "pré-visualização" if acao == "previa" else "ingestão de documento"):
+            return self._ingerir(acao, campos, arquivo)
+
+    def _ingerir(self, acao: str, campos: dict, arquivo: Path | None) -> dict:
         if campos.get("origem", "arquivo") == "arquivo" and not arquivo:
             raise ValueError("escolha o arquivo")
         f = self._fonte(campos)

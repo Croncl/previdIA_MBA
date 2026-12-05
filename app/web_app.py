@@ -38,8 +38,13 @@ def srv():
 
 
 def _erro(e: Exception):
+    from servico import Cancelado, Ocupado
     if isinstance(e, HTTPException):
         raise e
+    if isinstance(e, Ocupado):
+        raise HTTPException(409, str(e)) from e
+    if isinstance(e, Cancelado):
+        raise HTTPException(409, "pedido cancelado") from e
     status = 400 if isinstance(e, (ValueError, KeyError)) else 503
     raise HTTPException(status, f"{type(e).__name__}: {e}") from e
 
@@ -67,10 +72,24 @@ class Mensagem(BaseModel):
     modelo: str | None = None
 
 
+def _pid(request: Request) -> str | None:
+    return request.headers.get("x-pedido")
+
+
+@app.get("/api/pedido")
+def pedido():
+    return srv().estado_pedido()
+
+
+@app.post("/api/pedido/{pid}/cancelar")
+def cancelar(pid: str):
+    return srv().cancelar(pid)
+
+
 @app.post("/api/conversar")
-def conversar(m: Mensagem):
+def conversar(m: Mensagem, request: Request):
     try:
-        return srv().conversar(m.msg, m.chat_id, m.modelo)
+        return srv().conversar(m.msg, m.chat_id, m.modelo, pid=_pid(request))
     except Exception as e:
         _erro(e)
 
@@ -116,9 +135,9 @@ class Consulta(BaseModel):
 
 
 @app.post("/api/consultar")
-def consultar(c: Consulta):
+def consultar(c: Consulta, request: Request):
     try:
-        return srv().consultar(**c.model_dump())
+        return srv().consultar(**c.model_dump(), pid=_pid(request))
     except Exception as e:
         _erro(e)
 
@@ -208,6 +227,15 @@ def definir_modelo(m: Modelo, request: Request):
         _erro(e)
 
 
+@app.post("/api/config/descarregar")
+def descarregar(m: Modelo, request: Request):
+    _so_local(request)
+    try:
+        return srv().descarregar_modelo(m.modelo)
+    except Exception as e:
+        _erro(e)
+
+
 class Chave(BaseModel):
     chave: str = ""
 
@@ -272,8 +300,8 @@ class Avaliacao(BaseModel):
 
 
 @app.post("/api/avaliacao")
-def avaliar(a: Avaliacao):
-    return StreamingResponse(srv().rodar_avaliacao(a.modelos, a.so_recuperacao, a.pensar, a.ampliado),
+def avaliar(a: Avaliacao, request: Request):
+    return StreamingResponse(srv().rodar_avaliacao(a.modelos, a.so_recuperacao, a.pensar, a.ampliado, _pid(request)),
                              media_type="text/plain; charset=utf-8")
 
 
@@ -308,7 +336,7 @@ def cadastrada(nid: str):
 def ingerir(acao: str = Form("previa"), norma_id: str = Form(""), tipo: str = Form(""), numero: str = Form(""),
             ano: str = Form(""), titulo: str = Form(""), data: str = Form(""), tema: str = Form(""),
             origem: str = Form("arquivo"), url: str = Form(""), dou_data: str = Form(""), dou_paginas: str = Form(""),
-            dou_ancora: str = Form(""), arquivo: UploadFile | None = File(None)):
+            dou_ancora: str = Form(""), arquivo: UploadFile | None = File(None), request: Request = None):
     campos = {"norma_id": norma_id, "tipo": tipo, "numero": numero, "ano": ano, "titulo": titulo, "data": data,
               "tema": [t for t in tema.split(",") if t], "origem": origem, "url": url, "dou_data": dou_data,
               "dou_paginas": dou_paginas, "dou_ancora": dou_ancora}
@@ -318,7 +346,7 @@ def ingerir(acao: str = Form("previa"), norma_id: str = Form(""), tipo: str = Fo
             tmp = Path(tempfile.mkdtemp()) / Path(arquivo.filename).name  # nome original: vira o documento_id
             with tmp.open("wb") as f:
                 shutil.copyfileobj(arquivo.file, f)
-        return srv().ingerir(acao, campos, tmp)
+        return srv().ingerir(acao, campos, tmp, pid=_pid(request) if request else None)
     except Exception as e:
         _erro(e)
     finally:
