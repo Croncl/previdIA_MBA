@@ -33,7 +33,8 @@ def construir(estrategia: str = "artigo", emb: str | None = None, docs: list[dic
     vigencia.aplicar_metadados(docs, fontes)
     chunks = chunking.gerar_chunks(docs, estrategia)
     cod = criar_codificador(emb or CFG.emb_modelo)
-    buscador = Buscador(chunks, cod, expansor=ontologia.Expansor())
+    vetores = vetores_com_cache(cod, chunks, [pasta_indice or CFG.dir_indice])
+    buscador = Buscador(chunks, cod, vetores=vetores, expansor=ontologia.Expansor())
     configurar_buscador(buscador)
     grafo = ontologia.construir(chunks, fontes)
     if salvar:
@@ -41,6 +42,44 @@ def construir(estrategia: str = "artigo", emb: str | None = None, docs: list[dic
         buscador.salvar(pasta_indice or CFG.dir_indice)
         ontologia.salvar(grafo, CFG.arq_ontologia)
     return chunks, buscador, grafo
+
+
+def vetores_com_cache(cod, chunks: list, pastas: list[Path]):
+    """Reaproveita os vetores de um índice anterior (mesmo codificador) para trechos com texto_indexado IDÊNTICO; só
+    os trechos novos ou alterados vão para o modelo de embeddings. Mudar a divisão dos manuais não recalcula as leis.
+    Devolve None (calcula tudo) se não houver índice anterior compatível ou se o codificador precisa de ajuste (LSA)."""
+    import numpy as np
+
+    if hasattr(cod, "ajustar"):
+        return None
+    cache: dict[str, int] = {}
+    matriz = None
+    for pasta in pastas:
+        try:
+            meta = json.loads((pasta / "indice_meta.json").read_text(encoding="utf-8"))
+            if meta.get("codificador") != cod.nome:
+                continue
+            matriz = np.load(pasta / "vetores.npy")
+            with open(pasta / "chunks_indexados.jsonl", encoding="utf-8") as f:
+                for i, ln in enumerate(f):
+                    if ln.strip():
+                        cache.setdefault(json.loads(ln)["texto_indexado"], i)
+            break
+        except (OSError, ValueError, KeyError):
+            continue
+    if matriz is None or not cache:
+        return None
+    textos = [c.texto_indexado for c in chunks]
+    faltam = [i for i, t in enumerate(textos) if t not in cache]
+    print(f"cache de embeddings: {len(textos) - len(faltam)} reaproveitados, {len(faltam)} a calcular")
+    saida = np.zeros((len(textos), matriz.shape[1]), dtype=matriz.dtype)
+    for i, t in enumerate(textos):
+        if t in cache:
+            saida[i] = matriz[cache[t]]
+    if faltam:
+        novos = cod.passagens([textos[i] for i in faltam])
+        saida[faltam] = novos
+    return saida
 
 
 def construir_ontologia(estrategia: str = "artigo", salvar: bool = True):

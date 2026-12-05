@@ -379,7 +379,7 @@ def test_alteradora_sem_artigos_cai_em_paragrafos():
     doc = {**_doc("Texto corrido sem artigo nenhum, apenas um parágrafo longo de teste sobre benefícios. " * 5),
            "papel": "alteradora"}
     cs = chunking.gerar_chunks([doc])
-    assert cs and all(c.estrategia == "paragrafos" for c in cs)
+    assert cs and all(c.estrategia == "documento" for c in cs)
 
 
 def test_perguntas_e_respostas_um_trecho_por_questao():

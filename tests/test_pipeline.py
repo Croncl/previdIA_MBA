@@ -52,7 +52,7 @@ def test_documento_nao_articulado(doc_teste):
     nota = {**doc_teste, "paginas": [{"pagina": 1, "texto": "Nota técnica.\n" + "\n".join(
         f"Parágrafo {i} com orientação sobre o procedimento de análise do requerimento." for i in range(40))}]}
     cs = chunking.chunks_por_artigo(nota)
-    assert cs and all(c.estrategia == "paragrafos" and c.artigo is None for c in cs)
+    assert cs and all(c.estrategia == "documento" and c.artigo is None for c in cs)
 
 
 def test_salvar_e_carregar(tmp_path, chunks):

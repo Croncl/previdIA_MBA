@@ -65,12 +65,19 @@ class Chunk:
     revogada_por: str = ""
     vigencia_fim: str = ""
     papel: str = "principal"   # "alteradora" = norma que só altera outra (peso menor na busca)
+    titulo: str = ""           # título do documento (rótulo de manual/estudo sem número: "Manual de PAD [...]")
+    local: str = ""            # documento sem artigo: "item 4.1.3", "p. 123" (o que a citação mostra)
 
     def rotulo(self) -> str:
         if self.estrategia == "pergunta_resposta":  # material orientativo: "questão N", não "art. N"
             return f"{self.tipo} – {self.numero} ({self.ano}), questão {self.artigo}"
-        base = f"{self.tipo} {self.numero}/{self.ano}"
-        return f"{base}, art. {self.artigo}" if self.artigo else base
+        if re.fullmatch(r"H\d+", str(self.numero)) and self.titulo:  # item da Base CGU sem número: o título
+            base = self.titulo if len(self.titulo) <= 110 else self.titulo[:108].rsplit(" ", 1)[0] + "…"
+        else:
+            base = f"{self.tipo} {self.numero}/{self.ano}"
+        if self.artigo:
+            return f"{base}, art. {self.artigo}"
+        return f"{base}, {self.local}" if getattr(self, "local", "") else base
 
 
 def nome_norma(doc: dict) -> str:
@@ -192,13 +199,15 @@ def _so_rotulo(resto: str) -> bool:
 
 
 def chunks_por_artigo(doc: dict, max_car: int = MAX_CAR) -> list[Chunk]:
+    if doc.get("tipo") in TIPOS_NAO_ARTICULADOS:
+        return chunks_documento(doc, max_car)
     texto, mapa = _texto_com_paginas(doc)
     marcas = [m for m in RX_ARTIGO.finditer(texto)
               if m.start() == 0 or texto[m.start() - 1] == "\n"]
     if doc.get("papel") == "alteradora":
         marcas = _so_artigos_proprios(marcas)
     if not marcas or (len(marcas) < 3 and doc.get("papel") != "alteradora"):  # não é articulado: fallback
-        return chunks_por_janela(doc, estrategia="paragrafos")
+        return chunks_documento(doc, max_car)
     saida: list[Chunk] = []
     preambulo = texto[: marcas[0].start()]
     h = RX_HIERARQUIA.search(preambulo)
@@ -300,6 +309,139 @@ def sumario_artigo(texto: str, max_car: int = MAX_CAR, car_item: int = 120) -> s
     return resumo if len(resumo) <= max_car else resumo[:max_car].rsplit("\n", 1)[0] + "\n(...)"
 
 
+# ---------------------------------------------------------------- documentos não normativos
+# Nota técnica, parecer, ofício, despacho, estudo, manual, decisão: não têm artigos. Citar "art. 132" de uma nota que
+# só TRANSCREVE a Lei 8.112 seria erro; o que se cita é o ITEM da nota (formato SEI: 1., 4.1., 4.1.3.) ou a PÁGINA do
+# manual. Cada trecho leva no cabeçalho o ASSUNTO do documento e a seção, para não ficar solto na busca.
+TIPOS_NAO_ARTICULADOS = {"Nota Técnica", "Parecer", "Formulação", "Despacho", "Ofício-Circular", "Memorando-Circular",
+                         "Decisão Judicial", "Acórdão", "Súmula", "Enunciado", "Tema", "Manual", "Guia",
+                         "Estudo Técnico", "Ementário", "Cartilha", "Perguntas e Respostas"}
+TIPOS_POR_PAGINA = {"Manual", "Guia", "Estudo Técnico", "Ementário", "Cartilha", "Formulação"}
+# "4.", "4.1.", "4.1.3." no começo da linha (partes de até 2 dígitos: "8.112" é número de lei, não item)
+RX_ITEM_DOC = re.compile(r"^(\d{1,2}(?:\.\d{1,2}){0,4})\.?(?:\s+(.*))?$")
+RX_ROTULO_ASSUNTO = re.compile(r"^\s*(ASSUNTOS?|EMENTA|Assuntos?|Ementa)\b\s*:?\s*(.*)$")
+
+
+def _titulo_caixa_alta(linha: str) -> bool:
+    letras = [c for c in linha if c.isalpha()]
+    return 3 <= len(linha) <= 90 and len(letras) >= 3 and all(c.isupper() for c in letras) and not linha.endswith(",")
+
+
+def assunto_documento(texto: str, max_car: int = 240) -> str:
+    """ASSUNTO/EMENTA do documento (nota técnica, parecer): linhas depois do rótulo, sem os números de item."""
+    linhas = texto.split("\n")[:250]
+    for i, ln in enumerate(linhas):
+        m = RX_ROTULO_ASSUNTO.match(ln)
+        if not m:
+            continue
+        partes = [m.group(2).strip()] if m.group(2).strip() else []
+        for prox in linhas[i + 1: i + 12]:
+            p = prox.strip()
+            if not p:
+                if partes:
+                    break
+                continue
+            mi = RX_ITEM_DOC.match(p)
+            if mi and not mi.group(2):          # "1.1." sozinho na linha: só pula
+                continue
+            if mi and "." not in mi.group(1):   # próximo item de 1º nível ("2. REFERÊNCIAS"): acabou
+                break
+            if _titulo_caixa_alta(p) and partes:
+                break
+            partes.append(mi.group(2) if mi else p)
+            if sum(len(x) for x in partes) > max_car:
+                break
+        txt = " ".join(" ".join(partes).split())
+        if len(txt) >= 10:
+            return txt if len(txt) <= max_car else txt[:max_car].rsplit(" ", 1)[0] + "…"
+    return ""
+
+
+def _sobreposicao(texto: str, n: int) -> str:
+    """Final do trecho anterior para repetir no próximo, começando numa palavra inteira (nunca no meio dela)."""
+    if n <= 0 or len(texto) <= n:
+        return ""
+    cauda = texto[-n:]
+    corte = min((i for i in (cauda.find(". "), cauda.find("\n"), cauda.find(" ")) if i >= 0), default=-1)
+    return cauda[corte + 1:].lstrip() if corte >= 0 else ""
+
+
+def _faixa_itens(itens: list[str]) -> str:
+    itens = list(dict.fromkeys(i for i in itens if i))
+    if not itens:
+        return ""
+    chave = [tuple(int(x) for x in i.split(".")) for i in itens]
+    if chave != sorted(chave):  # numeração fora de ordem (OCR, citação de outro documento): só o primeiro item
+        return f"item {itens[0]}"
+    return f"item {itens[0]}" if len(itens) == 1 else f"itens {itens[0]} a {itens[-1]}"
+
+
+def chunks_documento(doc: dict, max_car: int = MAX_CAR, sobreposicao: int = 150) -> list[Chunk]:
+    texto, mapa = _texto_com_paginas(doc)
+    assunto = assunto_documento(texto)
+    por_pagina = doc.get("tipo") in TIPOS_POR_PAGINA
+    saida, n = [], 0
+    secao, item = "", ""
+    atual, itens_atual, pag_ini, secao_ini = "", [], None, ""
+    pos = 0
+    linhas = texto.split("\n")
+    pendente_secao = ""  # "4." sozinho na linha: o título ("ANÁLISE") vem na linha seguinte
+
+    def fechar():
+        nonlocal atual, itens_atual, n
+        limpo, notas = separar_notas(atual)
+        if len(limpo.strip()) >= MIN_CAR:
+            n += 1
+            partes_local = []
+            if itens_atual and not por_pagina:
+                partes_local.append(_faixa_itens(itens_atual))
+            if pag_ini and (por_pagina or not itens_atual):
+                partes_local.append(f"p. {pag_ini}")
+            hier = " > ".join(x for x in [f"Assunto: {assunto}" if assunto else "", secao_ini] if x)
+            saida.append(_novo_chunk(doc, None, None, hier, pag_ini, limpo.strip(), notas, "documento", n,
+                                     local=", ".join(x for x in partes_local if x)))
+        atual, itens_atual[:] = "", []
+
+    for ln in linhas:
+        inicio = pos
+        pos += len(ln) + 1
+        p = ln.strip()
+        if not p:
+            if atual:
+                atual += "\n"
+            continue
+        mi = RX_ITEM_DOC.match(p)
+        novo_item = mi.group(1) if mi else ""
+        if pendente_secao and _titulo_caixa_alta(p):
+            secao = f"{pendente_secao}. {p}"
+        pendente_secao = ""
+        if novo_item and "." not in novo_item:            # item de 1º nível = seção ("4." / "4. ANÁLISE")
+            resto = (mi.group(2) or "").strip()
+            if resto and _titulo_caixa_alta(resto):
+                secao = f"{novo_item}. {resto}"
+            elif not resto:
+                pendente_secao = novo_item
+        elif not novo_item and _titulo_caixa_alta(p) and por_pagina:  # manual: título de capítulo/seção
+            secao = p
+        # fecha o trecho: estourou o tamanho, ou começa item de 1º/2º nível com o trecho já razoável
+        nivel = novo_item.count(".") if novo_item else 9
+        if atual and (len(atual) + len(ln) > max_car or (novo_item and nivel <= 1 and len(atual) > max_car * 0.6)):
+            anterior = atual
+            fechar()
+            atual = _sobreposicao(anterior, sobreposicao)
+            pag_ini, secao_ini = _pagina(inicio, mapa), secao
+        if not atual.strip():
+            pag_ini, secao_ini = _pagina(inicio, mapa), secao
+        if novo_item:
+            item = novo_item
+        if item and (not itens_atual or itens_atual[-1] != item):
+            itens_atual.append(item)
+        atual = f"{atual}\n{ln}" if atual else ln
+    if atual:
+        fechar()
+    return saida
+
+
 def chunks_por_janela(doc: dict, max_car: int = 1000, sobreposicao: int = 200,
                       estrategia: str = "janela") -> list[Chunk]:
     """Janela fixa (baseline) ou por parágrafos (documentos não articulados)."""
@@ -315,7 +457,7 @@ def chunks_por_janela(doc: dict, max_car: int = 1000, sobreposicao: int = 200,
             for par in pars:
                 if len(atual) + len(par) > max_car and atual:
                     pedacos.append(atual)
-                    atual = atual[-sobreposicao:] + "\n" + par  # sobreposição pequena entre janelas
+                    atual = (_sobreposicao(atual, sobreposicao) + "\n" + par).lstrip()  # sem cortar palavra
                 else:
                     atual = f"{atual}\n{par}".strip()
             if atual:
@@ -328,7 +470,7 @@ def chunks_por_janela(doc: dict, max_car: int = 1000, sobreposicao: int = 200,
     return saida
 
 
-def _novo_chunk(doc, art, art_id, hier, pag, texto, notas, estrategia, parte, locais=None) -> Chunk:
+def _novo_chunk(doc, art, art_id, hier, pag, texto, notas, estrategia, parte, locais=None, local="") -> Chunk:
     texto, _ = mascarar_pii(texto)
     disp = f"{doc['norma_id']}#art{art_id}" if art_id else None
     cid = f"{disp or doc['documento_id']}#p{pag or 0}#{estrategia}{parte}"
@@ -340,7 +482,8 @@ def _novo_chunk(doc, art, art_id, hier, pag, texto, notas, estrategia, parte, lo
                  notas_local=list(locais) if locais and len(locais) == len(notas) else [""] * len(notas),
                  estrategia=estrategia, parte=parte, url=doc.get("url", ""), tema=doc.get("tema", []),
                  vigente=doc.get("vigente", True), revogada_por=doc.get("revogada_por", ""),
-                 vigencia_fim=doc.get("vigencia_fim", ""), papel=doc.get("papel", "principal"))
+                 vigencia_fim=doc.get("vigencia_fim", ""), papel=doc.get("papel", "principal"),
+                 titulo=doc.get("titulo", ""), local=local)
 
 
 RX_QUESTAO = re.compile(r"(?m)^QUEST[ÃA]O\s+(\d+)\s*[–-]\s*")

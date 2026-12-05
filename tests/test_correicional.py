@@ -95,3 +95,76 @@ def test_dou_formatar_vazio_sugere_portal():
     r = {"termos": "x", "secao": "2", "ano": 2025, "periodo": "01/01 a 31/12", "publicacoes": [],
          "portal": dou.link_portal("x")}
     assert "in.gov.br" in dou.formatar(r)
+
+
+# ---------------------------------------------------------------- documentos não normativos
+NOTA = """CONTROLADORIA-GERAL DA UNIÃO
+NOTA TÉCNICA Nº 93/2024/CGUNE/CRG
+1.
+ASSUNTO
+1.1.
+Enquadramento disciplinar do assédio moral.
+2.
+REFERÊNCIAS
+2.1.
+Lei nº 8.112, de 1990.
+4.
+ANÁLISE
+4.1.
+O assédio moral pode configurar infração. Art. 117. Ao servidor é proibido:
+Art. 132. A demissão será aplicada nos seguintes casos:
+Art. 116. São deveres do servidor:
+4.2.
+Conclui-se pelo enquadramento conforme o caso concreto.
+"""
+
+
+def _doc(texto, tipo="Nota Técnica", numero="93", ano=2024):
+    return {"norma_id": f"NT-{numero}-{ano}", "documento_id": "x", "tipo": tipo, "numero": numero, "ano": ano,
+            "titulo": "Nota Técnica n. 93", "url": "", "tema": [], "paginas": [{"pagina": 1, "texto": texto}]}
+
+
+def test_nota_tecnica_nao_vira_artigo_e_leva_assunto_e_item():
+    from previdia import chunking
+    cs = chunking.gerar_chunks([_doc(NOTA)])
+    assert cs and all(c.artigo is None for c in cs)          # transcrição de "Art. 132" não é artigo da nota
+    assert all("Assunto: Enquadramento disciplinar do assédio moral." in c.hierarquia for c in cs)
+    assert cs[0].local.startswith(("item ", "itens ")) and cs[0].rotulo().startswith("Nota Técnica 93/2024, ite")
+    assert "Assunto: Enquadramento" in cs[0].texto_indexado
+
+
+def test_sobreposicao_nunca_corta_palavra():
+    from previdia.chunking import _sobreposicao
+    t = "O tratamento correcional dos assédios moral e sexual exige apuração cuidadosa"
+    s = _sobreposicao(t, 30)
+    assert s and t.endswith(s) and t[len(t) - len(s) - 1] in " .\n"
+
+
+def test_manual_sem_numero_usa_titulo_e_pagina():
+    from previdia import chunking
+    d = _doc("CAPÍTULO 3 RITO SUMÁRIO\n" + "Texto do manual sobre o rito sumário. " * 40, tipo="Manual",
+             numero="H21964", ano=2025)
+    d["titulo"] = "Manual de Processo Administrativo Disciplinar [2025]"
+    c = chunking.gerar_chunks([d])[0]
+    assert c.rotulo() == "Manual de Processo Administrativo Disciplinar [2025], p. 1"
+
+
+def test_cache_de_embeddings_reaproveita(tmp_path, chunks):
+    import numpy as np
+
+    from previdia import pipeline
+    from previdia.indice import Buscador
+
+    class Cod:
+        nome, chamadas = "falso", []
+
+        def passagens(self, textos, lote=32):
+            self.chamadas.append(len(textos))
+            return np.ones((len(textos), 4), dtype="float32")
+
+    cod = Cod()
+    Buscador(chunks, cod).salvar(tmp_path)
+    cod.chamadas.clear()
+    novo = chunks[:-1] + [type(chunks[-1])(**{**chunks[-1].__dict__, "texto_indexado": "texto novo"})]
+    v = pipeline.vetores_com_cache(cod, novo, [tmp_path])
+    assert v.shape == (len(novo), 4) and cod.chamadas == [1]   # só o trecho alterado foi recalculado
