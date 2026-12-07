@@ -51,6 +51,9 @@ Tudo fica na pasta `%LOCALAPPDATA%\CorregIA`, só para o seu usuário.
   e oferece **"Usar nesta aba"**. Ao aceitar, a outra janela fica desativada.
 - **Para encerrar, basta fechar a janela.** O CorregIA se desliga sozinho 30 segundos depois e libera a
   memória. Se uma inclusão de documento estiver em andamento, ele espera ela terminar.
+- **Para fechar na hora** (por exemplo, se a janela travou), use **menu Iniciar > CorregIA > Parar CorregIA**.
+- Nada disso usa Docker. Os arquivos `INICIAR_`/`PARAR_CorregIA_Docker.bat` da pasta `scripts/windows_docker/` do
+  repositório são de outra forma de instalação (com Docker Desktop) e não servem para a versão instalada aqui.
 
 ## Atualizar ou trocar o modelo
 

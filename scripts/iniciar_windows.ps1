@@ -31,7 +31,7 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Write-Host "Docker Desktop instalado!" -ForegroundColor Green
     Write-Host "1. REINICIE o computador." -ForegroundColor Yellow
     Write-Host "2. Abra o Docker Desktop, aceite os termos e espere ficar pronto."
-    Write-Host "3. De dois cliques no INICIAR_CorregIA_Docker.bat de novo."
+    Write-Host "3. De dois cliques no scripts\windows_docker\INICIAR_CorregIA_Docker.bat de novo."
     exit 1
 }
 & docker info *> $null

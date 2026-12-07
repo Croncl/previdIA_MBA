@@ -97,3 +97,14 @@ def test_lancador_janela_ja_aberta_nao_sobe_outro_servidor(monkeypatch):
     assert L.main() == 0 and "já está aberto" in msgs[0] and not abertas
     monkeypatch.setattr(L, "ler_json", lambda url, tempo=2: {"app": "corregia", "conectada": False})
     assert L.main() == 0 and abertas == ["http://127.0.0.1:7861"]     # servidor no ar sem janela: só abre a janela
+
+
+def test_parar_nativo_sem_docker_e_raiz_sem_bat_de_docker():
+    """Quem instalou pelo Instalar_CorregIA.bat não tem Docker: abrir/parar têm de ser nativos, e os .bat do caminho
+    com Docker não podem ficar na raiz, onde parecem ser os da versão instalada."""
+    b = (INST / "Parar_CorregIA.bat").read_bytes()
+    assert b.isascii() and b.count(b"\n") == b.count(b"\r\n")
+    assert b"docker compose" not in b.lower() and b"iniciar_corregia.py" in b   # comando, não a palavra
+    t = (INST / "Instalar_CorregIA.bat").read_text(encoding="utf-8")
+    assert "'Parar_CorregIA.bat'" in t and "Parar CorregIA.lnk" in t
+    assert not [p.name for p in RAIZ.glob("*.bat")]

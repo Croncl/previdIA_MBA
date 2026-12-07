@@ -587,7 +587,7 @@ function Criar-Atalho($arquivo, $alvo, $argumentos, $descricao, $pasta = $PROG) 
 
 function Etapa-Atalhos {
     Titulo 'Atalhos e "Adicionar ou remover programas"'
-    foreach ($b in 'Instalar_CorregIA.bat', 'Desinstalar_CorregIA.bat') {
+    foreach ($b in 'Instalar_CorregIA.bat', 'Desinstalar_CorregIA.bat', 'Parar_CorregIA.bat') {
         $origem = Join-Path $PROG "instalador\$b"
         if (Test-Path $origem) { Copy-Item $origem (Join-Path $BASE $b) -Force }
     }
@@ -597,6 +597,7 @@ function Etapa-Atalhos {
     Pasta $menu
     Criar-Atalho (Join-Path ([Environment]::GetFolderPath('Desktop')) 'CorregIA.lnk') $VPYW $abrir 'Abrir o CorregIA'
     Criar-Atalho (Join-Path $menu 'CorregIA.lnk') $VPYW $abrir 'Abrir o CorregIA'
+    Criar-Atalho (Join-Path $menu 'Parar CorregIA.lnk') $cmd "/c `"`"$BASE\Parar_CorregIA.bat`"`"" 'Fechar o CorregIA agora (sem esperar os 30 s)' $env:TEMP
     Criar-Atalho (Join-Path $menu 'Atualizar CorregIA.lnk') $cmd "/c `"`"$BASE\Instalar_CorregIA.bat`"`"" 'Atualizar, trocar o modelo ou reparar o CorregIA' $env:TEMP
     Criar-Atalho (Join-Path $menu 'Desinstalar CorregIA.lnk') $cmd "/c `"`"$BASE\Desinstalar_CorregIA.bat`"`"" 'Remover o CorregIA deste computador' $env:TEMP
     # registro por usuário (HKCU): aparece em "Adicionar ou remover programas" sem precisar de administrador

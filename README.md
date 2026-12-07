@@ -109,8 +109,10 @@ docker compose up -d app                               # http://localhost:7861
 
 ### Windows com Docker
 Com o Docker Desktop instalado, baixe o branch (`git clone -b correicional …` ou o ZIP do branch no GitHub) e dê dois
-cliques em `INICIAR_CorregIA_Docker.bat`: ele baixa os modelos, a Base da CGU e a legislação, constrói o índice na
-primeira vez e abre **http://localhost:7861** (`PARAR_CorregIA_Docker.bat` desliga). Sem Docker, use o instalador acima.
+cliques em `scripts/windows_docker/INICIAR_CorregIA_Docker.bat`: ele baixa os modelos, a Base da CGU e a legislação,
+constrói o índice na primeira vez e abre **http://localhost:7861** (`PARAR_CorregIA_Docker.bat`, na mesma pasta,
+desliga). Esses dois só valem para o Docker: quem instalou pelo `Instalar_CorregIA.bat` abre pelo atalho **CorregIA** e
+fecha pela janela (ou por **menu Iniciar > CorregIA > Parar CorregIA**).
 O PrevidIA e a sua entrega (notebook, relatório) ficam só no `main`.
 
 ## Interface
