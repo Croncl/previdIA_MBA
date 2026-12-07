@@ -114,11 +114,19 @@ APELIDOS = [  # nome usual -> norma_id (só vale se a norma estiver no acervo)
 ]
 
 
-def referencias(pergunta: str, chunks: list[Chunk]) -> tuple[set[str], str | None]:
-    """Normas e artigo citados explicitamente na pergunta (número + tipo: "Súmula 340" não vira a Lei 340)."""
+def catalogo_numeros(chunks: list[Chunk]) -> tuple[dict[str, dict[str, str]], set[str]]:
+    """Número da norma -> {norma_id: tipo}, e os norma_id do acervo. Percorre todos os trechos: o Buscador monta
+    uma vez e reaproveita (antes era refeito a cada chamada, 7 vezes por pergunta)."""
     por_numero: dict[str, dict[str, str]] = {}
     for c in chunks:
         por_numero.setdefault(c.numero.replace(".", ""), {})[c.norma_id] = c.tipo
+    return por_numero, {c.norma_id for c in chunks}
+
+
+def referencias(pergunta: str, chunks: list[Chunk],
+                catalogo: tuple[dict[str, dict[str, str]], set[str]] | None = None) -> tuple[set[str], str | None]:
+    """Normas e artigo citados explicitamente na pergunta (número + tipo: "Súmula 340" não vira a Lei 340)."""
+    por_numero, no_acervo = catalogo or catalogo_numeros(chunks)
     normas = set()
     for m in RX_REF_NORMA.finditer(pergunta):
         cands = por_numero.get(m.group(2).replace(".", ""), {})
@@ -128,8 +136,7 @@ def referencias(pergunta: str, chunks: list[Chunk]) -> tuple[set[str], str | Non
         mesmos = {n for n, t in cands.items() if sem_acento(t.lower()).startswith(citado.split()[0])}
         normas |= mesmos or (set(cands) if len(cands) == 1 else set())
     if any(rx.search(pergunta) for rx, _ in APELIDOS):
-        no_acervo = {c.norma_id for c in chunks}
-        normas |= {nid for rx, nid in APELIDOS if rx.search(pergunta) and nid in no_acervo}
+        normas |={nid for rx, nid in APELIDOS if rx.search(pergunta) and nid in no_acervo}
     m = RX_REF_ART.search(pergunta)
     art = re.sub(r"\s", "", m.group(1)).replace(".", "").upper() if m else None
     return normas, art
@@ -162,6 +169,31 @@ class Buscador:
         for i, c in enumerate(chunks):
             if c.artigo:
                 self._por_artigo.setdefault((c.norma_id, c.artigo.upper()), []).append(i)
+        # Memórias por pergunta: uma busca consulta várias vezes as normas citadas (lista "ref", lista "norma",
+        # hierarquia, alteradora, reordenador, vigência) e pede o vetor do mesmo texto mais de uma vez.
+        self._catalogo = catalogo_numeros(chunks)
+        self._info_norma = {c.norma_id: c for c in chunks}
+        self._memo_ref: tuple[str, tuple[set[str], str | None]] = ("", (set(), None))
+        self._memo_vet: dict[str, np.ndarray] = {}
+
+    def _referencias(self, pergunta: str) -> tuple[set[str], str | None]:
+        texto, res = self._memo_ref  # uma tupla só: leitura e troca atômicas entre threads
+        if texto != pergunta or not pergunta:
+            res = referencias(pergunta, self.chunks, self._catalogo)
+            self._memo_ref = (pergunta, res)
+        return set(res[0]), res[1]
+
+    def _vetor(self, texto: str) -> np.ndarray:
+        v = self._memo_vet.get(texto)
+        if v is None:
+            v = self.cod.consulta(texto).reshape(1, -1).astype("float32")
+            if len(self._memo_vet) >= 16:
+                try:
+                    self._memo_vet.pop(next(iter(self._memo_vet)), None)
+                except (RuntimeError, StopIteration):  # outra thread mexeu no dicionário: limpa tudo
+                    self._memo_vet = {}
+            self._memo_vet[texto] = v
+        return v
 
     def normas_da_orientacao(self, chunk: Chunk, maximo: int = 3) -> list[Chunk]:
         """Artigos de norma citados no texto de um material orientativo (D-50): a fonte é a norma, não a orientação.
@@ -177,8 +209,7 @@ class Buscador:
 
     # ------------------------------------------------------------ listas de candidatos
     def denso(self, pergunta: str, n: int) -> list[tuple[int, float]]:
-        vq = self.cod.consulta(pergunta).reshape(1, -1).astype("float32")
-        sims, ids = self.indice.search(vq, min(n, len(self.chunks)))
+        sims, ids = self.indice.search(self._vetor(pergunta), min(n, len(self.chunks)))
         return [(int(i), float(s)) for i, s in zip(ids[0], sims[0]) if i >= 0]
 
     def lexical(self, pergunta: str, n: int, so_vigentes: bool = False, extras: str = "",
@@ -195,16 +226,16 @@ class Buscador:
 
     def normas_citadas(self, pergunta: str) -> set[str]:
         """norma_id citados na pergunta ("IN 77", "Lei 8.213", "Portaria 993")."""
-        return referencias(pergunta, self.chunks)[0]
+        return self._referencias(pergunta)[0]
 
     def por_referencia(self, pergunta: str) -> list[tuple[int, float]]:
-        normas, art = referencias(pergunta, self.chunks)
+        normas, art = self._referencias(pergunta)
         if not art:
             return []
-        alvo = normas or {c.norma_id for c in self.chunks}
+        alvo = normas or set(self._catalogo[1])
         # ordem fixa e com sentido jurídico (antes era a de um set: mudava a cada execução — DIARIO M17):
         # maior hierarquia (peso) primeiro, principal antes de alteradora, vigente antes de revogada
-        info = {c.norma_id: c for c in self.chunks}
+        info = self._info_norma
         alvo = sorted(alvo, key=lambda n: (-self.pesos_tipo.get(info[n].tipo, 1.0) if n in info else 0,
                                            getattr(info.get(n), "papel", "") == "alteradora",
                                            not getattr(info.get(n), "vigente", True), n))

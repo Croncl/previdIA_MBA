@@ -85,6 +85,7 @@ class Resposta:
     bloqueio: str = ""
     motivo_abstencao: str = ""
     sim_max: float = 0.0
+    citacao_explicita: bool = False  # a busca achou a norma/artigo citados: o limiar de similaridade não se aplica
     modelo: str = ""
     segundos: float = 0.0
     seg_busca: float = 0.0
@@ -271,7 +272,12 @@ class RAG:
         t_busca = time.time() - t0
         base = dict(pergunta=pergunta, trechos=[r.para_dict() for r in res], sim_max=round(sim, 4),
                     seg_busca=round(t_busca, 3), pii_mascarada=pii)
-        if not res or sim < self.limiar:
+        # A similaridade de vetores é um sinal fraco quando a pergunta cita a norma ou o artigo: "art. 132 da Lei
+        # 8.112" é curta e pode ficar abaixo do limiar mesmo com o trecho exato em mãos. Se a busca achou a norma
+        # ou o artigo citados, quem decide se há resposta é o modelo (que também se abstém sem evidência).
+        citou = any("ref" in r.origem or "norma" in r.origem for r in res)
+        base["citacao_explicita"] = citou
+        if not res or (sim < self.limiar and not citou):
             return Resposta(resposta="", encontrou=False, motivo_abstencao=f"similaridade {sim:.2f} < limiar "
                             f"{self.limiar:.2f}", segundos=round(time.time() - t0, 2), **base)
         if self.llm is None:  # modo só-recuperação (avaliação separada da geração)
