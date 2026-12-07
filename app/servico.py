@@ -344,6 +344,15 @@ class Servico:
         return dou.buscar(termos, secao, ano, inicio or "01/01", fim or "31/12", int(pagina or 1))
 
     @staticmethod
+    def buscar_dou_anos(termos: str, secao: str, ano_ini: int, ano_fim: int, inicio: str = "01/01",
+                        fim: str = "31/12") -> dict:
+        """Mesma busca em vários anos (o DOU não cruza anos): a 1ª página de cada, do mais recente ao mais antigo."""
+        ano_ini, ano_fim = sorted((int(ano_ini), int(ano_fim)))
+        anos = dou.buscar_anos(termos, list(range(ano_ini, ano_fim + 1)), secao,
+                               inicio=inicio or "01/01", fim=fim or "31/12")
+        return {"anos": anos, "total": sum(r["total"] for r in anos)}
+
+    @staticmethod
     def ler_dou(data: str, pagina: int, jornal: int, foco: str = "") -> str:
         return dou.ler_pagina(data, pagina, jornal, foco)
 

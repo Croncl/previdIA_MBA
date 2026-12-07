@@ -1,0 +1,3 @@
+# o cmd do Windows exige CRLF nos .bat (o instalador é um .bat com PowerShell embutido). -text: o Git guarda os bytes
+# como estão, então o arquivo baixado pelo navegador (release, raw, ZIP) também vem com CRLF.
+instalador/*.bat -text

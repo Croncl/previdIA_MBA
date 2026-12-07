@@ -244,3 +244,23 @@ def test_traco_separador_nao_vira_sufixo_de_artigo():
          "Art. 2º-A. Texto do artigo acrescido.\n")
     d = {**_doc(t, tipo="Decreto-Lei", numero="2.848", ano=1940), "norma_id": "DL-2848-1940"}
     assert [c.artigo for c in chunking.gerar_chunks([d]) if c.artigo] == ["312", "313-A", "5", "2-A"]
+
+
+def test_dou_buscar_anos_um_por_ano(monkeypatch):
+    import pytest
+
+    import previdia.corpus as corpus
+    feitos = []
+
+    def falso(termos, secao, ano, inicio, fim, sessao=None):
+        feitos.append((ano, inicio, fim))
+        return {"ano": ano, "total": 12, "publicacoes": [{"n": i} for i in range(12)]}
+
+    monkeypatch.setattr(dou, "buscar", falso)
+    monkeypatch.setattr(corpus, "sessao_http", lambda: object())
+    r = dou.buscar_anos("demissão", [2023, 2025, 2024, 2024], "2", max_por_ano=5, inicio="01/03", fim="30/06")
+    assert [a["ano"] for a in r] == [2025, 2024, 2023]          # sem repetição, do mais recente ao mais antigo
+    assert all(len(a["publicacoes"]) == 5 and a["total"] == 12 for a in r)
+    assert feitos[0] == (2025, "01/03", "30/06")                 # o período DD/MM vale para cada ano
+    with pytest.raises(ValueError):
+        dou.buscar_anos("x", list(range(2000, 2000 + dou.MAX_ANOS + 1)))

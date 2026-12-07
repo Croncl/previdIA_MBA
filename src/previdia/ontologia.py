@@ -22,7 +22,7 @@ from rdflib import RDF, RDFS, BNode, Graph, Literal, Namespace, URIRef
 from rdflib.namespace import DCTERMS, OWL, PROV, SKOS, XSD
 
 from .chunking import Chunk
-from .indice import sem_acento
+from .texto import sem_acento
 
 PREV = Namespace("http://previdia.local/ontologia#")
 RES = Namespace("http://previdia.local/recurso/")

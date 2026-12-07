@@ -5,10 +5,12 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const ESTADO = { info: null, chatId: null, normasCarregadas: false, avCarregada: false, ingCarregada: false };
 
 // ---------------------------------------------------------------- utilitários
+let ABA = "";  // id desta aba (uma aba por vez: ver umaAbaPorVez)
 async function api(url, opcoes = {}) {
   const o = { ...opcoes };
   o.headers = { ...(o.headers || {}) };
   if (o.pid) { o.headers["X-Pedido"] = o.pid; delete o.pid; }
+  if (ABA) o.headers["X-Aba"] = ABA;
   if (o.json !== undefined) {
     o.method = o.method || "POST";
     o.headers["Content-Type"] = "application/json";
@@ -18,6 +20,7 @@ async function api(url, opcoes = {}) {
   const r = await fetch(url, o);
   const tipo = r.headers.get("content-type") || "";
   const corpo = tipo.includes("json") ? await r.json() : await r.text();
+  if (r.status === 409 && corpo && corpo.aba_desativada && window.abaDesativada) window.abaDesativada();
   if (!r.ok) throw new Error((corpo && corpo.detail) || corpo || r.statusText);
   return corpo;
 }
@@ -418,12 +421,23 @@ function iniciarPerguntar() {
 }
 
 // ---------------------------------------------------------------- DOU
+const resultadoDou = (p, i) => `<div class="resultado">
+    <div class="meta">DOU Seção ${esc(p.secao)} · ${esc(p.data)} · pág. ${esc(p.pagina)}${p.edicao ? ` · edição ${esc(p.edicao)}` : ""}</div>
+    <div>${esc(p.trecho)}</div>
+    <div class="acoes" style="margin-top:.35rem"><a href="${esc(p.link)}" target="_blank" rel="noopener">Abrir a página no DOU</a>
+      <button type="button" class="pequeno" data-ler="${i}">Ler o texto aqui</button></div>
+    <pre class="texto-pagina" hidden></pre></div>`;
+function ligarLeituraDou(caixa, publicacoes) {
+  $$("[data-ler]", caixa).forEach((b) => (b.onclick = () => lerPaginaDou(publicacoes[Number(b.dataset.ler)], b)));
+}
 async function buscarDou(e, pagina = 1) {
   e && e.preventDefault();
   const termos = $("#dou-termos").value.trim();
   if (!termos) return;
+  const ano = $("#dou-ano").value, anoFim = $("#dou-ano-fim").value;
+  if (ano && anoFim && ano !== anoFim) return buscarDouAnos(termos, ano, anoFim);
   const q = new URLSearchParams({ termos, secao: $("#dou-secao").value, inicio: $("#dou-inicio").value || "01/01", fim: $("#dou-fim").value || "31/12", pagina });
-  if ($("#dou-ano").value) q.set("ano", $("#dou-ano").value);
+  if (ano || anoFim) q.set("ano", ano || anoFim);
   const caixa = $("#dou-resultados"), info = $("#dou-info"), botao = $('#form-dou button[type="submit"]');
   ocupado(botao, true, "Buscando…"); info.textContent = "";
   try {
@@ -432,18 +446,42 @@ async function buscarDou(e, pagina = 1) {
     const total = r.total, porPag = 10, paginas = Math.max(1, Math.ceil(total / porPag));
     info.textContent = `${total} publicação(ões) em ${r.ano}` + (r.aviso ? ` · ${r.aviso}` : "");
     caixa.hidden = false;
-    caixa.innerHTML = (r.publicacoes.length ? r.publicacoes.map((p, i) => `<div class="resultado">
-        <div class="meta">DOU Seção ${esc(p.secao)} · ${esc(p.data)} · pág. ${esc(p.pagina)}${p.edicao ? ` · edição ${esc(p.edicao)}` : ""}</div>
-        <div>${esc(p.trecho)}</div>
-        <div class="acoes" style="margin-top:.35rem"><a href="${esc(p.link)}" target="_blank" rel="noopener">Abrir a página no DOU</a>
-          <button type="button" class="pequeno" data-ler="${i}">Ler o texto aqui</button></div>
-        <pre class="texto-pagina" hidden></pre></div>`).join("")
+    caixa.innerHTML = (r.publicacoes.length ? r.publicacoes.map(resultadoDou).join("")
       : `<p>Nenhuma publicação. Tente outro ano, outra seção ou menos palavras. <a href="${esc(r.portal)}" target="_blank" rel="noopener">Buscar no portal in.gov.br</a></p>`)
       + (paginas > 1 ? `<div class="acoes" style="margin-top:.75rem"><button type="button" id="dou-ant" ${pagina <= 1 ? "disabled" : ""}>Anterior</button>
           <span class="ajuda">página ${pagina} de ${paginas}</span><button type="button" id="dou-prox" ${pagina >= paginas ? "disabled" : ""}>Próxima</button></div>` : "");
-    $$("[data-ler]", caixa).forEach((b) => (b.onclick = () => lerPaginaDou(r.publicacoes[Number(b.dataset.ler)], b)));
+    ligarLeituraDou(caixa, r.publicacoes);
     if ($("#dou-ant")) $("#dou-ant").onclick = () => buscarDou(null, pagina - 1);
     if ($("#dou-prox")) $("#dou-prox").onclick = () => buscarDou(null, pagina + 1);
+  } catch (err) { caixa.hidden = false; caixa.innerHTML = `<p class="erro">${esc(err.message)}</p>`; }
+  finally { ocupado(botao, false); }
+}
+async function buscarDouAnos(termos, ano, anoFim) {
+  const [ini, fim] = [Number(ano), Number(anoFim)].sort((a, b) => a - b);
+  if (fim - ini + 1 > 10) { $("#dou-info").textContent = "No máximo 10 anos por busca."; return; }
+  const q = new URLSearchParams({ termos, secao: $("#dou-secao").value, ano_ini: ini, ano_fim: fim,
+    inicio: $("#dou-inicio").value || "01/01", fim: $("#dou-fim").value || "31/12" });
+  const caixa = $("#dou-resultados"), info = $("#dou-info"), botao = $('#form-dou button[type="submit"]');
+  ocupado(botao, true, "Buscando…"); info.textContent = `Uma consulta por ano (${fim - ini + 1}): pode levar um pouco.`;
+  try {
+    const r = await comPedido(`Buscando no DOU de ${ini} a ${fim}`, (o) => api("/api/dou/anos?" + q, o));
+    if (r.cancelado || r.ignorado) { info.textContent = r.cancelado ? "Busca cancelada." : ""; return; }
+    const avisos = [...new Set(r.anos.map((a) => a.aviso).filter(Boolean))];
+    info.textContent = `${r.total} publicação(ões) de ${ini} a ${fim}` + (avisos.length ? ` · ${avisos.join(" · ")}` : "");
+    const todas = [];
+    caixa.hidden = false;
+    caixa.innerHTML = r.anos.map((a) => {
+      const itens = a.publicacoes.map((p) => resultadoDou(p, todas.push(p) - 1)).join("");
+      const mais = a.total > a.publicacoes.length
+        ? ` <button type="button" class="pequeno" data-ano-dou="${a.ano}">Ver todas de ${a.ano}</button>` : "";
+      return `<h3>${a.ano} <span class="etiqueta">${a.total}</span>${mais}</h3>`
+        + (itens || '<p class="ajuda">Nenhuma publicação neste ano.</p>');
+    }).join("") + (r.total ? "" : `<p><a href="${esc(r.anos[0].portal)}" target="_blank" rel="noopener">Buscar no portal in.gov.br</a></p>`);
+    ligarLeituraDou(caixa, todas);
+    $$("[data-ano-dou]", caixa).forEach((b) => (b.onclick = () => {
+      $("#dou-ano").value = b.dataset.anoDou; $("#dou-ano-fim").value = "";
+      buscarDou(null, 1);
+    }));
   } catch (err) { caixa.hidden = false; caixa.innerHTML = `<p class="erro">${esc(err.message)}</p>`; }
   finally { ocupado(botao, false); }
 }
@@ -813,33 +851,60 @@ function iniciarIngestao() {
 }
 
 // ---------------------------------------------------------------- uma aba por vez
-/* Web Locks: a aba que tem a trava "corregia-aba" funciona; outra aba do mesmo navegador mostra o aviso e só
-   inicia (sem disparar nenhuma chamada à API) se a pessoa clicar em "Usar nesta aba" — aí a aba antiga solta a
-   trava e fica desativada. Navegador sem Web Locks: segue sem a trava (o servidor já atende um pedido por vez). */
+/* A trava fica no servidor (app/presenca.py): vale entre navegadores e janelas anônimas. A aba mantém uma conexão
+   permanente (EventSource); se outra aba já está em uso, esta mostra o aviso e só inicia (sem chamar a API) quando a
+   pessoa clica em "Usar nesta aba" — aí a outra fica desativada. A mesma conexão mostra ao servidor que o navegador
+   está aberto: no Windows, fechada a janela, o CorregIA se encerra sozinho em 30 s.
+   F5 não conta como outra aba: ao sair, a página guarda o id dela; ao voltar, manda esse id como "anterior". */
 function umaAbaPorVez(iniciar) {
-  if (!navigator.locks) { iniciar(); return; }
-  const canal = "BroadcastChannel" in window ? new BroadcastChannel("corregia-aba") : null;
-  const caixa = $("#aba-bloqueada"), texto = $("#aba-bloqueada-texto");
-  let iniciado = false, soltar = null;
-  const pegar = (opcoes) => navigator.locks.request("corregia-aba", opcoes, (trava) => {
-    if (!trava) { caixa.hidden = false; $("#aba-usar-aqui").focus(); return; }
-    if (iniciado) { location.reload(); return; }  // aba que tinha sido desativada: recarrega com o estado atual
-    caixa.hidden = true; iniciado = true; iniciar();
-    return new Promise((r) => (soltar = r));  // segura a trava enquanto a aba estiver aberta
+  if (!("EventSource" in window)) { iniciar(); return; }
+  const anterior = sessionStorage.getItem("corregia-aba-saiu") || "";
+  sessionStorage.removeItem("corregia-aba-saiu");
+  ABA = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`).replace(/[^\w-]/g, "");
+  const caixa = $("#aba-bloqueada"), titulo = $("#t-aba-bloqueada"), texto = $("#aba-bloqueada-texto"), botao = $("#aba-usar-aqui");
+  let fonte = null, iniciado = false, desativada = false, perdida = null;
+  const mostrar = (t, p, comBotao = true) => {
+    titulo.textContent = t; texto.textContent = p; botao.hidden = !comBotao; botao.disabled = false;
+    caixa.hidden = false; if (comBotao) botao.focus();
+  };
+  const conectar = (assumir) => {
+    if (fonte) fonte.close();
+    const q = new URLSearchParams({ aba: ABA });
+    if (anterior && !iniciado) q.set("anterior", anterior);
+    if (assumir) q.set("assumir", "true");
+    fonte = new EventSource("/api/presenca?" + q);
+    fonte.addEventListener("ok", () => {
+      clearTimeout(perdida); perdida = null; desativada = false; caixa.hidden = true;
+      if (!iniciado) { iniciado = true; iniciar(); }
+    });
+    fonte.addEventListener("ocupado", () => {
+      fonte.close();
+      mostrar("O CorregIA já está aberto em outra aba ou janela",
+        "Para não sobrecarregar a máquina, ele funciona em uma aba por vez. Volte para a outra janela ou passe a usar esta (a outra fica desativada).");
+    });
+    fonte.addEventListener("desativada", () => {
+      fonte.close(); desativada = true;
+      mostrar("Esta aba foi desativada", "O CorregIA passou a ser usado em outra aba ou janela. Para voltar a usar esta, clique abaixo (a outra fica desativada).");
+    });
+    fonte.onerror = () => {  // o EventSource tenta reconectar sozinho; se não voltar, o servidor foi encerrado
+      if (desativada || perdida) return;
+      if (!iniciado && fonte.readyState === EventSource.CLOSED) {  // servidor sem /api/presenca (versão antiga): segue sem a trava
+        fetch("/api/presenca/estado").then((r) => { if (r.status === 404 && !iniciado) { iniciado = true; caixa.hidden = true; iniciar(); } }).catch(() => {});
+      }
+      perdida = setTimeout(() => mostrar("O CorregIA foi encerrado",
+        "A conexão com o programa caiu (ele se encerra sozinho quando a janela fica fechada). Abra de novo pelo atalho CorregIA na área de trabalho.", false), 8000);
+    };
+  };
+  botao.onclick = () => { botao.disabled = true; conectar(true); };
+  window.abaDesativada = () => { if (fonte) fonte.close(); desativada = true;
+    mostrar("Esta aba foi desativada", "O CorregIA está em uso em outra aba ou janela. Para usar esta, clique abaixo (a outra fica desativada)."); };
+  addEventListener("pagehide", () => {
+    sessionStorage.setItem("corregia-aba-saiu", ABA);
+    if (fonte) fonte.close();
+    navigator.sendBeacon && navigator.sendBeacon("/api/presenca/sair?" + new URLSearchParams({ aba: ABA }));
   });
-  if (canal) canal.onmessage = (e) => {
-    if (e.data !== "assumir" || !soltar) return;
-    soltar(); soltar = null;
-    $("#t-aba-bloqueada").textContent = "Esta aba foi desativada";
-    texto.textContent = "O CorregIA passou a ser usado em outra aba. Para voltar a usar esta, clique abaixo (a outra fica desativada).";
-    $("#aba-usar-aqui").disabled = false; caixa.hidden = false;
-  };
-  $("#aba-usar-aqui").onclick = () => {
-    $("#aba-usar-aqui").disabled = true;
-    if (canal) canal.postMessage("assumir");
-    pegar({});  // espera a outra aba soltar a trava
-  };
-  pegar({ ifAvailable: true });
+  addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });  // voltou do cache do navegador
+  conectar(false);
 }
 
 // ---------------------------------------------------------------- início

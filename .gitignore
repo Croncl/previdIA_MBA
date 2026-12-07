@@ -40,3 +40,6 @@ index_corr.novo/
 index_corr.anterior/
 results_corr/
 data_corr/seguranca/
+
+# pacote de dados do instalador do Windows (scripts/empacotar_dados_windows.py): vai para o release, não para o Git
+dist/

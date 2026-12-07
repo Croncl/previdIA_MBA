@@ -20,11 +20,22 @@ from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Str
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
+from presenca import Presenca  # noqa: E402
 from previdia.config import CFG  # noqa: E402
 
 WEB = RAIZ / "app" / "web"
 app = FastAPI(title="CorregIA", docs_url="/api/docs", redoc_url=None)
 MAX_UPLOAD = 100 * 1024 * 1024  # 100 MB por arquivo na ingestão
+
+
+def _pedido_em_andamento() -> bool:
+    p = _SERVICO.pedido_atual if _SERVICO else None
+    return bool(p and not p["cancelado"])
+
+
+# Uma aba por vez e, com DESLIGAR_SEM_ABA=<s> (o lançador do Windows usa 30), desligar sem aba aberta (app/presenca.py)
+PRESENCA = Presenca(desligar_apos=float(__import__("os").environ.get("DESLIGAR_SEM_ABA", "0") or 0),
+                    ocupado=_pedido_em_andamento)
 
 # ---------------------------------------------------------------- segurança do servidor (ver docs/SEGURANCA.md)
 # Nomes aceitos no cabeçalho Host: protege contra DNS rebinding (um site malicioso apontando um domínio para
@@ -55,6 +66,11 @@ async def seguranca_http(request, call_next):
     if host and host not in HOSTS and host.strip("[]") not in HOSTS:
         registrar("host_recusado", host=host, caminho=request.url.path)
         return JSONResponse({"detail": "host não permitido"}, status_code=400)
+    aba = request.headers.get("x-aba")
+    if aba and request.url.path.startswith("/api/") and not request.url.path.startswith("/api/presenca") \
+            and not PRESENCA.pode_usar(aba):
+        return JSONResponse({"detail": "Esta aba foi desativada: o CorregIA está em uso em outra aba ou janela.",
+                             "aba_desativada": True}, status_code=409)
     if request.method in ("POST", "PUT", "PATCH", "DELETE"):
         origem = request.headers.get("origin")
         if origem and origem != "null":  # pedido de alteração vindo de OUTRO site (CSRF): recusado
@@ -121,6 +137,27 @@ class Mensagem(BaseModel):
 
 def _pid(request: Request) -> str | None:
     return request.headers.get("x-pedido")
+
+
+@app.get("/api/presenca")
+async def presenca(aba: str, anterior: str = "", assumir: bool = False):
+    """Conexão permanente da aba (SSE): garante uma aba por vez e mostra ao servidor que o navegador está aberto."""
+    cab = {"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    fila = PRESENCA.entrar(aba[:64], anterior[:64], assumir)
+    if fila is None:
+        return StreamingResponse(iter(['event: ocupado\ndata: {}\n\n']), media_type="text/event-stream", headers=cab)
+    return StreamingResponse(PRESENCA.fluxo(aba[:64], fila), media_type="text/event-stream", headers=cab)
+
+
+@app.post("/api/presenca/sair")
+async def presenca_sair(aba: str):
+    PRESENCA.liberar(aba[:64])
+    return {"ok": True}
+
+
+@app.get("/api/presenca/estado")
+def presenca_estado():
+    return PRESENCA.estado()
 
 
 @app.get("/api/pedido")
@@ -231,6 +268,15 @@ def buscar_dou(termos: str, secao: str = "2", ano: int | None = None, inicio: st
                pagina: int = 1):
     try:
         return srv().buscar_dou(termos, secao, ano, inicio, fim, pagina)
+    except Exception as e:
+        _erro(e)
+
+
+@app.get("/api/dou/anos")
+def buscar_dou_anos(termos: str, ano_ini: int, ano_fim: int, secao: str = "2", inicio: str = "01/01",
+                    fim: str = "31/12"):
+    try:
+        return srv().buscar_dou_anos(termos, secao, ano_ini, ano_fim, inicio, fim)
     except Exception as e:
         _erro(e)
 
@@ -464,7 +510,22 @@ def recarregar():
     return {"relatorio": srv().recarregar()}
 
 
-if __name__ == "__main__":
+def servir(host: str | None = None, porta: int | None = None) -> None:
+    """Sobe o servidor. Com DESLIGAR_SEM_ABA, ele se encerra sozinho quando não houver aba aberta."""
     import uvicorn
-    print(f"CorregIA em http://{CFG.web_host}:{CFG.web_porta}")
-    uvicorn.run(app, host=CFG.web_host, port=CFG.web_porta, log_level="warning")
+
+    servidor = uvicorn.Server(uvicorn.Config(app, host=host or CFG.web_host, port=porta or CFG.web_porta,
+                                             log_level="warning", timeout_graceful_shutdown=5))
+    PRESENCA.ao_ocioso = lambda: setattr(servidor, "should_exit", True)
+    PRESENCA.iniciar_vigia()
+    print(f"CorregIA em http://{host or CFG.web_host}:{porta or CFG.web_porta}", flush=True)
+    try:
+        servidor.run()
+    finally:
+        PRESENCA.parar_vigia()
+    if not servidor.started:
+        raise SystemExit(f"não foi possível abrir a porta {porta or CFG.web_porta} (outro programa já a usa?)")
+
+
+if __name__ == "__main__":
+    servir()

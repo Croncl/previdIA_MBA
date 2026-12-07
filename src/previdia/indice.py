@@ -11,22 +11,18 @@ from __future__ import annotations
 import json
 import re
 import time
-import unicodedata
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import numpy as np
 
 from .chunking import Chunk
+from .texto import sem_acento  # avaliacao e transparencia ainda importam daqui
 
 RRF_K = 60
 STOP = set("""a o as os um uma de do da dos das em no na nos nas por pelo pela pelos pelas para com sem e ou que se
 como quando onde qual quais quem ao aos à às é são ser foi há ter tem isso esse essa este esta seu sua seus suas
 me eu meu minha lhe mais muito também já não sim nº n art arts""".split())
-
-
-def sem_acento(t: str) -> str:
-    return "".join(c for c in unicodedata.normalize("NFD", t) if unicodedata.category(c) != "Mn")
 
 
 def tokenizar(texto: str) -> list[str]:

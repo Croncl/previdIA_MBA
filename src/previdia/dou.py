@@ -131,14 +131,23 @@ def buscar(termos: str, secao: str = "todas", ano: int | None = None, inicio: st
             "portal": link_portal(termos)}
 
 
-def buscar_anos(termos: str, anos: list[int], secao: str = "todas", max_por_ano: int = 10) -> list[dict]:
-    """Uma consulta por ano (o sistema não cruza anos). Devolve a lista de resultados por ano."""
+MAX_ANOS = 10  # cada ano é uma consulta ao sistema da Imprensa Nacional (com intervalo entre elas)
+
+
+def buscar_anos(termos: str, anos: list[int], secao: str = "todas", max_por_ano: int = 10,
+                inicio: str = "01/01", fim: str = "31/12") -> list[dict]:
+    """Uma consulta por ano (o sistema não cruza anos). Devolve a lista de resultados por ano (1ª página de cada)."""
+    anos = sorted({int(a) for a in anos}, reverse=True)
+    if not anos:
+        raise ValueError("informe ao menos um ano")
+    if len(anos) > MAX_ANOS:
+        raise ValueError(f"no máximo {MAX_ANOS} anos por busca ({len(anos)} pedidos)")
     from .corpus import sessao_http
 
     s = sessao_http()
     saida = []
     for a in anos:
-        r = buscar(termos, secao, a, sessao=s)
+        r = buscar(termos, secao, a, inicio, fim, sessao=s)
         r["publicacoes"] = r["publicacoes"][:max_por_ano]
         saida.append(r)
     return saida

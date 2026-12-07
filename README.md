@@ -71,6 +71,11 @@ entram como camada histórica: ficam fora da busca normal e são usados só quan
 Requisitos: 16 GB de RAM, cerca de 10 GB livres para o acervo e o índice, e o [Ollama](https://ollama.com) com os
 modelos `bge-m3` (embeddings) e um LLM com suporte a ferramentas (padrão: `qwen3.5:4b`; alternativas: `gemma4:12b`, `qwen3.5:9b`).
 
+### Windows: instalador de um arquivo
+Para quem só vai usar: baixe o [`Instalar_CorregIA.bat`](https://github.com/Croncl/previdIA_MBA/releases/download/corregia-windows/Instalar_CorregIA.bat)
+e dê dois cliques. Ele mostra os requisitos e a escolha do modelo e baixa tudo, sem Docker e sem administrador.
+Rodado de novo, atualiza a instalação. Passo a passo, uso e desinstalação: [docs/INSTALAR_WINDOWS.md](docs/INSTALAR_WINDOWS.md).
+
 ### Linux / WSL (sem container)
 ```bash
 git clone -b correicional https://github.com/Croncl/previdIA_MBA.git corregia && cd corregia
