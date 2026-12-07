@@ -1,4 +1,4 @@
-# PrevidIA - sobe tudo no Windows com Docker Desktop (chamado pelo INICIAR_PrevidIA.bat).
+# CorregIA - sobe tudo no Windows com Docker Desktop (chamado pelo INICIAR_CorregIA_Docker.bat).
 # Cada etapa e pulada se ja foi feita: na primeira vez demora (downloads); depois sobe em segundos.
 $ErrorActionPreference = "Stop"
 $Raiz = Split-Path -Parent $PSScriptRoot
@@ -11,7 +11,7 @@ function Rodar([string[]]$a) {
     if ($LASTEXITCODE -ne 0) { Falha "o comando 'docker $($a -join ' ')' falhou (veja as mensagens acima)." }
 }
 
-Write-Host "PrevidIA - inicializacao automatica" -ForegroundColor Green
+Write-Host "CorregIA - inicializacao automatica" -ForegroundColor Green
 
 # 1. Docker Desktop instalado e ligado
 Etapa "Verificando o Docker Desktop"
@@ -20,7 +20,7 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
         Falha "Docker Desktop nao encontrado. Instale em $site e rode de novo."
     }
-    Write-Host "Docker Desktop nao encontrado. Ele e necessario para rodar o PrevidIA." -ForegroundColor Yellow
+    Write-Host "Docker Desktop nao encontrado. Ele e necessario para rodar o CorregIA." -ForegroundColor Yellow
     Write-Host "A instalacao pede permissao de administrador e, em geral, reiniciar o computador."
     $r = Read-Host "Instalar o Docker Desktop agora? (S/N)"
     if ($r -notmatch "^[sS]") { Falha "instale o Docker Desktop em $site e rode de novo." }
@@ -31,7 +31,7 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Write-Host "Docker Desktop instalado!" -ForegroundColor Green
     Write-Host "1. REINICIE o computador." -ForegroundColor Yellow
     Write-Host "2. Abra o Docker Desktop, aceite os termos e espere ficar pronto."
-    Write-Host "3. De dois cliques no INICIAR_PrevidIA.bat (ou no Instalar_PrevidIA.bat) de novo."
+    Write-Host "3. De dois cliques no INICIAR_CorregIA_Docker.bat de novo."
     exit 1
 }
 & docker info *> $null
@@ -104,8 +104,8 @@ Start-Process powershell -WindowStyle Hidden -ArgumentList @("-NoProfile", "-Com
 
 Write-Host ""
 Write-Host "Pronto! CorregIA em http://localhost:7861" -ForegroundColor Green
-Write-Host "MANTENHA ESTA JANELA ABERTA enquanto usa. Ao fechar, o PrevidIA e desligado." -ForegroundColor Yellow
+Write-Host "MANTENHA ESTA JANELA ABERTA enquanto usa. Ao fechar, o CorregIA e desligado." -ForegroundColor Yellow
 Write-Host "(Para desligar agora, aperte Enter.)"
 Read-Host | Out-Null
-Write-Host "Desligando o PrevidIA..."
+Write-Host "Desligando o CorregIA..."
 & docker compose stop

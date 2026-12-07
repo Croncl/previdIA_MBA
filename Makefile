@@ -4,7 +4,7 @@ PY ?= .venv/bin/python
 ACORDADO := scripts/manter_acordado.sh
 PIP_RETRY := --retries 10 --timeout 60
 
-.PHONY: venv navegador modelos corpus indice avaliar app mcp mcp-teste notebook test docker-build docker-up docker-modelos docker-corpus docker-indice
+.PHONY: venv navegador modelos corpus indice avaliar app mcp mcp-teste test docker-build docker-up docker-modelos docker-corpus docker-indice
 
 venv:            ## ambiente local sem container (Python 3.11-3.13)
 	python3 -m venv .venv
@@ -38,9 +38,6 @@ mcp:             ## servidor MCP (stdio) — normalmente quem sobe é o cliente 
 
 mcp-teste:       ## sobe o servidor MCP e chama as ferramentas
 	$(PY) scripts/testar_mcp.py
-
-notebook:
-	$(PY) -m jupyter lab notebooks/
 
 test:
 	$(PY) -m pytest -q tests

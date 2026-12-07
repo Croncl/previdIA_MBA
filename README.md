@@ -73,7 +73,8 @@ modelos `bge-m3` (embeddings) e um LLM com suporte a ferramentas (padrão: `qwen
 
 ### Windows: instalador de um arquivo
 Para quem só vai usar: baixe o [`Instalar_CorregIA.bat`](https://github.com/Croncl/previdIA_MBA/releases/download/corregia-windows/Instalar_CorregIA.bat)
-e dê dois cliques. Ele mostra os requisitos e a escolha do modelo e baixa tudo, sem Docker e sem administrador.
+(ou, enquanto o release não estiver publicado, o da pasta [`instalador/`](instalador/Instalar_CorregIA.bat) deste
+branch: botão "Download raw file") e dê dois cliques. Ele instala o **CorregIA** (branch `correicional`), não o PrevidIA. Ele mostra os requisitos e a escolha do modelo e baixa tudo, sem Docker e sem administrador.
 Rodado de novo, atualiza a instalação. Passo a passo, uso e desinstalação: [docs/INSTALAR_WINDOWS.md](docs/INSTALAR_WINDOWS.md).
 
 ### Linux / WSL (sem container)
@@ -106,10 +107,11 @@ make docker-modelos && make docker-corpus && make docker-indice
 docker compose up -d app                               # http://localhost:7861
 ```
 
-### Windows
+### Windows com Docker
 Com o Docker Desktop instalado, baixe o branch (`git clone -b correicional …` ou o ZIP do branch no GitHub) e dê dois
-cliques em `INICIAR_PrevidIA.bat`: ele baixa os modelos, a Base da CGU e a legislação, constrói o índice na primeira
-vez e abre **http://localhost:7861**. O `Instalar_PrevidIA.bat` baixa o `main` (PrevidIA), não este branch.
+cliques em `INICIAR_CorregIA_Docker.bat`: ele baixa os modelos, a Base da CGU e a legislação, constrói o índice na
+primeira vez e abre **http://localhost:7861** (`PARAR_CorregIA_Docker.bat` desliga). Sem Docker, use o instalador acima.
+O PrevidIA e a sua entrega (notebook, relatório) ficam só no `main`.
 
 ## Interface
 
