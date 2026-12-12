@@ -1,16 +1,22 @@
 # Só o app em container, usando o Ollama já instalado na máquina (com os modelos baixados).
 #   docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --no-deps app
 # Rede do host: o container enxerga o Ollama em 127.0.0.1:11434; o app escuta só em 127.0.0.1:7861.
+# Sob demanda: quem sobe é o scripts/iniciar_corregia.sh (atalho "CorregIA" no menu); fechada a aba, o app se
+# encerra em 30 s e o container para (restart "no": não volta sozinho no boot).
 services:
   app:
     network_mode: host
     mem_limit: 8g                    # 3 GB não cabe índice (36 mil trechos) + BM25 + reranker: o container morria por OOM
+    restart: "no"
     ports: !reset []
     depends_on: !reset []
     environment:
       LLM_BASE_URL: http://127.0.0.1:11434
       WEB_HOST: 127.0.0.1
+      DESLIGAR_SEM_ABA: "30"           # sem aba aberta por 30 s: o servidor sai e o container para
+      ATUALIZAR_BASE_DIAS: "7"         # ao abrir, confere a Base da CGU (no máximo a cada 7 dias)
       HF_HUB_OFFLINE: "1"            # reranker já no volume hf-cache: não consulta o HuggingFace (o download pelo Python travava)
     volumes:                         # código da pasta do projeto: mudou o código, basta reiniciar o container
       - ./app:/app/app:ro
       - ./src:/app/src:ro
+      - ./scripts:/app/scripts:ro

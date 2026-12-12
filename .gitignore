@@ -21,10 +21,6 @@ docs/perguntas_respostas_dirben.md
 index_e5small_bak/
 results_e5small_bak/
 
-# graphify: caminhos desta máquina
-graphify-out/.graphify_python
-graphify-out/.graphify_root
-
 # branch correicional: mesmos padrões para data_corr/, index_corr/, results_corr/
 data_corr/normativos/*/originais/
 data_corr/normativos/*/documentos/
@@ -40,6 +36,12 @@ index_corr.novo/
 index_corr.anterior/
 results_corr/
 data_corr/seguranca/
+
+# Cognoia (navegação do código no desenvolvimento): tudo local, nada vai para o Git
+.cognoia/
+.mcp.json
+.claude/
+CLAUDE.md
 
 # pacote de dados do instalador do Windows (scripts/empacotar_dados_windows.py): vai para o release, não para o Git
 dist/

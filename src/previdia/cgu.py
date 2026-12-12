@@ -289,6 +289,15 @@ def gravar_fontes(fontes: list[dict], destino: Path) -> Path:
     return destino
 
 
+def uuids_em_cache(cache: Path | None = None) -> set[str]:
+    """Itens já conhecidos (da última listagem gravada): o que não estiver aqui é novo na Base."""
+    cache = cache or CFG.dir_dados / "cgu_cache" / "itens.json"
+    try:
+        return {d["uuid"] for d in json.loads(cache.read_text(encoding="utf-8"))["itens"]}
+    except (OSError, ValueError, KeyError):
+        return set()
+
+
 def coletar(grupos=GRUPOS_PADRAO, cache: Path | None = None, atualizar: bool = False) -> list[ItemCGU]:
     """Lista os itens das coleções dos grupos (cache em data_corr/cgu_cache/itens.json)."""
     cache = cache or CFG.dir_dados / "cgu_cache" / "itens.json"

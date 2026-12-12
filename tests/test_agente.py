@@ -60,6 +60,20 @@ def test_forca_consulta_quando_responde_de_memoria(buscador, chunks):
     assert "Fonte: Lei 9.999/2020" in texto
 
 
+def test_sistema_consulta_se_o_modelo_ignora_a_ordem_duas_vezes(buscador, chunks):
+    grafo = _grafo(buscador, chunks, [
+        AIMessage(content="O art. 145 diz tudo, eu acho."),      # 1ª tentativa: de memória
+        AIMessage(content="Já respondi: art. 145."),               # ignora PROMPT_FORCAR
+        AIMessage(content="A carência é de cento e oitenta contribuições mensais."),  # depois da consulta do sistema
+    ])
+    pergunta = "Qual a carência da aposentadoria programada?"
+    texto, trace = agente.conversar(grafo, pergunta, "f4")
+    chamadas = [t for t in trace if "ferramenta" in t]
+    assert chamadas and chamadas[0]["ferramenta"] == "consultar_normas"
+    assert chamadas[0]["args"] == {"consulta": pergunta}       # o sistema consulta com a própria pergunta
+    assert "eu acho" not in texto and "Fonte: Lei 9.999/2020" in texto
+
+
 def test_saudacao_nao_forca_consulta(buscador, chunks):
     grafo = _grafo(buscador, chunks, [AIMessage(content="Olá! Em que posso ajudar com os normativos?")])
     texto, trace = agente.conversar(grafo, "Oi, bom dia", "f2")
@@ -119,9 +133,9 @@ def test_memoria_compacta_historico(buscador, chunks):
 
 
 def test_pii_mascarada_no_estado(buscador, chunks):
-    # não é saudação curta: o agente tenta forçar a consulta (2ª chamada), e o modelo segue sem ferramenta
-    grafo = _grafo(buscador, chunks, [AIMessage(content="Olá! Não informe dados pessoais, por favor."),
-                                      AIMessage(content="Olá! Não informe dados pessoais, por favor.")])
+    # não é saudação curta: o agente tenta forçar a consulta (2ª chamada), o modelo segue sem ferramenta e o
+    # sistema consulta sozinho (3ª chamada, já com o resultado)
+    grafo = _grafo(buscador, chunks, [AIMessage(content="Olá! Não informe dados pessoais, por favor.")] * 3)
     agente.conversar(grafo, "oi, meu CPF é 123.456.789-09", "f8")
     assert "123.456.789-09" not in agente.exportar(grafo, "f8")["mensagens"][0]["content"]
 
@@ -242,7 +256,7 @@ def test_pergunta_de_alteracao_chama_a_ontologia_sozinha():
     assert ("rel", "LEI-14230-2021", "LEI-8429-1992") in chamadas and chamadas[-1][0] == "con"
     assert "revogou parcialmente" in texto
     chamadas.clear()  # artigo específico: decide o modelo (historico_artigo), sem chamada automática
-    g = agente.criar_grafo(ModeloFalso(messages=iter([AIMessage(content="ok, resposta qualquer sem ferramenta")] * 2)),
+    g = agente.criar_grafo(ModeloFalso(messages=iter([AIMessage(content="ok, resposta qualquer sem ferramenta")] * 3)),
                            [relacoes_norma, consultar_normas])
     agente.conversar(g, "O art. 9 foi alterado pela Lei 14.230?", "t-art")
     assert not any(c[0] == "rel" for c in chamadas)

@@ -557,7 +557,9 @@ def criar_grafo(modelo, ferramentas: list, checkpointer=None, max_msgs: int = MA
             r2 = com_tools.invoke([SystemMessage(prompt + PROMPT_FORCAR)] + base)
             if getattr(r2, "tool_calls", None):
                 r = r2
-            elif n > 0:  # já usou outra ferramenta (o 9b: só o quadro, sem prazos) e ignorou a ordem: o sistema consulta
+            else:  # ignorou a ordem duas vezes: o sistema consulta. Vale também na 1ª mensagem (n == 0): antes só
+                # valia depois de outra ferramenta (o 9b: só o quadro, sem prazos), e o 4b respondia de memória a
+                # "diferença entre sindicância investigativa e acusatória" inventando com base no art. 145 da 8.112
                 r = AIMessage(content="", tool_calls=[{"name": "consultar_normas", "args": {"consulta": _texto(msgs[i])},
                                                        "id": f"auto-con-{uuid.uuid4().hex[:8]}"}])
         return {"messages": [r]}

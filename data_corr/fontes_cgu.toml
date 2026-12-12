@@ -2107,6 +2107,16 @@ obs = "Base de Conhecimento CGU (Instruções e Orientações Normativas - Corre
 vigente = false
 
 [[norma]]
+norma_id = "IN-64-2026"
+tipo = "Instrução Normativa"
+numero = "64"
+ano = 2026
+data = "2026-12-03"
+titulo = "Instrução Normativa n. 64, de 2 de dezembro de 2026"
+tema = ["sistema_correicao"]
+obs = "Base de Conhecimento CGU (Instruções e Orientações Normativas - Correição): https://basedeconhecimento.cgu.gov.br/handle/1/23574"
+
+[[norma]]
 norma_id = "PORT-19-2022"
 tipo = "Portaria"
 numero = "19"

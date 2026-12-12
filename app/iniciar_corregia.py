@@ -178,6 +178,8 @@ def main() -> int:
     os.environ.setdefault("DESLIGAR_SEM_ABA", str(estado.get("desligar_apos", 30)))
     os.environ.setdefault("WEB_HOST", "127.0.0.1")
     os.environ.setdefault("LLM_BASE_URL", OLLAMA)
+    # confere a Base da CGU ao abrir, no máximo a cada N dias (estado.json "atualizar_base_dias"; 0 desliga)
+    os.environ.setdefault("ATUALIZAR_BASE_DIAS", str(estado.get("atualizar_base_dias", 7)))
     if (BASE / "cache" / "hf").is_dir():
         os.environ.setdefault("HF_HOME", str(BASE / "cache" / "hf"))
     if estado.get("reranker_ok"):

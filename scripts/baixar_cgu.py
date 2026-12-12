@@ -5,11 +5,14 @@ Uso:
   python scripts/baixar_cgu.py --grupos manuais,normativos,entendimentos,jurisprudencia
   python scripts/baixar_cgu.py --so-listar             só lista/gera o fontes_cgu.toml, sem baixar PDFs
   python scripts/baixar_cgu.py --limite 5              teste rápido (5 itens por grupo)
+  python scripts/baixar_cgu.py --atualizar --so-novos  relista a Base e baixa só os itens que não estavam na listagem
+                                                       anterior (grava os ids em data_corr/cgu_cache/novos.json)
   python scripts/baixar_cgu.py --copiar-previdenciario reaproveita IN 128, Lei 8.213 e Dec 3.048 já baixados no main
 Depois:  python scripts/baixar_corpus.py   (núcleo do fontes.toml: Planalto)
          python scripts/construir_indice.py
 """
 import argparse
+import json
 import shutil
 import sys
 from pathlib import Path
@@ -26,6 +29,8 @@ if __name__ == "__main__":
                     help=f"grupos separados por vírgula: {', '.join(cgu.COLECOES)}")
     ap.add_argument("--so-listar", action="store_true")
     ap.add_argument("--atualizar", action="store_true", help="ignora o cache da listagem")
+    ap.add_argument("--so-novos", action="store_true",
+                    help="baixa só os itens ausentes da listagem anterior (use com --atualizar)")
     ap.add_argument("--limite", type=int, default=0)
     ap.add_argument("--copiar-previdenciario", action="store_true")
     a = ap.parse_args()
@@ -40,6 +45,7 @@ if __name__ == "__main__":
 
     grupos = [g.strip() for g in a.grupos.split(",") if g.strip()]
     print("Listando a Base de Conhecimento da CGU...")
+    conhecidos = cgu.uuids_em_cache() if a.so_novos else set()
     itens = cgu.coletar(grupos, atualizar=a.atualizar)
     if a.limite:
         por_col = {}
@@ -60,6 +66,11 @@ if __name__ == "__main__":
     print(f"{len(pares)} itens -> {destino} ({sum(not f.get('vigente', True) for _, f in pares)} revogados)")
     for antigo, novo in cgu.migrar_ids([f for _, f in pares], CFG.dir_normativos):
         print(f"  reclassificado: {antigo} -> {novo} (pasta renomeada, sem baixar de novo)")
+    if a.so_novos:  # sem listagem anterior, tudo é novo
+        pares = [(it, f) for it, f in pares if it.uuid not in conhecidos]
+        (CFG.dir_dados / "cgu_cache" / "novos.json").write_text(
+            json.dumps([f["norma_id"] for _, f in pares], ensure_ascii=False), encoding="utf-8")
+        print(f"{len(pares)} item(ns) novo(s) na Base: {[f['norma_id'] for _, f in pares][:20]}")
     if a.so_listar:
         sys.exit(0)
 

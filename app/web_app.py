@@ -510,6 +510,31 @@ def recarregar():
     return {"relatorio": srv().recarregar()}
 
 
+def atualizar_base_em_segundo_plano(dias: float) -> None:
+    """Ao iniciar: confere a Base da CGU (scripts/atualizar_base.py, no máximo a cada `dias`) e, se o índice
+    foi reconstruído, relê do disco. Roda em outro processo: a busca e o chat seguem enquanto isso."""
+    import os
+    import subprocess
+    import threading
+
+    def tarefa():
+        try:
+            try:  # no lançador do Windows, sys.stdout é o arquivo de log
+                sys.stdout.flush()
+                saida = sys.stdout.fileno()
+            except (AttributeError, OSError, ValueError):
+                saida = subprocess.DEVNULL
+            r = subprocess.run([sys.executable, str(RAIZ / "scripts" / "atualizar_base.py"), "--dias", f"{dias:g}"],
+                               cwd=RAIZ, stdout=saida, stderr=subprocess.STDOUT,
+                               creationflags=0x08000000 if os.name == "nt" else 0)
+            if r.returncode == 10:
+                print("Base atualizada: " + srv().recarregar(), flush=True)
+        except Exception as e:
+            print(f"atualização da Base não rodou: {type(e).__name__}: {e}", flush=True)
+
+    threading.Thread(target=tarefa, name="atualizar-base", daemon=True).start()
+
+
 def servir(host: str | None = None, porta: int | None = None) -> None:
     """Sobe o servidor. Com DESLIGAR_SEM_ABA, ele se encerra sozinho quando não houver aba aberta."""
     import uvicorn
@@ -518,6 +543,9 @@ def servir(host: str | None = None, porta: int | None = None) -> None:
                                              log_level="warning", timeout_graceful_shutdown=5))
     PRESENCA.ao_ocioso = lambda: setattr(servidor, "should_exit", True)
     PRESENCA.iniciar_vigia()
+    dias = float(__import__("os").environ.get("ATUALIZAR_BASE_DIAS", "0") or 0)
+    if dias > 0:
+        atualizar_base_em_segundo_plano(dias)
     print(f"CorregIA em http://{host or CFG.web_host}:{porta or CFG.web_porta}", flush=True)
     try:
         servidor.run()
