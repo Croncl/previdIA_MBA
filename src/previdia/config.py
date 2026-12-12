@@ -71,6 +71,15 @@ class Config:
     pesos_tipo_txt: str = field(default_factory=lambda: _env(
         "RAG_PESOS_TIPO", "Instrução Normativa=0.9;Resolução=0.9;Parecer=0.9;Tema=0.9;Portaria=0.8;Portaria Conjunta=0.8;Enunciado=0.8;Nota Técnica=0.7;Súmula=0.7;Ofício-Circular=0.6;Memorando-Circular=0.6;Despacho=0.6;Guia=0.5;Perguntas e Respostas=0.5;Manual=0.5"))
     # diversidade no top-k (0 = sem limite): partes do mesmo artigo (D-32) e trechos da mesma norma (D-27)
+    # Reordenação por cross-encoder (vazio = desligado, padrão: mantém os números do relatório). Ex.:
+    # RAG_RERANKER=cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 (baixa ~500 MB do Hugging Face na 1ª vez)
+    reranker: str = field(default_factory=lambda: _env("RAG_RERANKER", ""))
+    rerank_n: int = field(default_factory=lambda: int(_env("RAG_RERANK_N", "20")))
+    rerank_peso_tipo: bool = field(default_factory=lambda: _env("RAG_RERANK_PESO_TIPO", "true").lower() == "true")
+    # Material orientativo histórico (manual/guia marcado vigente = false) no índice. false = fica fora (a regra da
+    # época vem da norma revogada, que continua indexada).
+    indexar_orientativo_historico: bool = field(
+        default_factory=lambda: _env("INDEXAR_ORIENTATIVO_HISTORICO", "true").lower() == "true")
     max_por_artigo: int = field(default_factory=lambda: int(_env("RAG_MAX_POR_ARTIGO", "1")))
     max_por_norma: int = field(default_factory=lambda: int(_env("RAG_MAX_POR_NORMA", "0")))
     peso_alteradora: float = field(default_factory=lambda: float(_env("RAG_PESO_ALTERADORA", "0.35")))

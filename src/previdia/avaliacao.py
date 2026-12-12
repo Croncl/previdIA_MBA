@@ -192,17 +192,22 @@ def aprovar(m: dict, c: dict = CRITERIOS) -> tuple[bool, list[str]]:
     return not falhas, falhas
 
 
-def calibrar_limiar(sims_resp: list[float], sims_nresp: list[float]) -> tuple[float, float]:
-    """Limiar de similaridade que maximiza a acurácia balanceada (abstenção antecipada, sem LLM)."""
-    candidatos = sorted(set(sims_resp + sims_nresp))
-    melhor = (0.0, 0.0)
-    for t in candidatos:
-        tpr = sum(s >= t for s in sims_resp) / max(len(sims_resp), 1)
-        tnr = sum(s < t for s in sims_nresp) / max(len(sims_nresp), 1)
-        ba = (tpr + tnr) / 2
-        if ba > melhor[1] + 1e-9:
-            melhor = (t, ba)
-    return melhor
+def calibrar_limiar(sims_resp: list[float], sims_nresp: list[float], recall_min: float = 1.0,
+                    folga: float = 0.01) -> tuple[float, float]:
+    """Limiar de similaridade da abstenção antecipada (sem LLM): barra o máximo de perguntas sem resposta SEM recusar
+    mais respondíveis do que `recall_min` permite. Maximizar a acurácia balanceada recusava perguntas válidas: fora do
+    tema e válidas se sobrepõem na similaridade (ex.: aposentadoria do INSS 0,76 x prevaricação 0,57), então o filtro
+    fino fica com o modelo (prompt, regra 10). O limiar fica no meio do intervalo entre a respondível mais baixa
+    mantida e a não respondível logo abaixo dela; sem nenhuma abaixo, `folga` abaixo da respondível."""
+    if not sims_resp:
+        return 0.0, 0.0
+    pos = sorted(sims_resp)
+    p = pos[min(int((1 - recall_min) * len(pos) + 1e-9), len(pos) - 1)]
+    abaixo = [s for s in sims_nresp if s < p]
+    t = (p + max(abaixo)) / 2 if abaixo else p - folga
+    tpr = sum(s >= t for s in sims_resp) / len(sims_resp)
+    tnr = sum(s < t for s in sims_nresp) / max(len(sims_nresp), 1)
+    return t, (tpr + tnr) / 2
 
 
 # ---------------------------------------------------------------- registro e gráficos

@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from conftest import LLMFalso
 from previdia import avaliacao, chunking, ontologia
 from previdia.limpeza import mascarar_pii, separar_notas
@@ -52,7 +54,7 @@ def test_documento_nao_articulado(doc_teste):
     nota = {**doc_teste, "paginas": [{"pagina": 1, "texto": "Nota técnica.\n" + "\n".join(
         f"Parágrafo {i} com orientação sobre o procedimento de análise do requerimento." for i in range(40))}]}
     cs = chunking.chunks_por_artigo(nota)
-    assert cs and all(c.estrategia == "paragrafos" and c.artigo is None for c in cs)
+    assert cs and all(c.estrategia == "documento" and c.artigo is None for c in cs)
 
 
 def test_salvar_e_carregar(tmp_path, chunks):
@@ -186,6 +188,16 @@ def test_metricas_geracao(buscador, llm_falso):
 def test_calibrar_limiar():
     t, ba = avaliacao.calibrar_limiar([0.8, 0.85, 0.9], [0.5, 0.6, 0.82])
     assert 0.6 < t <= 0.85 and ba >= 0.8
+
+
+def test_calibrar_limiar_nao_recusa_respondivel_e_deixa_folga():
+    # negativa acima de todas as respondíveis (0,9): subir o limiar até ela recusaria válidas; não pode
+    t, _ = avaliacao.calibrar_limiar([0.60, 0.70, 0.80], [0.40, 0.56, 0.90])
+    assert t == pytest.approx(0.58)                   # meio do caminho entre 0,56 e 0,60, não em cima da válida
+    t, _ = avaliacao.calibrar_limiar([0.60, 0.70], [0.90])
+    assert t == pytest.approx(0.59)                   # nenhuma negativa abaixo: folga de 0,01
+    t, _ = avaliacao.calibrar_limiar([0.50, 0.70, 0.80, 0.85], [0.40, 0.65], recall_min=0.75)
+    assert t == pytest.approx(0.675)                  # aceita recusar 1 de 4
 
 
 def test_registrar(tmp_path):

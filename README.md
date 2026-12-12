@@ -1,9 +1,40 @@
-# PrevidIA — RAG local sobre normativos do INSS
+# PrevidIA — assistente RAG local sobre os normativos do INSS
 
-Protótipo RAG da disciplina de IA Generativa (MBA): responde perguntas sobre a legislação previdenciária **só com base
-no acervo indexado**, cita norma e artigo (citação anexada pelo sistema), abstém-se quando não há evidência e avisa
-quando o artigo tem histórico de alteração. 100% local: LLM no Ollama, embeddings, FAISS e ontologia na sua máquina.
-Roda em **CPU com 16 GB de RAM**; com GPU NVIDIA usa offload automático.
+**Fundação Getulio Vargas — MBA em Inteligência Artificial**
+Disciplina: **IA Generativa e Simulação de Processos Previdenciários** · Professor: **Gustavo Mirapalheta** ·
+Dezembro de 2026
+
+| Integrantes do grupo |
+|---|
+| Cristovão Lacerda Cronje |
+| Danilo de Melo Ferraz Carvalho |
+| Evandro de Oliveira Selerges |
+| Jeniffer Cristina Pereira Ferraro |
+| Luciana Nunes Mello |
+
+**Entregáveis:** relatório da atividade, etapas 1 a 9 (LLM local, RAG com FAISS, avaliação e interface Gradio), em
+[`entrega/Relatorio_PrevidIA_FGV.docx`](entrega/Relatorio_PrevidIA_FGV.docx) · notebook executável
+[`notebooks/01_previdia_rag.ipynb`](notebooks/01_previdia_rag.ipynb) (versão executada:
+[`01_previdia_rag.html`](notebooks/01_previdia_rag.html)) · capturas da interface em [`entrega/`](entrega/) ·
+gabarito de 41 perguntas em [`data/gabarito/perguntas.jsonl`](data/gabarito/perguntas.jsonl) (Anexo C do relatório).
+
+O protótipo responde perguntas sobre a legislação previdenciária **só com base no acervo indexado**, cita norma e
+artigo (a citação é anexada pelo sistema), abstém-se quando não há evidência e avisa quando o artigo tem histórico de
+alteração. Tudo roda localmente: LLM no Ollama (**gemma4:12b**; o phi3:mini do enunciado ficou como referência),
+embeddings, FAISS e ontologia. Roda em **CPU com 16 GB de RAM**; com GPU NVIDIA, usa offload automático.
+
+### Etapas do relatório → onde estão no projeto
+| Etapa | Conteúdo | Onde |
+|---|---|---|
+| 1 | Carregamento do LLM (Phi-3 substituído por gemma4:12b) | `src/previdia/llm.py` · `scripts/verificar_modelos.py` · `docs/MODELOS.md` |
+| 2 | Parâmetros de geração | notebook, etapa 2 · `src/previdia/llm.py` |
+| 3 | Engenharia de prompt | `src/previdia/rag.py` (prompt fundamentado, saída em JSON Schema) |
+| 4 | Ingestão de documentos | `src/previdia/corpus.py` · `limpeza.py` · `data/fontes.toml` · `scripts/baixar_corpus.py` |
+| 5 | Chunking | `src/previdia/chunking.py` (um trecho por artigo, com cabeçalho de contexto) |
+| 6 | Embeddings e busca semântica manual | `src/previdia/embeddings.py` · notebook, etapa 6 |
+| 7 | Índice FAISS, busca híbrida e ontologia | `src/previdia/indice.py` · `ontologia.py` · `docs/ONTOLOGIA.md` |
+| 8 | Avaliação (recuperação e geração separadas) | `src/previdia/avaliacao.py` · `scripts/avaliar.py` · `results/` |
+| 9 | Interface Gradio | `app/gradio_app.py` |
 
 Base conceitual: [LegIA0ff](https://github.com/Croncl/LegIA0ff) (busca híbrida BM25 + vetores com RRF, citação pelo
 sistema, guardrails, agente LangGraph, medições registradas). Acréscimos: FAISS, ontologia RDF/SKOS, LLM MoE local,
@@ -178,6 +209,23 @@ do `construir_indice`). Uma norma com o mesmo `norma_id` é **substituída** (no
 * O **servidor MCP** recarrega sozinho quando o índice muda no disco.
 * Com o codificador LSA (baseline), termos novos ficam fora do vocabulário: reindexe depois.
 
+## Melhorias do motor depois da entrega
+Mudanças internas posteriores ao relatório. A interface Gradio e os padrões da avaliação foram mantidos: a reordenação
+vem desligada e o material orientativo histórico continua indexado.
+* **Busca mais rápida**: BM25 em matriz esparsa (mesma fórmula do `rank_bm25`), memoização por pergunta (vetor da
+  pergunta e referências a normas) e cache de embeddings na reconstrução do índice (só os trechos novos ou alterados
+  são recalculados).
+* **Reordenação opcional por cross-encoder** (`src/previdia/rerank.py`): ligue com `RAG_RERANKER` no `.env`.
+* **Segurança** (`src/previdia/seguranca.py`): detecção de injeção de prompt direta e ofuscada (leet, homóglifos,
+  caracteres invisíveis), tentativa de direcionar a resposta, trecho recuperado com ordens embutidas marcado como
+  ALERTA, bloqueio de resposta que reproduz o prompt do sistema e registro dos eventos em `data/seguranca/` (sem
+  dados pessoais).
+* **Abstenção**: o limiar de similaridade não barra a resposta quando a busca achou a norma citada na pergunta;
+  `avaliacao.calibrar_limiar` não recusa pergunta respondível e deixa folga.
+* **Fatiamento**: "Art. 312 - Texto" não vira mais artigo "312-A"; formatos de nota técnica, manual, ementário e
+  perguntas e respostas; página de sumário fora da busca; sobreposição sem cortar palavras.
+* **Ingestão**: OCR em português (Tesseract) para PDF escaneado (`OCR_PDF`) e várias listas `fontes_*.toml`.
+
 ## Mapa da atividade → arquivos
 | Exigência | Onde |
 |---|---|
@@ -190,6 +238,7 @@ do `construir_indice`). Uma norma com o mesmo `norma_id` é **substituída** (no
 | Agente, ferramentas e MCP | `src/previdia/agente.py` (LangGraph) · `ferramentas.py` · `mcp_servidor.py` · `web.py` (opcional) |
 | Relatório curto de avaliação (executivo 12 itens + técnico 6 itens) | gerado em `results/relatorio_final.md` a partir de `docs/relatorio_modelo.md` |
 | Apresentação | gráficos em `results/img/` + relatório; ver seção "Apresentação" abaixo |
+| Relatório da atividade (FGV) | `entrega/Relatorio_PrevidIA_FGV.docx` (+ `entrega/gerar_relatorio.js`) |
 | Perguntas de avaliação e não respondíveis | `data/gabarito/perguntas.jsonl` (⚠️ revisar as marcadas `rascunho_revisar`) |
 | Empacotar tudo | `python scripts/empacotar_entrega.py` |
 
@@ -198,6 +247,7 @@ do `construir_indice`). Uma norma com o mesmo `norma_id` é **substituída** (no
 app/gradio_app.py            interface
 src/previdia/                config · corpus · limpeza · chunking · embeddings · indice · ontologia · llm · rag
                              avaliacao · nlp · agente · ferramentas · mcp_servidor · web · chats · ingestao · pipeline · relatorio
+                             rerank · seguranca · texto · vigencia · orientativo
 scripts/                     baixar_corpus · construir_indice · avaliar · verificar_modelos · empacotar_entrega
                              testar_mcp · ingerir
 notebooks/01_previdia_rag.ipynb
@@ -238,9 +288,10 @@ No Gradio, as abas **Perguntar** e **Avançado → Agente** salvam cada conversa
 Git); no Agente também: excluir, desfazer último turno e "Resumir conversa". A aba **Ontologia** mostra o grafo interativo (pyvis, funciona offline).
 
 ## Testes
-`python -m pytest -q tests` — 44 testes (ingestão estilo Planalto, chunking, busca híbrida, RAG com LLM falso,
-guardrails, ontologia, métricas, agente LangGraph com modelo falso: consulta forçada, skills, memória com resumo,
-PII no estado, ferramentas web com falsos; servidor MCP; conversas salvas; anti-SSRF).
+`python -m pytest -q tests`: 169 testes, sem Ollama e sem internet. Cobrem ingestão no estilo Planalto, chunking e
+formatos de documento, busca híbrida (BM25 rápido comparado ao `rank_bm25`, memoização, reordenação), RAG com LLM
+falso, guardrails e injeção de prompt, ontologia, métricas e calibração do limiar, agente LangGraph com modelo falso,
+servidor MCP, conversas salvas e anti-SSRF.
 
 ## Princípios (herdados do LegIA0ff)
 O LLM não é fonte de verdade · toda afirmação normativa tem fonte anexada pelo sistema · sem evidência ⇒ "não
@@ -251,3 +302,7 @@ mascarados e `SIGILO=sigiloso` (falha fechada para endpoint externo).
 Sugestão de roteiro (8–10 slides): problema → público → corpus (gráfico `corpus.png`) → arquitetura (diagrama acima)
 → chunking (`chunks_tamanho.png`) → recuperação (`recuperacao.png`) → abstenção (`limiar.png` + matriz) → modelos
 (`modelos.png`) → ontologia (`ontologia.png`) → riscos e próxima versão (incl. SEI).
+
+---
+Projeto derivado: o **CorregIA**, especializado em matéria correicional, foi desenvolvido a partir deste motor e fica no
+branch [`correicional`](https://github.com/Croncl/previdIA_MBA/tree/correicional).

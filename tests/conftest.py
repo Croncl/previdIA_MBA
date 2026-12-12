@@ -44,3 +44,10 @@ class LLMFalso:
 @pytest.fixture
 def llm_falso():
     return LLMFalso()
+
+
+@pytest.fixture(autouse=True)
+def _eventos_de_seguranca_em_pasta_temporaria(tmp_path, monkeypatch):
+    """Os testes disparam guardrails de propósito: o registro vai para tmp, não para o log real da máquina."""
+    from previdia import seguranca
+    monkeypatch.setattr(seguranca, "_arquivo", lambda: tmp_path / "seguranca" / "eventos.jsonl")

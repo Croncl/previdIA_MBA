@@ -21,7 +21,7 @@ NORMAS = [
 for _n in ("990", "991", "992", "993", "994", "995", "996", "997", "998", "999"):
     NORMAS.append((rf"Portaria\s*(?:DIRBEN/INSS\s*)?n?[º°o.]*\s*{_n}", f"PORT-{_n}-2022"))
 RX_NORMAS = [(re.compile(p, re.I), nid) for p, nid in NORMAS]
-RX_ART = re.compile(r"\bart(?:igo)?s?\.?\s*(\d{1,4}(?:\.\d{3})?(?:\s*-\s*[A-Z]{1,2})?)", re.I)
+RX_ART = re.compile(r"\bart(?:igo)?s?\.?\s*(\d{1,4}(?:\.\d{3})?(?:-\s?[A-Z]{1,2}(?![a-zà-ÿ]))?)", re.I)
 
 
 def citacoes(texto: str) -> list[tuple[str, str]]:

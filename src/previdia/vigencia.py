@@ -57,6 +57,10 @@ def aplicar_metadados(docs: list[dict], fontes: list) -> list[dict]:
         f = por_id.get(d["norma_id"])
         if f is None:
             continue
+        if getattr(f, "tipo", ""):  # reclassificação no cadastro vale sem reextrair (ex.: Manual -> Ementário)
+            d["tipo"] = f.tipo
+        if getattr(f, "titulo", ""):
+            d["titulo"] = f.titulo
         d["vigente"] = bool(getattr(f, "vigente", True))
         d["revogada_por"] = getattr(f, "revogada_por", "") or ""
         d["vigencia_fim"] = getattr(f, "vigencia_fim", "") or ""

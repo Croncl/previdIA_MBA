@@ -31,8 +31,8 @@ def normalizar(texto: str) -> str:
 # Rótulo de dispositivo no início da linha (Planalto/DOU/Portal IN): artigo, parágrafo, inciso, alínea.
 _MARCA_DISP = re.compile(
     r"(?m)^[ \t]*(?:"
-    r"(?P<art>Art\.?\s*\d[\d.]*\s*[º°o]?(?:\s*-\s*[A-Z]{1,2}\b)?)\.?"
-    r"|(?P<par>§\s*\d+\s*[º°o]?(?:\s*-\s*[A-Z]{1,2}\b)?|Par[áa]grafo\s+[úu]nico)\.?"
+    r"(?P<art>Art\.?\s*\d[\d.]*(?:\s*[º°o])?(?:-\s?[A-Z]{1,2}(?![a-zà-ÿ]))?)\.?"
+    r"|(?P<par>§\s*\d+(?:\s*[º°o])?(?:-\s?[A-Z]{1,2}(?![a-zà-ÿ]))?|Par[áa]grafo\s+[úu]nico)\.?"
     r"|(?P<inc>[IVXLCDM]+(?:\s*-\s*[A-Z]\b)?)\s*[-–—]"
     r"|(?P<ali>[a-z])\s*\))")
 

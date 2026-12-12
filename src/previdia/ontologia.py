@@ -22,7 +22,7 @@ from rdflib import RDF, RDFS, BNode, Graph, Literal, Namespace, URIRef
 from rdflib.namespace import DCTERMS, OWL, PROV, SKOS, XSD
 
 from .chunking import Chunk
-from .indice import sem_acento
+from .texto import sem_acento
 
 PREV = Namespace("http://previdia.local/ontologia#")
 RES = Namespace("http://previdia.local/recurso/")
@@ -97,8 +97,8 @@ TAXONOMIA = {
 
 # "(Redação dada pela Lei nº 13.846, de 2019)" / "(Revogado pelo Decreto nº 10.410, de 2020)" / "(Incluído pela ...)"
 # Portal IN (INSS): "(alterado pela Instrução Normativa PRES/INSS nº 170, de 4 de Julho de 2024)"
-TIPOS_NOTA = (r"Lei Complementar|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional|Instru[çc][ãa]o Normativa|"
-              r"Portaria Conjunta|Portaria|ADPF|ADI|ADC|ADO")
+TIPOS_NOTA = (r"Lei Complementar|Decreto-Lei|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional|"
+              r"Instru[çc][ãa]o Normativa|Portaria Normativa|Portaria Conjunta|Portaria|ADPF|ADI|ADC|ADO")
 RX_NOTA = re.compile(
     r"\(\s*(?P<acao>Reda[çc][ãa]o\s+dada|Inclu[íi]d[oa]|Alterad[oa]|Acrescid[oa]|Revogad[oa]|Vide)\s*"
     rf"(?:pel[oa]s?|n[ao]s?)?\s*(?P<tipo>{TIPOS_NOTA})"
@@ -115,7 +115,7 @@ def _ano_nota(m: re.Match) -> str | None:
         return ("19" if int(a2) >= 30 else "20") + a2
     return None
 RX_CITA = re.compile(
-    r"\b(?P<tipo>Lei Complementar|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional)\s*n[º°o.]*\s*"
+    r"\b(?P<tipo>Lei Complementar|Decreto-Lei|Lei|Decreto|Medida Provis[óo]ria|Emenda Constitucional)\s*n[º°o.]*\s*"
     r"(?P<num>\d{1,3}(?:\.\d{3})*|\d+)\s*,\s*de\s*(?:\d{1,2}[º°]?\s*de\s*\w+\s*de\s*)?(?P<ano>\d{4})",
     re.IGNORECASE)
 ACAO_REL = {"redação dada": "altera", "redacao dada": "altera", "incluído": "inclui", "incluido": "inclui",

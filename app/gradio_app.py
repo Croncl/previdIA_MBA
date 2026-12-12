@@ -649,6 +649,18 @@ with gr.Blocks(title="PrevidIA — normativos do INSS", **({} if GR6 else {"them
     demo.load(None, None, a_ctrls, js=A11Y_JS_CARREGAR)
 
 
+def _ao_encerrar() -> None:
+    """Ao fechar o app (Ctrl+C, docker stop, fim do processo), tira os modelos da RAM/VRAM do Ollama."""
+    nomes = LLMLocal().descarregar_todos()
+    if nomes:
+        print(f"Modelos descarregados do Ollama: {', '.join(nomes)}", flush=True)
+
+
 if __name__ == "__main__":
+    import atexit
+    import signal
+
+    atexit.register(_ao_encerrar)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # docker stop manda SIGTERM: sai pelo atexit
     demo.launch(server_name=os.getenv("GRADIO_SERVER_NAME", "127.0.0.1"), server_port=7860,
                 **({"theme": TEMA, **ESTILO} if GR6 else {}))

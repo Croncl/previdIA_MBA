@@ -21,6 +21,11 @@ docs/perguntas_respostas_dirben.md
 index_e5small_bak/
 results_e5small_bak/
 
-# graphify: caminhos desta máquina
-graphify-out/.graphify_python
-graphify-out/.graphify_root
+# registro local de eventos de segurança (tentativas de injeção etc.)
+data/seguranca/
+
+# Cognoia (navegação do código no desenvolvimento): tudo local, nada vai para o Git
+.cognoia/
+.mcp.json
+.claude/
+CLAUDE.md
